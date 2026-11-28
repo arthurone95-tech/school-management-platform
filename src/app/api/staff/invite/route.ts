@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { parseStaffInviteInput } from "@/lib/staff/requests";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createAssignment } from "@/lib/server/administration";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createPendingStaffUser } from "@/lib/server/staff-accounts";
 import {
@@ -112,7 +113,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (pending) {
     const { data: updated, error: updateError } = await supabase
       .from("school_members")
-      .update({ role: requestedRole })
+      .update({
+        role: requestedRole,
+        first_name: parsed.value.firstName,
+        last_name: parsed.value.lastName,
+        gender: parsed.value.gender,
+        qualification: parsed.value.qualification,
+        qualification_other: parsed.value.qualificationOther,
+        phone: parsed.value.phone,
+        residential_address: parsed.value.residentialAddress,
+      })
       .eq("id", pending.membershipId)
       .eq("school_id", schoolId)
       .eq("status", "invited")
@@ -189,6 +199,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       user_id: created.userId,
       role: requestedRole,
       status: "invited",
+      first_name: parsed.value.firstName,
+      last_name: parsed.value.lastName,
+      gender: parsed.value.gender,
+      qualification: parsed.value.qualification,
+      qualification_other: parsed.value.qualificationOther,
+      phone: parsed.value.phone,
+      residential_address: parsed.value.residentialAddress,
     })
     .select("id")
     .single<{ id: string }>();
@@ -208,6 +225,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       { ok: false, error: "The invitation could not be created." },
       500,
     );
+  }
+
+  if (parsed.value.classId || parsed.value.subjectIds.length > 0) {
+    const subjectIds =
+      parsed.value.subjectIds.length > 0
+        ? parsed.value.subjectIds
+        : [null];
+    for (const subjectId of subjectIds) {
+      await createAssignment({
+        supabase,
+        schoolId,
+        membershipId: inserted.id,
+        classId: parsed.value.classId,
+        subjectId,
+      });
+    }
   }
 
   const issued = await issueStaffInvitation(admin, {

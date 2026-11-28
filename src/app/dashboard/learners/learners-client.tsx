@@ -7,6 +7,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { ActionMenu } from "@/components/ui/action-menu";
+import type { ActionMenuItem } from "@/components/ui/action-menu";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Modal } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { SelectField, TextField } from "@/components/ui/form";
 import type {
@@ -60,6 +64,7 @@ type RowEditor =
 interface EnrolSuccess {
   readonly name: string;
   readonly username: string;
+  readonly registrationNumber: string;
   readonly className: string;
   readonly completedExisting: boolean;
 }
@@ -86,12 +91,12 @@ const GENDER_OPTIONS = [
 const EMPTY_FORM = {
   firstName: "",
   lastName: "",
-  registrationNumber: "",
   gender: "" as Gender | "",
   dateOfBirth: "",
   residentialAddress: "",
   guardianPhone: "",
   guardianEmail: "",
+  studentEmail: "",
   healthStatus: "",
   classId: "",
 };
@@ -538,6 +543,16 @@ export function LearnersClient({
 
   // One inline editor at a time, for one student.
   const [editor, setEditor] = useState<RowEditor | null>(null);
+
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileLearner, setProfileLearner] = useState<LearnerSummary | null>(null);
+  const [profileDetail, setProfileDetail] = useState<LearnerDetail | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
+  const [confirmDeactivate, setConfirmDeactivate] = useState<LearnerSummary | null>(null);
+
+  const [enrolOpen, setEnrolOpen] = useState(false);
   const [detailState, setDetailState] = useState<
     | { readonly kind: "loading" }
     | { readonly kind: "ready"; readonly detail: LearnerDetail }
@@ -661,6 +676,13 @@ export function LearnersClient({
     setDetailForm((previous) => ({ ...previous, [key]: value }));
   }
 
+  function openEnrol() {
+    setSuccess(null);
+    setFormError(null);
+    setForm({ ...EMPTY_FORM });
+    setEnrolOpen(true);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError(null);
@@ -694,6 +716,7 @@ export function LearnersClient({
       setSuccess({
         name: fullName(payload.learner),
         username: payload.learner.username,
+        registrationNumber: payload.learner.registrationNumber,
         className: payload.learner.className ?? "the class",
         completedExisting: payload.completedExisting === true,
       });
@@ -729,19 +752,44 @@ export function LearnersClient({
     setDetailForm({
       firstName: detail.firstName,
       lastName: detail.lastName,
-      registrationNumber: detail.registrationNumber,
       gender: detail.gender as Gender,
       dateOfBirth: detail.dateOfBirth,
       residentialAddress: detail.residentialAddress,
       guardianPhone: detail.guardianPhone,
       guardianEmail: detail.guardianEmail ?? "",
+      studentEmail: detail.studentEmail ?? "",
       healthStatus: detail.healthStatus ?? "",
       classId: detail.classId ?? "",
     });
   }
 
   function openProfile(learner: LearnerSummary) {
-    void loadDetailFor(learner, "profile");
+    setProfileLearner(learner);
+    setProfileOpen(true);
+    setProfileLoading(true);
+    setProfileDetail(null);
+    setProfileError(null);
+    setDetailState({ kind: "loading" });
+    setCredential(null);
+    setCredentialError(null);
+    void (async () => {
+      const result = await fetchDetail(learner.id);
+      if (result.ok) {
+        setProfileDetail(result.learner);
+        setDetailState({ kind: "ready", detail: result.learner });
+      } else {
+        setProfileError(result.message);
+        setDetailState({ kind: "error", message: result.message });
+      }
+      setProfileLoading(false);
+    })();
+  }
+
+  function closeProfile() {
+    setProfileOpen(false);
+    setProfileLearner(null);
+    setProfileDetail(null);
+    setProfileError(null);
   }
 
   function openDetails(learner: LearnerSummary) {
@@ -813,9 +861,6 @@ export function LearnersClient({
     setRowNotice(null);
 
     const payload: Record<string, unknown> = { learnerId: detail.id };
-    if (detailForm.registrationNumber !== detail.registrationNumber) {
-      payload.registrationNumber = detailForm.registrationNumber;
-    }
     if (detailForm.firstName !== detail.firstName) {
       payload.firstName = detailForm.firstName;
     }
@@ -836,6 +881,9 @@ export function LearnersClient({
     }
     if (detailForm.guardianEmail !== (detail.guardianEmail ?? "")) {
       payload.guardianEmail = detailForm.guardianEmail;
+    }
+    if (detailForm.studentEmail !== (detail.studentEmail ?? "")) {
+      payload.studentEmail = detailForm.studentEmail;
     }
     if (detailForm.healthStatus !== (detail.healthStatus ?? "")) {
       payload.healthStatus = detailForm.healthStatus.trim() === "" ? null : detailForm.healthStatus;
@@ -944,7 +992,7 @@ export function LearnersClient({
 
       if (!response.ok || body.ok !== true) {
         setRowError(body.error ?? "The student's status could not be changed.");
-        return;
+        return false;
       }
 
       setConfirmingId(null);
@@ -955,8 +1003,10 @@ export function LearnersClient({
           : `${fullName(learner)} is active again.`,
       );
       reloadList();
+      return true;
     } catch {
       setRowError(NETWORK_MESSAGE);
+      return false;
     } finally {
       setRowBusyId(null);
     }
@@ -989,170 +1039,24 @@ export function LearnersClient({
       : 1;
 
   return (
-    <>
-      <div className="container stack">
+    <div className="dashboard-shell stack">
         <PageHeader
           title="Students"
           description="Register a student and place them in a class. Registration numbers are unique within your school."
+          actions={
+            canEnrol ? (
+              <Button variant="primary" size="sm" onClick={openEnrol}>
+                Add Student
+              </Button>
+            ) : null
+          }
         />
-
-      {!canEnrol ? (
+{!canEnrol ? (
           <Alert variant="info">
             Your role cannot enrol students yet. Only a school administrator can
             register a student.
           </Alert>
-        ) : (
-          <Card>
-            <CardHeader
-              title="Enrol a student"
-              description="All fields are required unless marked optional. A username is generated automatically."
-            />
-            <CardBody className="stack stack--sm">
-              {success ? (
-                <Alert variant="success">
-                  {success.completedExisting ? (
-                    <>
-                      Completed the enrolment for{" "}
-                      <strong>{success.name}</strong>, placing them in{" "}
-                      {success.className}. Username:{" "}
-                      <strong>{success.username}</strong>.
-                    </>
-                  ) : (
-                    <>
-                      <strong>{success.name}</strong> is enrolled in{" "}
-                      {success.className}. Username:{" "}
-                      <strong>{success.username}</strong>.
-                    </>
-                  )}
-                </Alert>
-              ) : null}
-              {formError ? <Alert variant="error">{formError}</Alert> : null}
-              {classesState.kind === "error" ? (
-                <Alert variant="error">{classesState.message}</Alert>
-              ) : null}
-              {noClasses ? (
-                <Alert variant="info">
-                  Your school has no active classes yet, so a student cannot be
-                  placed. A class must be created before enrolment.
-                  {canManageClasses ? (
-                    <>
-                      {" "}
-                      <Link href="/dashboard/classes">Create a class</Link>.
-                    </>
-                  ) : null}
-                </Alert>
-              ) : null}
-
-              <form className="form-grid" onSubmit={handleSubmit} noValidate>
-                <TextField
-                  label="First name"
-                  name="firstName"
-                  autoComplete="off"
-                  required
-                  value={form.firstName}
-                  onChange={(event) => update("firstName", event.target.value)}
-                />
-                <TextField
-                  label="Last name"
-                  name="lastName"
-                  autoComplete="off"
-                  required
-                  value={form.lastName}
-                  onChange={(event) => update("lastName", event.target.value)}
-                />
-                <TextField
-                  label="Registration number"
-                  name="registrationNumber"
-                  autoComplete="off"
-                  required
-                  hint="Unique within your school, for example ALPHA-002."
-                  value={form.registrationNumber}
-                  onChange={(event) =>
-                    update("registrationNumber", event.target.value)
-                  }
-                />
-                <SelectField
-                  label="Gender"
-                  name="gender"
-                  required
-                  options={GENDER_OPTIONS}
-                  value={form.gender}
-                  onChange={(event) =>
-                    update("gender", event.target.value as Gender | "")
-                  }
-                />
-                <TextField
-                  label="Date of birth"
-                  name="dateOfBirth"
-                  type="date"
-                  required
-                  value={form.dateOfBirth}
-                  onChange={(event) =>
-                    update("dateOfBirth", event.target.value)
-                  }
-                />
-                <SelectField
-                  label="Class"
-                  name="classId"
-                  required
-                  options={classOptions}
-                  value={form.classId}
-                  disabled={classesState.kind !== "ready" || noClasses}
-                  onChange={(event) => update("classId", event.target.value)}
-                />
-                <TextField
-                  label="Residential address"
-                  name="residentialAddress"
-                  autoComplete="off"
-                  required
-                  value={form.residentialAddress}
-                  onChange={(event) =>
-                    update("residentialAddress", event.target.value)
-                  }
-                />
-                <TextField
-                  label="Guardian phone"
-                  name="guardianPhone"
-                  type="tel"
-                  autoComplete="off"
-                  required
-                  value={form.guardianPhone}
-                  onChange={(event) =>
-                    update("guardianPhone", event.target.value)
-                  }
-                />
-                <TextField
-                  label="Guardian email (optional)"
-                  name="guardianEmail"
-                  type="email"
-                  autoComplete="off"
-                  value={form.guardianEmail}
-                  onChange={(event) =>
-                    update("guardianEmail", event.target.value)
-                  }
-                />
-                <TextField
-                  label="Health / medical status (optional)"
-                  name="healthStatus"
-                  autoComplete="off"
-                  value={form.healthStatus}
-                  onChange={(event) =>
-                    update("healthStatus", event.target.value)
-                  }
-                />
-                <div className="form-grid__actions">
-                  <Button
-                    type="submit"
-                    loading={submitting}
-                    disabled={classesState.kind !== "ready" || noClasses}
-                  >
-                    {submitting ? "Registering…" : "Register student"}
-                  </Button>
-                </div>
-              </form>
-            </CardBody>
-          </Card>
-        )}
+        ) : null}
 
         {!canRead ? (
           <Alert variant="info">
@@ -1310,376 +1214,51 @@ export function LearnersClient({
                     const editing =
                       editor?.learnerId === learner.id ? editor : null;
                     const active = learner.status === "active";
+                    const menuItems: ActionMenuItem[] = [
+                      ...(canChangePlacement && active
+                        ? [
+                            {
+                              label: "Change class",
+                              onSelect: () => openClassChange(learner),
+                            },
+                          ]
+                        : []),
+                      ...(canReadHistory
+                        ? [
+                            {
+                              label: "Academic history",
+                              onSelect: () => void openHistory(learner),
+                            },
+                          ]
+                        : []),
+                      ...(canCorrect
+                        ? active
+                          ? [
+                              {
+                                label: "Deactivate",
+                                tone: "danger" as const,
+                                onSelect: () => setConfirmDeactivate(learner),
+                              },
+                            ]
+                          : [
+                              {
+                                label: "Reactivate",
+                                onSelect: () => void handleSetStatus(learner, "active"),
+                              },
+                            ]
+                        : []),
+                    ];
 
                     return (
                       <li className="record" key={learner.id}>
                         <div className="record__main">
-                          {editing?.mode === "profile" ? (
-                            <div className="stack stack--sm">
-                              {detailState.kind === "loading" ? (
-                                <p className="muted" role="status">
-                                  Loading {fullName(learner)}…
-                                </p>
-                              ) : detailState.kind === "error" ? (
-                                <Alert variant="error">
-                                  {detailState.message}
-                                </Alert>
-                              ) : (
-                                <>
-                                  <p className="record__title">
-                                    {fullName(detailState.detail)}
-                                  </p>
-                                  <ProfileLine
-                                    label="Internal student ID"
-                                    value={detailState.detail.id}
-                                  />
-                                  <ProfileLine
-                                    label="Registered"
-                                    value={formatDateTime(
-                                      detailState.detail.createdAt,
-                                    )}
-                                  />
-                                  <ProfileLine
-                                    label="Portal access"
-                                    value={portalStateLabel(
-                                      detailState.detail.portalAccessState,
-                                    )}
-                                  />
-                                  <ProfileLine
-                                    label="Last sign-in"
-                                    value={formatDateTime(
-                                      detailState.detail.lastSignInAt,
-                                    )}
-                                  />
-                                  <ProfileLine
-                                    label="Health / medical status"
-                                    value={detailState.detail.healthStatus ?? "Not recorded"}
-                                  />
-                                  <p className="record__meta">
-                                    <strong>Class history:</strong>{" "}
-                                    {detailState.detail.placementHistory.length ===
-                                    0
-                                      ? "None recorded"
-                                      : detailState.detail.placementHistory
-                                          .map(
-                                            (entry) =>
-                                              `${entry.className} (${formatDateTime(entry.startedAt)}${entry.isCurrent ? ", current" : ""})`,
-                                          )
-                                          .join(" · ")}
-                                  </p>
-                                  <p className="record__meta">
-                                    <strong>Recent attendance:</strong>{" "}
-                                    {detailState.detail.attendanceHistory.length ===
-                                    0
-                                      ? "None available"
-                                      : detailState.detail.attendanceHistory
-                                          .map(
-                                            (entry) =>
-                                              `${formatCalendarDate(entry.sessionDate)}: ${attendanceStatusLabel(entry.status)}`,
-                                          )
-                                          .join(" · ")}
-                                  </p>
-                                  <p className="record__meta">
-                                    <strong>Recorded marks:</strong>{" "}
-                                    {detailState.detail.results.length === 0
-                                      ? "None available"
-                                      : detailState.detail.results
-                                          .map(
-                                            (result) =>
-                                              `${result.assessmentName} ${formatMeasure(result.score)}/${formatMeasure(result.maxScore)}`,
-                                          )
-                                          .join(" · ")}
-                                  </p>
-
-                                  {canPortalManage ? (
-                                    <div className="stack stack--sm">
-                                      <p className="muted">
-                                        A code is shown once. Share it directly
-                                        with the student; the platform never
-                                        stores or emails the raw value.
-                                      </p>
-                                      <div className="cluster">
-                                        <Button
-                                          variant="secondary"
-                                          size="sm"
-                                          loading={
-                                            rowBusyId === detailState.detail.id
-                                          }
-                                          onClick={() =>
-                                            void issueCredential("activation")
-                                          }
-                                        >
-                                          Issue activation code
-                                        </Button>
-                                        <Button
-                                          variant="secondary"
-                                          size="sm"
-                                          loading={
-                                            rowBusyId === detailState.detail.id
-                                          }
-                                          onClick={() =>
-                                            void issueCredential("reset")
-                                          }
-                                        >
-                                          Issue reset code
-                                        </Button>
-                                      </div>
-                                      {credential ? (
-                                        <Alert variant="success">
-                                          {credential.purpose === "activation"
-                                            ? "Activation"
-                                            : "Reset"}{" "}
-                                          code:{" "}
-                                          <strong className="mono">
-                                            {credential.code}
-                                          </strong>
-                                          . Expires{" "}
-                                          {formatDateTime(
-                                            credential.expiresAt,
-                                          )}
-                                          .
-                                        </Alert>
-                                      ) : null}
-                                      {credentialError ? (
-                                        <Alert variant="error">
-                                          {credentialError}
-                                        </Alert>
-                                      ) : null}
-                                    </div>
-                                  ) : null}
-
-                                  <div className="cluster">
-                                    <Button
-                                      variant="secondary"
-                                      size="sm"
-                                      onClick={() => {
-                                        setPrintDetail(detailState.detail);
-                                        requestPrint("profile");
-                                      }}
-                                    >
-                                      Print profile
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={closeEditor}
-                                    >
-                                      Close
-                                    </Button>
-                                  </div>
-                                </>
-                              )}
-                            </div>
-                          ) : editing?.mode === "details" ? (
-                            <div className="stack stack--sm">
-                              {detailState.kind === "loading" ? (
-                                <p className="muted" role="status">
-                                  Loading {fullName(learner)}…
-                                </p>
-                              ) : detailState.kind === "error" ? (
-                                <Alert variant="error">
-                                  {detailState.message}
-                                </Alert>
-                              ) : (
-                                <form
-                                  className="form-grid"
-                                  onSubmit={(event) => {
-                                    event.preventDefault();
-                                    void handleSaveDetails(detailState.detail);
-                                  }}
-                                  noValidate
-                                >
-                                  <TextField
-                                    label="First name"
-                                    name={`firstName-${learner.id}`}
-                                    required
-                                    value={detailForm.firstName}
-                                    onChange={(event) =>
-                                      updateDetail(
-                                        "firstName",
-                                        event.target.value,
-                                      )
-                                    }
-                                  />
-                                  <TextField
-                                    label="Last name"
-                                    name={`lastName-${learner.id}`}
-                                    required
-                                    value={detailForm.lastName}
-                                    onChange={(event) =>
-                                      updateDetail(
-                                        "lastName",
-                                        event.target.value,
-                                      )
-                                    }
-                                  />
-                                  <TextField
-                                    label="Registration number"
-                                    name={`reg-${learner.id}`}
-                                    required
-                                    value={detailForm.registrationNumber}
-                                    onChange={(event) =>
-                                      updateDetail(
-                                        "registrationNumber",
-                                        event.target.value,
-                                      )
-                                    }
-                                  />
-                                  <SelectField
-                                    label="Gender"
-                                    name={`gender-${learner.id}`}
-                                    required
-                                    options={GENDER_OPTIONS}
-                                    value={detailForm.gender}
-                                    onChange={(event) =>
-                                      updateDetail(
-                                        "gender",
-                                        event.target.value as Gender | "",
-                                      )
-                                    }
-                                  />
-                                  <TextField
-                                    label="Date of birth"
-                                    name={`dob-${learner.id}`}
-                                    type="date"
-                                    required
-                                    value={detailForm.dateOfBirth}
-                                    onChange={(event) =>
-                                      updateDetail(
-                                        "dateOfBirth",
-                                        event.target.value,
-                                      )
-                                    }
-                                  />
-                                  <TextField
-                                    label="Residential address"
-                                    name={`address-${learner.id}`}
-                                    required
-                                    value={detailForm.residentialAddress}
-                                    onChange={(event) =>
-                                      updateDetail(
-                                        "residentialAddress",
-                                        event.target.value,
-                                      )
-                                    }
-                                  />
-                                  <TextField
-                                    label="Guardian phone"
-                                    name={`phone-${learner.id}`}
-                                    type="tel"
-                                    required
-                                    value={detailForm.guardianPhone}
-                                    onChange={(event) =>
-                                      updateDetail(
-                                        "guardianPhone",
-                                        event.target.value,
-                                      )
-                                    }
-                                  />
-                                  <TextField
-                                    label="Guardian email (optional)"
-                                    name={`email-${learner.id}`}
-                                    type="email"
-                                    value={detailForm.guardianEmail}
-                                    onChange={(event) =>
-                                      updateDetail(
-                                        "guardianEmail",
-                                        event.target.value,
-                                      )
-                                    }
-                                  />
-                                  <TextField
-                                    label="Health / medical status (optional)"
-                                    name="healthStatus"
-                                    autoComplete="off"
-                                    value={detailForm.healthStatus}
-                                    onChange={(event) =>
-                                      updateDetail("healthStatus", event.target.value)
-                                    }
-                                  />
-                                  <p className="muted">
-                                    The username{" "}
-                                    <span className="mono">
-                                      {learner.username}
-                                    </span>{" "}
-                                    is the student&rsquo;s sign-in name and does
-                                    not change.
-                                  </p>
-                                  <div className="form-grid__actions cluster">
-                                    <Button
-                                      type="submit"
-                                      size="sm"
-                                      loading={rowBusyId === learner.id}
-                                    >
-                                      Save changes
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={closeEditor}
-                                    >
-                                      Cancel
-                                    </Button>
-                                  </div>
-                                </form>
-                              )}
-                            </div>
-                          ) : editing?.mode === "class" ? (
-                            <div className="stack stack--sm">
-                              <p className="record__title">
-                                {fullName(learner)}
-                              </p>
-                              <SelectField
-                                label="New class"
-                                name={`class-${learner.id}`}
-                                options={classOptions}
-                                value={editClassId}
-                                disabled={
-                                  classesState.kind !== "ready" || noClasses
-                                }
-                                onChange={(event) =>
-                                  setEditClassId(event.target.value)
-                                }
-                              />
-                              <div className="cluster">
-                                <Button
-                                  size="sm"
-                                  loading={rowBusyId === learner.id}
-                                  disabled={
-                                    classesState.kind !== "ready" || noClasses
-                                  }
-                                  onClick={() => handleSaveClass(learner)}
-                                >
-                                  Save class
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={closeEditor}
-                                >
-                                  Cancel
-                                </Button>
-                              </div>
-                            </div>
-                          ) : (
-                            <>
-                              <p className="record__title">
-                                {fullName(learner)}
-                              </p>
-                              <p className="record__meta">
-                                <span
-                                  className={`badge badge--${active ? "active" : "inactive"}`}
-                                >
-                                  {active ? "Enrolled" : "Inactive"}
-                                </span>
-                                <span>
-                                  {learner.className ?? "No class yet"}
-                                </span>
-                                <span>{learner.registrationNumber}</span>
-                                <span className="mono">{learner.username}</span>
-                              </p>
-                            </>
-                          )}
+                          <p className="record__title">{fullName(learner)}</p>
+                          <p className="record__meta">
+                            <span className={`badge badge--${active ? "active" : "inactive"}`}>
+                              {active ? "Enrolled" : "Inactive"}
+                            </span>
+                            <span>{learner.className ?? "No class yet"}</span>
+                          </p>
                           {editing && rowError ? (
                             <div className="stack stack--sm">
                               <Alert variant="error">{rowError}</Alert>
@@ -1694,85 +1273,12 @@ export function LearnersClient({
                                 size="sm"
                                 onClick={() => openProfile(learner)}
                               >
-                                Profile
+                                View Profile
                               </Button>
                             ) : null}
-                            {canCorrect ? (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => void openDetails(learner)}
-                              >
-                                Edit
-                              </Button>
+                            {menuItems.length > 0 ? (
+                              <ActionMenu items={menuItems} />
                             ) : null}
-                            {canChangePlacement && active ? (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => openClassChange(learner)}
-                              >
-                                Change class
-                              </Button>
-                            ) : null}
-                            {canCorrect ? (
-                              active ? (
-                                confirmingId === learner.id ? (
-                                  <>
-                                    <Button
-                                      variant="danger"
-                                      size="sm"
-                                      loading={rowBusyId === learner.id}
-                                      onClick={() =>
-                                        handleSetStatus(learner, "inactive")
-                                      }
-                                    >
-                                      Confirm deactivate
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() => setConfirmingId(null)}
-                                    >
-                                      Cancel
-                                    </Button>
-                                  </>
-                                ) : (
-                                  <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={() => {
-                                      setConfirmingId(learner.id);
-                                      setRowError(null);
-                                    }}
-                                  >
-                                    Deactivate
-                                  </Button>
-                                )
-                              ) : (
-                                <Button
-                                  variant="secondary"
-                                  size="sm"
-                                  loading={rowBusyId === learner.id}
-                                  onClick={() =>
-                                    handleSetStatus(learner, "active")
-                                  }
-                                >
-                                  Reactivate
-                                </Button>
-                              )
-                            ) : null}
-                          </div>
-                        ) : null}
-                        {canReadHistory && !editing ? (
-                          <div className="record__actions">
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => void openHistory(learner)}
-                            >
-                              Academic history
-                            </Button>
                           </div>
                         ) : null}
                       </li>
@@ -1808,62 +1314,47 @@ export function LearnersClient({
             )}
           </Card>
         )}
-
-        {historyLearner ? (
-          <Card>
-            <CardHeader
-              title={`Academic history — ${fullName(historyLearner)}`}
-              description="Recent recorded assessments, newest first. Marks are read from the same assessment records used by the Results page."
-              actions={
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setHistoryLearnerId(null)}
-                >
-                  Close
-                </Button>
-              }
-            />
-            <CardBody className="stack stack--sm">
-              {historyState.kind === "loading" ? (
-                <p className="muted" role="status">Loading academic history…</p>
-              ) : historyState.kind === "error" ? (
-                <Alert variant="error">{historyState.message}</Alert>
-              ) : historyState.rows.length === 0 ? (
-                <Alert variant="info">
-                  No recorded marks are available for this learner yet.
-                </Alert>
-              ) : (
-                <ul className="record-list">
-                  {historyState.rows.map((row) => (
-                    <li key={row.assessmentId} className="record">
-                      <div className="record__main">
-                        <p className="record__title">
-                          {row.name}
-                          {row.subjectName ? ` — ${row.subjectName}` : ""}
-                        </p>
-                        <p className="record__meta">
-                          {row.assessedOn} · {row.className} ·{" "}
-                          {row.score === null
-                            ? "not marked"
-                            : `${row.score}/${row.maxScore}`}
-                        </p>
-                      </div>
-                      <div className="record__actions">
-                        {row.percentage !== null ? (
-                          <span className="badge">{row.percentage}%</span>
-                        ) : null}
-                        {row.grade ? (
-                          <span className="badge badge--active">{row.grade}</span>
-                        ) : null}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardBody>
-          </Card>
-        ) : null}
+        <Modal
+          open={Boolean(historyLearner)}
+          onClose={() => setHistoryLearnerId(null)}
+          title={historyLearner ? `Academic history - ${fullName(historyLearner)}` : "Academic history"}
+          size="lg"
+        >
+          {historyState.kind === "loading" ? (
+            <p className="muted" role="status">Loading academic history...</p>
+          ) : historyState.kind === "error" ? (
+            <Alert variant="error">{historyState.message}</Alert>
+          ) : historyState.rows.length === 0 ? (
+            <Alert variant="info">
+              No recorded marks are available for this learner yet.
+            </Alert>
+          ) : (
+            <ul className="record-list">
+              {historyState.rows.map((row) => (
+                <li key={row.assessmentId} className="record">
+                  <div className="record__main">
+                    <p className="record__title">
+                      {row.name}
+                      {row.subjectName ? ` - ${row.subjectName}` : ""}
+                    </p>
+                    <p className="record__meta">
+                      {row.assessedOn} - {row.className} -{" "}
+                      {row.score === null ? "not marked" : `${row.score}/${row.maxScore}`}
+                    </p>
+                  </div>
+                  <div className="record__actions">
+                    {row.percentage !== null ? (
+                      <span className="badge">{row.percentage}%</span>
+                    ) : null}
+                    {row.grade ? (
+                      <span className="badge badge--active">{row.grade}</span>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Modal>
 
         {printTarget?.kind === "list" && listState.kind === "ready" ? (
           <LearnerPrintableList
@@ -1871,10 +1362,167 @@ export function LearnersClient({
             schoolName={schoolName}
           />
         ) : null}
+        <ConfirmDialog
+          open={confirmDeactivate !== null}
+          title="Deactivate student"
+          message={
+            confirmDeactivate
+              ? `Deactivate ${fullName(confirmDeactivate)}? They will no longer appear in routine views.`
+              : ""
+          }
+          confirmLabel="Deactivate"
+          tone="danger"
+          loading={confirmDeactivate !== null && rowBusyId === confirmDeactivate.id}
+          onConfirm={async () => {
+            if (!confirmDeactivate) return;
+            const changed = await handleSetStatus(confirmDeactivate, "inactive");
+            if (changed) setConfirmDeactivate(null);
+          }}
+          onCancel={() => setConfirmDeactivate(null)}
+        />
+
+        <Modal
+          open={profileOpen}
+          onClose={closeProfile}
+          title={profileDetail ? fullName(profileDetail) : profileLearner ? fullName(profileLearner) : "Student profile"}
+          placement="right"
+        >
+          {profileLoading ? (
+            <p className="muted" role="status">Loading student...</p>
+          ) : profileError ? (
+            <Alert variant="error">{profileError}</Alert>
+          ) : profileDetail ? (
+            <div className="stack stack--sm">
+              <ProfileLine label="Registration number" value={profileDetail.registrationNumber} />
+              <ProfileLine label="Internal student ID" value={profileDetail.id} />
+              <ProfileLine label="Sign-in username" value={profileDetail.username} />
+              <ProfileLine label="Student email" value={profileDetail.studentEmail ?? "Not recorded"} />
+              <ProfileLine label="Gender" value={profileDetail.gender} />
+              <ProfileLine label="Date of birth" value={formatCalendarDate(profileDetail.dateOfBirth)} />
+              <ProfileLine label="Residential address" value={profileDetail.residentialAddress} />
+              <ProfileLine label="Guardian phone" value={profileDetail.guardianPhone} />
+              <ProfileLine label="Guardian email" value={profileDetail.guardianEmail ?? "Not recorded"} />
+              <ProfileLine label="Health / medical status" value={profileDetail.healthStatus ?? "Not recorded"} />
+              <ProfileLine label="Current class" value={profileDetail.className ?? "None"} />
+              <ProfileLine label="Enrolment status" value={profileDetail.status === "active" ? "Enrolled" : "Inactive"} />
+              <ProfileLine label="Registered" value={formatDateTime(profileDetail.createdAt)} />
+              <ProfileLine label="Portal access" value={portalStateLabel(profileDetail.portalAccessState)} />
+              <ProfileLine label="Last sign-in" value={formatDateTime(profileDetail.lastSignInAt)} />
+              {canPortalManage ? (
+                <div className="stack stack--sm">
+                  <p className="muted">A code is shown once. Share it directly with the student.</p>
+                  <div className="cluster">
+                    <Button variant="secondary" size="sm" loading={rowBusyId === profileDetail.id} onClick={() => void issueCredential("activation")}>
+                      Issue activation code
+                    </Button>
+                    <Button variant="secondary" size="sm" loading={rowBusyId === profileDetail.id} onClick={() => void issueCredential("reset")}>
+                      Issue reset code
+                    </Button>
+                  </div>
+                  {credential ? (
+                    <Alert variant="success">
+                      {credential.purpose === "activation" ? "Activation" : "Reset"} code:{" "}
+                      <strong className="mono">{credential.code}</strong>. Expires {formatDateTime(credential.expiresAt)}.
+                    </Alert>
+                  ) : null}
+                  {credentialError ? <Alert variant="error">{credentialError}</Alert> : null}
+                </div>
+              ) : null}
+              <div className="cluster">
+                <Button variant="secondary" size="sm" onClick={() => { setPrintDetail(profileDetail); requestPrint("profile"); }}>
+                  Print profile
+                </Button>
+                {canCorrect ? (
+                  <Button variant="secondary" size="sm" onClick={() => { closeProfile(); openDetails(profileDetail!); }}>
+                    Edit
+                  </Button>
+                ) : null}
+                <Button variant="ghost" size="sm" onClick={closeProfile}>
+                  Close
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </Modal>
+
+        <Modal open={editor?.mode === "details"} onClose={closeEditor} title={detailState.kind === "ready" ? `Edit - ${fullName(detailState.detail)}` : "Edit student"} size="lg">
+          {detailState.kind === "loading" ? (
+            <p className="muted" role="status">Loading student...</p>
+          ) : detailState.kind === "error" ? (
+            <Alert variant="error">{detailState.message}</Alert>
+          ) : detailState.kind === "ready" ? (
+            <form className="form-grid" onSubmit={(event) => { event.preventDefault(); void handleSaveDetails(detailState.detail); }} noValidate>
+              <TextField label="First name" name="firstName" required value={detailForm.firstName} onChange={(event) => updateDetail("firstName", event.target.value)} />
+              <TextField label="Last name" name="lastName" required value={detailForm.lastName} onChange={(event) => updateDetail("lastName", event.target.value)} />
+              <SelectField label="Gender" name="gender" required options={GENDER_OPTIONS} value={detailForm.gender} onChange={(event) => updateDetail("gender", event.target.value as Gender | "")} />
+              <TextField label="Date of birth" name="dob" type="date" required value={detailForm.dateOfBirth} onChange={(event) => updateDetail("dateOfBirth", event.target.value)} />
+              <TextField label="Residential address" name="residentialAddress" required value={detailForm.residentialAddress} onChange={(event) => updateDetail("residentialAddress", event.target.value)} />
+              <TextField label="Guardian phone" name="guardianPhone" type="tel" required value={detailForm.guardianPhone} onChange={(event) => updateDetail("guardianPhone", event.target.value)} />
+              <TextField label="Guardian email (optional)" name="guardianEmail" type="email" value={detailForm.guardianEmail} onChange={(event) => updateDetail("guardianEmail", event.target.value)} />
+              <TextField label="Student email (optional)" name="studentEmail" type="email" value={detailForm.studentEmail} onChange={(event) => updateDetail("studentEmail", event.target.value)} />
+              <TextField label="Health / medical status (optional)" name="healthStatus" value={detailForm.healthStatus} onChange={(event) => updateDetail("healthStatus", event.target.value)} />
+              {rowError ? <Alert variant="error">{rowError}</Alert> : null}
+              <div className="cluster">
+                <Button type="submit" size="sm" loading={rowBusyId === detailState.detail.id}>Save changes</Button>
+                <Button variant="ghost" size="sm" onClick={closeEditor}>Cancel</Button>
+              </div>
+            </form>
+          ) : null}
+        </Modal>
+
+        <Modal open={editor?.mode === "class"} onClose={closeEditor} title="Change class" size="sm">
+          {editor?.mode === "class" ? (
+            <div className="stack stack--sm">
+              <SelectField label="New class" name="class" options={classOptions} value={editClassId} disabled={classesState.kind !== "ready" || noClasses} onChange={(event) => setEditClassId(event.target.value)} />
+              <div className="cluster">
+                <Button size="sm" loading={rowBusyId === editor.learnerId} disabled={classesState.kind !== "ready" || noClasses} onClick={() => { const learner = listState.kind === "ready" ? listState.learners.find((item) => item.id === editor.learnerId) : undefined; if (learner) void handleSaveClass(learner); }}>
+                  Save class
+                </Button>
+                <Button variant="ghost" size="sm" onClick={closeEditor}>Cancel</Button>
+              </div>
+            </div>
+          ) : null}
+        </Modal>
+
+        <Modal open={enrolOpen} onClose={() => setEnrolOpen(false)} title="Add student" description="All fields are required unless marked optional. A username and registration number are generated automatically." size="lg">
+          {success ? (
+            <Alert variant="success">
+              {success.completedExisting ? (
+                <>Completed the enrolment for <strong>{success.name}</strong>, placing them in {success.className}. Registration number: <strong>{success.registrationNumber}</strong>. Username: <strong>{success.username}</strong>.</>
+              ) : (
+                <><strong>{success.name}</strong> is enrolled in {success.className}. Registration number: <strong>{success.registrationNumber}</strong>. Username: <strong>{success.username}</strong>.</>
+              )}
+            </Alert>
+          ) : null}
+          {formError ? <Alert variant="error">{formError}</Alert> : null}
+          {classesState.kind === "error" ? <Alert variant="error">{classesState.message}</Alert> : null}
+          {noClasses ? (
+            <Alert variant="info">
+              Your school has no active classes yet, so a student cannot be placed. A class must be created before enrolment.
+              {canManageClasses ? (<> <Link href="/dashboard/classes">Create a class</Link>.</>) : null}
+            </Alert>
+          ) : null}
+          <form className="form-grid" onSubmit={handleSubmit} noValidate>
+            <TextField label="First name" name="firstName" required value={form.firstName} onChange={(event) => update("firstName", event.target.value)} />
+            <TextField label="Last name" name="lastName" required value={form.lastName} onChange={(event) => update("lastName", event.target.value)} />
+            <SelectField label="Gender" name="gender" required options={GENDER_OPTIONS} value={form.gender} onChange={(event) => update("gender", event.target.value as Gender | "")} />
+            <TextField label="Date of birth" name="dateOfBirth" type="date" required value={form.dateOfBirth} onChange={(event) => update("dateOfBirth", event.target.value)} />
+            <SelectField label="Class" name="class" required options={classOptions} value={form.classId} disabled={classesState.kind !== "ready" || noClasses} onChange={(event) => update("classId", event.target.value)} />
+            <TextField label="Residential address" name="residentialAddress" required value={form.residentialAddress} onChange={(event) => update("residentialAddress", event.target.value)} />
+            <TextField label="Guardian phone" name="guardianPhone" type="tel" required value={form.guardianPhone} onChange={(event) => update("guardianPhone", event.target.value)} />
+            <TextField label="Guardian email (optional)" name="guardianEmail" type="email" value={form.guardianEmail} onChange={(event) => update("guardianEmail", event.target.value)} />
+            <TextField label="Student email (optional)" name="studentEmail" type="email" value={form.studentEmail} onChange={(event) => update("studentEmail", event.target.value)} />
+            <TextField label="Medical/health information (optional)" name="healthStatus" value={form.healthStatus} onChange={(event) => update("healthStatus", event.target.value)} />
+            <div className="form-grid__actions">
+              <Button type="submit" loading={submitting} disabled={classesState.kind !== "ready" || noClasses}>
+                {submitting ? "Registering..." : "Register student"}
+              </Button>
+            </div>
+          </form>
+        </Modal>
         {printTarget?.kind === "profile" && printDetail ? (
           <LearnerPrintableProfile detail={printDetail} schoolName={schoolName} />
         ) : null}
-      </div>
-    </>
+    </div>
   );
 }

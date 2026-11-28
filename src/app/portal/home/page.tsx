@@ -10,12 +10,6 @@ export const metadata: Metadata = {
   title: "Student home | School Management Platform",
 };
 
-/**
- * Student home (D-020).
- *
- * The portal home is still being built out; this page provides the print
- * action and print-specific styles for a student's terminal report card.
- */
 export default function PortalHomePage() {
   return (
     <StatusPage title="Student home">
@@ -39,9 +33,7 @@ export default function PortalHomePage() {
           }
 
           .terminal-report-card,
-          .terminal-report-card *,
-          .report-card-signoff,
-          .report-card-signoff * {
+          .terminal-report-card * {
             visibility: visible;
           }
 

@@ -24,33 +24,17 @@ export async function StaffGate() {
     redirect("/sign-in");
   }
 
-  const [
-    canManageMembers,
-    canViewClasses,
-    canViewSubjects,
-    canViewStudents,
-    canViewAcademic,
-    canReadAudit,
-  ] = await Promise.all([
+  const [canManageMembers, canViewClasses, canViewSubjects] = await Promise.all([
     context.hasPermission("member.manage"),
     context.hasPermission("class.read"),
     context.hasPermission("subject.read"),
-    context.hasPermission("learner.read"),
-    context.hasPermission("academic.read"),
-    context.hasPermission("audit.read"),
   ]);
 
   return (
     <StaffClient
-      email={context.email}
-      role={context.role}
-      schoolName={context.schoolName}
       canManageMembers={canManageMembers}
       canViewClasses={canViewClasses}
       canViewSubjects={canViewSubjects}
-      canViewStudents={canViewStudents}
-      canViewAcademic={canViewAcademic}
-      canReadAudit={canReadAudit}
     />
   );
 }

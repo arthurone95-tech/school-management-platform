@@ -1,9 +1,12 @@
 # Multi-Agent Implementation Log
 
 ## Status Overview
-- Father (Lead Backend & Architect): COMPLETE
-- Kwame (UI & Report Card Printing): COMPLETE
-- Ama (Settings Toggles & Forms): COMPLETE
+- Previous launch-now / sign-off task: COMPLETE (historical logs below).
+- Current approved master task: COMPLETE and integrated on 2026-11-28.
+  - Father (Lead Backend & Architect): COMPLETE for the assigned Father scope.
+  - Kwame (Students tab): COMPLETE in the separate work package.
+  - Ama (Staff, invitations-in-Staff, History): COMPLETE in the separate work package.
+  - Final integration, combined quality gates and sign-off: COMPLETE.
 
 ## Agent Logs
 ### [Father Log]
@@ -23,12 +26,19 @@
 - Updated execution log after quality gates.
 
 ### [Kwame Log]
-- Completed: terminal report card headmaster remark/signature conditional on confirmed status; fee summary labels (Arrears, Next Term Fees, Total Balance Due); portal home print action and print-specific CSS.
+- Completed:
+  - Terminal report card headmaster remark/signature conditional on confirmed status; fee summary labels (Arrears, Next Term Fees, Total Balance Due); portal home print action and print-specific CSS.
+  - Students tab improvements: removed always-visible registration form; Add Student modal; server-side registration number generation; optional student email field; redesigned student rows; full-screen profile modal; academic history modal; ConfirmDialog deactivation; overflow ActionMenu.
 - Files changed:
   - `src/components/reports/TerminalReportCard.tsx`
   - `src/app/portal/home/page.tsx`
   - `src/app/portal/home/print-report-card-button.tsx`
-- Quality gates: typecheck PASS, lint PASS (0 errors, 64 warnings), tests PASS (26 files, 420 tests), build PASS.
+  - `src/app/dashboard/learners/learners-client.tsx`
+  - `src/lib/enrolment/requests.ts`
+  - `src/lib/enrolment/types.ts`
+  - `src/lib/server/enrolment.ts`
+  - `supabase/migrations/20261128000019_student_email.sql`
+- Quality gates: typecheck PASS, lint PASS (0 errors, 76 warnings), tests PASS (27 files, 428 tests), build PASS.
 - Status: COMPLETE.
 
 ### [Ama Log]
@@ -69,8 +79,80 @@
 - Quality gates: typecheck PASS, lint PASS (0 errors, 65 warnings), tests PASS (26 files, 420 tests), build PASS.
 - Live schema status: migrations `20261124000018_launch_now_features.sql` and `20261124000019_headmaster_signoff_modes.sql` were applied to `school-management-dev` on 2026-11-24 through `tests/live/apply-migration.mjs` and recorded in `supabase_migrations.schema_migrations`.
 
-## Final Quality Gates
+## Owner Instruction: Remove Cropped-Image Sign-Off Mode
+- Status: COMPLETE; migration 20 was applied to `school-management-dev` on 2026-11-28.
+- The earlier three-option section above is historical. The active mode list is now exactly `stamp` (name/title/date/status) and `draw` (on-screen signature).
+- Removed the `Cropped image` radio and browser-side image cropper from `src/app/dashboard/school/headmaster-signoff-settings.tsx`.
+- Changed the default/fallback mode from `image` to `stamp` in types, school profile read mapping, report confirmation, and report-card snapshot parsing. Legacy `image` values that still exist before migration 20 are mapped to `draw` when a signature asset exists, so the UI never shows an unselectable mode.
+- Added forward-only migration `supabase/migrations/20261124000020_remove_image_signoff_mode.sql`:
+  - Converts stored `image` school settings to `draw` when a signature URL exists, otherwise to `stamp`.
+  - Converts confirmed `image` report-card snapshots to `draw` when an image asset exists, otherwise to `stamp`.
+  - Sets the `schools.sign_off_mode` default to `stamp` and narrows both check constraints to `stamp`/`draw`.
+- Added regression coverage in `tests/unit/school-profile-requests.test.ts` and `tests/database/administration.test.ts`.
+- Files touched:
+  - `supabase/migrations/20261124000020_remove_image_signoff_mode.sql`
+  - `src/app/dashboard/school/headmaster-signoff-settings.tsx`
+  - `src/lib/administration/types.ts`
+  - `src/lib/server/administration.ts`
+  - `src/app/api/staff/reports/confirm/route.ts`
+  - `src/lib/reports/sign-off.ts`
+  - `tests/unit/school-profile-requests.test.ts`
+  - `tests/database/administration.test.ts`
+  - `docs/MULTI_AGENT_EXECUTION_LOG.md`
+
+## Final Quality Gates (previous task)
 - Typecheck: PASS
-- Lint: PASS (0 errors, 65 warnings)
-- Tests: PASS (26 files, 420 tests)
+- Lint: PASS (0 errors, 66 warnings)
+- Tests: PASS (27 files, 428 tests)
 - Build: PASS
+
+## Owner-Approved Master Task: Navigation, Students, Staff and Results
+- Status: COMPLETE. Father's assigned scope, Kwame's Students work and Ama's Staff/Invitations/History work are integrated in the shared tree.
+- Owner approved the master task and the three-way division on 2026-11-28. `docs/FUTURE_LATER.md` remains out of scope.
+- Three-way ownership:
+  - Father: shared UI primitives, sidebar/context, dashboard banner, settings anchor, Results cleanup, integration and final verification.
+  - Kwame: Students tab redesign under `src/components/students/` and `src/app/dashboard/learners/learners-client.tsx`.
+  - Ama: Staff list, invitations inside Staff, and History page under `src/app/dashboard/staff/`, `src/app/dashboard/invitations/` and `src/app/dashboard/history/`.
+
+### Father Work Completed
+- Created fixed shared primitives:
+  - `src/components/ui/modal.tsx`: portal-based accessible dialog with Escape, backdrop close, focus trap, focus restoration and configurable sizes.
+  - `src/components/ui/confirm-dialog.tsx`: confirmation wrapper using the shared Modal and Button.
+  - `src/components/ui/action-menu.tsx`: compact three-dot menu with outside-click and Escape dismissal.
+  - `src/app/globals.css`: styling for modals, confirmations, action menus and the setup banner.
+- Dashboard:
+  - Removed the **Getting started** checklist from `src/app/dashboard/dashboard-client.tsx`.
+  - Added a short horizontal banner: “Set up your grading framework” with a **Configure Grading System** action that routes to `/dashboard/school#assessment-grading`.
+- Settings:
+  - Added the `assessment-grading` anchor in `src/app/dashboard/school/school-client.tsx`.
+  - Renamed the section to **Assessment and Grading Framework** and the mode buttons to **GES Framework** / **Full Custom** in `src/app/dashboard/school/assessment-mode-toggle.tsx`; stored mode values are unchanged.
+- Results:
+  - Removed the separate **Set an assessment** card and its unused create-assessment state/function/import from `src/app/dashboard/results/results-client.tsx`.
+  - Removed the duplicate **Download CSV** button beside the export date fields; the date range remains and the primary export action is unchanged.
+- Navigation:
+  - Removed the standalone **Grading** and **Invitations** sidebar items and added **History** in `src/components/sidebar.tsx`.
+  - Added `canReadAudit` to `SidebarProps`, `/api/staff/context` and `src/components/sidebar-loader.tsx`; History visibility is gated by the existing `audit.read` permission. No new permission was created.
+- Documentation:
+  - Recorded the navigation/dashboard change as D-035 in `docs/DECISIONS.md`.
+  - Recorded the optional student-email conflict with D-019 as open D-036.
+  - Updated the navigation note in `docs/ROLES_IMPLEMENTED.md`.
+  - Normalised a UTF-16 fragment at the end of `docs/DECISIONS.md` to UTF-8 without changing its text.
+
+### Integration Status
+- The duplicate `src/components/students/action-menu.tsx` and `src/components/students/confirm-dialog.tsx` were removed; all dialog/menu use now goes through `src/components/ui`.
+- The Students Add/edit form no longer exposes **Registration number**. The server generates it, the enrolment success panel shows it, and a correction request cannot write it. The D-032 bulk CSV contract still requires a client-supplied registration number.
+- All dashboard content pages were normalised to the full-width `.dashboard-shell stack` wrapper with a small top gap.
+- Profile views use `Modal placement="right"`, keeping the panel inside the main content column and off the sidebar.
+- Staff actions are status-aware: suspended members can be restored, revoked members have no status actions, and invitations create a shareable link rather than sending email. Optional invitation profile fields remain nullable for the original D-025 email-and-role API contract.
+- Live migrations `20261124000020_remove_image_signoff_mode.sql`, `20261128000019_student_email.sql` and `20261128000021_staff_invitation_profile_fields.sql` were applied to `school-management-dev` on 2026-11-28 through `tests/live/apply-migration.mjs` and recorded in `supabase_migrations.schema_migrations`. D-036 remains open as a policy question.
+
+### Final Combined Verification (2026-11-28)
+- `npm run typecheck`: PASS.
+- `npm run lint`: PASS, 0 errors (63 warnings, all in pre-existing/reference or unrelated files).
+- `npm test`: PASS, 27 files / 432 tests.
+- `npm run build`: PASS, including `/dashboard/history`.
+- `git diff --check`: PASS (line-ending notices only; no whitespace errors).
+- `node tests/live/run-all.mjs` against `http://localhost:3000`: all live checks passed (session-refresh checks 06/07 were skipped because the supplied Management API token lacks `auth_config_read`; no setting was changed).
+- `node tests/live/15-results.mjs`: PASS, 47/47 (run separately because run-all skipped migration-gated step 15 without Management API access).
+- `node tests/live/08-no-secrets-in-bundle.mjs`: PASS, 1/1; no server-only secret values were found under `.next/`.
+- No authenticated browser viewport sweep was performed; responsive and right-panel placement claims are based on the shared layout/CSS, build output and live HTML checks, not screenshots at mobile/tablet/desktop widths.

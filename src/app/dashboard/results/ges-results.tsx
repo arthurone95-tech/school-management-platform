@@ -440,7 +440,7 @@ export function GesResults({
     : [];
 
   return (
-    <div className="container stack">
+    <div className="dashboard-shell stack">
       <div className="stack stack--sm">
         <h1>GES terminal results</h1>
         <p className="muted">

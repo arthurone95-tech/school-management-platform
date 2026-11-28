@@ -314,7 +314,7 @@ export function EventsClient({
   };
 
   return (
-    <div className="container stack">
+    <div className="dashboard-shell stack">
       <PageHeader
         title="Events and calendar"
         description="School events, holidays and important dates for your academic year."

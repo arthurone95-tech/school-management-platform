@@ -497,6 +497,38 @@ Evaluate costs, credentials, reliability, security, and alternatives before intr
 - **Consequences:** GES and custom records remain separate; changing mode never converts or deletes records. Early-years classes use developmental rubrics and do not use the numeric sheet.
 - **Dependencies:** Migration `20261104000012_ges_assessment_results.sql`.
 
+### D-035: Launch navigation and dashboard simplification
+
+- **Status:** Confirmed and implemented on 2026-11-28.
+- **Date:** 2026-11-28
+- **Context:** The dashboard **Getting started** checklist and the separate **Grading** and **Invitations** sidebar entries duplicated workflows already available in Settings, Results and Staff. The owner requested a shorter dashboard banner, a single grading-configuration location, invitations inside Staff, and a History entry for authorized users.
+- **Decision:**
+  - The dashboard replaces the checklist with a compact configuration banner linking to the **Assessment and Grading Framework** section of `/dashboard/school`.
+  - Grading configuration remains in Settings under the `assessment-grading` anchor; the standalone `Grading` sidebar item is removed.
+  - The results workspace continues to create and manage assessments in its Assessments section; the separate **Set an assessment** card and the duplicate CSV button are removed.
+  - Invitations are managed from the Staff page; the standalone `Invitations` sidebar item is removed. This changes location only: D-025 shareable-link delivery and `member.manage` authorization are unchanged.
+  - A **History** sidebar item is available only to users with `audit.read`.
+  - `Modal`, `ConfirmDialog` and `ActionMenu` in `src/components/ui` are the shared dialog and menu surfaces for these workflows. Profile views use the `right` modal placement so they stay inside the main content column and never cover the sidebar.
+  - The student registration number remains required and unique within its school; the UI does not ask the user to type it because the server generates it. Bulk CSV import still requires a client-supplied registration number under the approved D-032 contract.
+  - Dashboard content pages share the full-width `.dashboard-shell` wrapper with a small top gap, replacing the narrower `.container` layout, so the Students page is the consistent spacing reference.
+- **Reasoning:** A single entry point for each workflow reduces confusion and duplicate navigation without changing server-side permissions or school isolation. The setup banner still directs administrators to the configuration they need, while assessment recording stays with Results where marks are entered.
+- **Alternatives:** Keeping the checklist and parallel sidebar entries was rejected because it duplicated configuration paths. Adding email invitation delivery was rejected because D-025 explicitly removed it. Accepting a client-supplied registration number was rejected because D-019 requires server-enforced school-scoped uniqueness.
+- **Consequences:** Grading configuration is found only in Settings; invitations are found only in Staff; History visibility depends on the existing `audit.read` permission. No new role, permission or school-access path is introduced.
+- **Dependencies:** Shared UI primitives had to exist before the Student and Staff work could consume them. Migrations 20, 19 and 21 were applied to `school-management-dev` on 2026-11-28; D-036 remains open as a policy question.
+- **Approval:** Project owner approved the master task and three-way division on 2026-11-28.
+
+### D-036: Optional student email field — conflict with D-019
+
+- **Status:** Open — implementation is present, owner confirmation is required for a change to D-019.
+- **Date:** 2026-11-28
+- **Context:** The launch-now Students redesign includes an optional `student_email` column on `learners` (`supabase/migrations/20261128000019_student_email.sql`). D-019 confirmed that no personal email is required of a student and explicitly rejected collecting the reference-system email field by default as unnecessary for data minimisation.
+- **Decision:** Pending. The current implementation stores the value as nullable, treats it as optional, and does not use it for sign-in or identity proof. Student portal access remains governed by D-019 and D-020.
+- **Reasoning:** The tension must be recorded rather than silently treating an optional field as an approved amendment to a confirmed data-minimisation decision.
+- **Alternatives:** Remove the field entirely to preserve strict D-019 minimisation; keep the nullable optional field as implemented; amend D-019 to explicitly permit optional student email.
+- **Consequences:** Until resolved, the field must not be presented as required, must not become a login identifier, and must remain protected by the existing `learner.read`/`learner.update` authorization and school-isolation rules.
+- **Dependencies:** Owner decision. Migration `20261128000019_student_email.sql` was applied to the non-production dev project on 2026-11-28 to make the prepared code testable; that operational step is not an approval to amend D-019.
+- **Approval:** Not yet granted for a change to D-019.
+
 ## 5. Decisions Required Before Relevant Features
 
 These questions do not all need to be answered immediately. Resolve each one before it materially affects implementation.
@@ -572,5 +604,5 @@ Before starting a task, the implementation agent must check the relevant require
 If a task depends on an unresolved decision, the agent must identify the dependency and ask for approval when necessary. It may continue with independent, safe work that does not rely on the unresolved decision.
 
 This document must reflect actual approved decisions. Do not mark a proposal as confirmed merely because the agent implemented it.
-# # #   D - 0 3 3 :   S c h o o l   r e g i s t r a t i o n   U I   p h a s e   e x c e p t i o n  
- 
+
+### D-033: School registration UI phase exception

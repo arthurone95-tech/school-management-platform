@@ -93,6 +93,7 @@ export function SchoolClient({
   const router = useRouter();
 
   const [profile, setProfile] = useState<SchoolProfile | null>(null);
+  const [profileEditing, setProfileEditing] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState("");
   const [physicalAddressDraft, setPhysicalAddressDraft] = useState("");
@@ -107,6 +108,17 @@ export function SchoolClient({
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [classes, setClasses] = useState<ClassSummary[] | null>(null);
   const [classesError, setClassesError] = useState<string | null>(null);
+
+  function applyProfileToDrafts(school: SchoolProfile) {
+    setNameDraft(school.name);
+    setPhysicalAddressDraft(school.physicalAddress ?? "");
+    setPrimaryPhoneDraft(school.primaryPhone ?? "");
+    setSecondaryPhoneDraft(school.secondaryPhone ?? "");
+    setOfficialEmailDraft(school.officialEmail ?? "");
+    setWebsiteDraft(school.website ?? "");
+    setLogoUrlDraft(school.logoUrl ?? null);
+    setEnableAttendanceDraft(school.enableAttendance ?? true);
+  }
 
   useEffect(() => {
     if (!canReadClasses) {
@@ -150,14 +162,7 @@ export function SchoolClient({
       if (result.ok) {
         setProfileError(null);
         setProfile(result.value);
-        setNameDraft(result.value.name);
-        setPhysicalAddressDraft(result.value.physicalAddress ?? "");
-        setPrimaryPhoneDraft(result.value.primaryPhone ?? "");
-        setSecondaryPhoneDraft(result.value.secondaryPhone ?? "");
-        setOfficialEmailDraft(result.value.officialEmail ?? "");
-        setWebsiteDraft(result.value.website ?? "");
-        setLogoUrlDraft(result.value.logoUrl ?? null);
-        setEnableAttendanceDraft(result.value.enableAttendance ?? true);
+        applyProfileToDrafts(result.value);
       } else {
         setProfileError(result.message);
       }
@@ -195,6 +200,7 @@ export function SchoolClient({
       return;
     }
     setProfileNotice("School profile saved.");
+    setProfileEditing(false);
     router.refresh();
   }
 
@@ -253,12 +259,13 @@ export function SchoolClient({
     }
 
     setProfileNotice("Logo uploaded and saved.");
+    setProfileEditing(false);
   }
 
   const logoPreview = logoUrlDraft ?? profile?.logoUrl ?? null;
 
   return (
-    <div className="container stack">
+    <div className="dashboard-shell stack">
       <PageHeader
         title="School settings"
         description="Your school profile, branding, and assessment framework settings. Academic calendars and examinations are managed under the Academics tab."
@@ -282,8 +289,9 @@ export function SchoolClient({
               <p className="muted" role="status">
                 Loading school profile…
               </p>
-            ) : (
+            ) : profile === null ? null : profileEditing ? (
               <form
+                id="school-profile-form"
                 className="stack"
                 onSubmit={handleSaveProfile}
                 noValidate
@@ -382,16 +390,65 @@ export function SchoolClient({
                   </label>
                 </div>
 
-                <Button type="submit" loading={savingProfile}>
-                  {savingProfile ? "Saving..." : "Save profile"}
-                </Button>
+                <p className="record__meta">
+                  School code: <strong>{profile.code}</strong>
+                </p>
+
+                <div className="cluster">
+                  <Button type="submit" loading={savingProfile}>
+                    {savingProfile ? "Saving..." : "Save profile"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={savingProfile}
+                    onClick={() => {
+                      applyProfileToDrafts(profile);
+                      setProfileError(null);
+                      setProfileEditing(false);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
               </form>
+            ) : (
+              <div
+                className="cluster cluster--wide"
+                style={{ alignItems: "center", justifyContent: "space-between" }}
+              >
+                <div className="cluster cluster--wide" style={{ alignItems: "center" }}>
+                  {logoPreview ? (
+                    <img
+                      src={logoPreview}
+                      alt="School logo"
+                      className="school-logo"
+                    />
+                  ) : (
+                    <div className="school-logo-placeholder">No logo</div>
+                  )}
+                  <div>
+                    <p className="record__title" style={{ margin: 0 }}>
+                      {profile.name}
+                    </p>
+                    <p className="record__meta" style={{ margin: 0 }}>
+                      {profile.officialEmail ?? "No official email"}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  aria-expanded={profileEditing}
+                  aria-controls="school-profile-form"
+                  onClick={() => setProfileEditing(true)}
+                >
+                  Edit
+                </Button>
+              </div>
             )}
-            {profile !== null ? (
-              <p className="record__meta">
-                School code: <strong>{profile.code}</strong>
-              </p>
-            ) : null}
           </CardBody>
         </Card>
       ) : null}
@@ -464,10 +521,12 @@ export function SchoolClient({
         </CardBody>
       </Card>
 
-      <AssessmentModeToggle
-        canManage={canManageSchool}
-        canConfigure={canManageSubjects || canManageGrading}
-      />
+      <div id="assessment-grading">
+        <AssessmentModeToggle
+          canManage={canManageSchool}
+          canConfigure={canManageSubjects || canManageGrading}
+        />
+      </div>
     </div>
   );
 }

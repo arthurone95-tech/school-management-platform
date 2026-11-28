@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -16,11 +16,6 @@ const MODE_LABELS: ReadonlyArray<{
   readonly title: string;
   readonly description: string;
 }> = [
-  {
-    value: "image",
-    title: "Cropped image",
-    description: "Upload a signature image and crop it in the browser.",
-  },
   {
     value: "stamp",
     title: "Name & title stamp",
@@ -56,166 +51,6 @@ async function postJson(
     };
   }
   return { ok: true, data: payload };
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
-}
-
-function ImageCropper({
-  onCropped,
-}: {
-  readonly onCropped: (dataUrl: string) => void;
-}) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const imageRef = useRef<HTMLImageElement | null>(null);
-  const dragRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [hasImage, setHasImage] = useState(false);
-  const [zoom, setZoom] = useState(1);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-
-  const limits = useCallback(() => {
-    const image = imageRef.current;
-    if (!image) return { minX: 0, maxX: 0, minY: 0, maxY: 0 };
-    const scale =
-      Math.max(CANVAS_WIDTH / image.width, CANVAS_HEIGHT / image.height) * zoom;
-    return {
-      minX: CANVAS_WIDTH - image.width * scale,
-      maxX: 0,
-      minY: CANVAS_HEIGHT - image.height * scale,
-      maxY: 0,
-    };
-  }, [zoom]);
-
-  const draw = useCallback(() => {
-    const canvas = canvasRef.current;
-    const image = imageRef.current;
-    if (!canvas || !image) return;
-    const context = canvas.getContext("2d");
-    if (!context) return;
-    const scale =
-      Math.max(CANVAS_WIDTH / image.width, CANVAS_HEIGHT / image.height) * zoom;
-    const bound = limits();
-    const x = clamp(offset.x, bound.minX, bound.maxX);
-    const y = clamp(offset.y, bound.minY, bound.maxY);
-    context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-    context.fillStyle = "#fff";
-    context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-    context.drawImage(image, x, y, image.width * scale, image.height * scale);
-  }, [limits, offset.x, offset.y, zoom]);
-
-  useEffect(() => {
-    draw();
-  }, [draw]);
-
-  function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
-      setError("Choose a PNG, JPEG, or WebP image.");
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      setError("The image must be 2 MB or smaller.");
-      return;
-    }
-    setError(null);
-    const reader = new FileReader();
-    reader.onload = () => {
-      const image = new Image();
-      image.onload = () => {
-        imageRef.current = image;
-        setHasImage(true);
-        setZoom(1);
-        setOffset({ x: 0, y: 0 });
-      };
-      image.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
-  }
-
-  return (
-    <div className="stack stack--sm">
-      <label className="btn btn--secondary btn--sm">
-        Choose signature image
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          onChange={handleFile}
-          className="input--hidden"
-        />
-      </label>
-      <canvas
-        ref={canvasRef}
-        width={CANVAS_WIDTH}
-        height={CANVAS_HEIGHT}
-        aria-label="Signature crop area"
-        style={{
-          maxWidth: "100%",
-          border: "1px dashed #999",
-          touchAction: "none",
-          cursor: hasImage ? "grab" : "default",
-        }}
-        onPointerDown={(event) => {
-          if (!imageRef.current) return;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          dragRef.current = {
-            x: event.clientX,
-            y: event.clientY,
-            left: offset.x,
-            top: offset.y,
-          };
-        }}
-        onPointerMove={(event) => {
-          const drag = dragRef.current;
-          if (!drag) return;
-          const bound = limits();
-          setOffset({
-            x: clamp(drag.left + event.clientX - drag.x, bound.minX, bound.maxX),
-            y: clamp(drag.top + event.clientY - drag.y, bound.minY, bound.maxY),
-          });
-        }}
-        onPointerUp={() => {
-          dragRef.current = null;
-        }}
-      />
-      <label className="cluster" style={{ alignItems: "center" }}>
-        <span>Zoom</span>
-        <input
-          type="range"
-          min={1}
-          max={3}
-          step={0.05}
-          value={zoom}
-          onChange={(event) => {
-            const nextZoom = Number(event.target.value);
-            const bound = limits();
-            const ratio = nextZoom / zoom;
-            setZoom(nextZoom);
-            setOffset({
-              x: clamp(offset.x * ratio, bound.minX, bound.maxX),
-              y: clamp(offset.y * ratio, bound.minY, bound.maxY),
-            });
-          }}
-          disabled={!hasImage}
-        />
-      </label>
-      {error ? <Alert variant="error">{error}</Alert> : null}
-      <Button
-        type="button"
-        size="sm"
-        variant="secondary"
-        disabled={!hasImage}
-        onClick={() => {
-          const canvas = canvasRef.current;
-          if (canvas) onCropped(canvas.toDataURL("image/png"));
-        }}
-      >
-        Use cropped signature
-      </Button>
-    </div>
-  );
 }
 
 function DrawingPad({ onSave }: { readonly onSave: (dataUrl: string) => void }) {
@@ -315,7 +150,7 @@ export function HeadmasterSignoffSettings({
   readonly canManage: boolean;
   readonly onSaved: (school: SchoolProfile) => void;
 }) {
-  const [mode, setMode] = useState<SignOffMode>(profile.signOffMode ?? "image");
+  const [mode, setMode] = useState<SignOffMode>(profile.signOffMode ?? "stamp");
   const [signatoryName, setSignatoryName] = useState(profile.headmasterName ?? "");
   const [signatoryTitle, setSignatoryTitle] = useState(
     profile.headmasterTitle ?? "Headmaster",
@@ -417,7 +252,6 @@ export function HeadmasterSignoffSettings({
           </label>
         </div>
 
-        {mode === "image" ? <ImageCropper onCropped={uploadSignature} /> : null}
         {mode === "draw" ? <DrawingPad onSave={uploadSignature} /> : null}
 
         {mode === "stamp" ? (

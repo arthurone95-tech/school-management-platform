@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 function AssessmentLoading() {
   return (
-    <div className="container stack" aria-busy="true">
+    <div className="dashboard-shell stack" aria-busy="true">
       <p className="muted" role="status">
         Loading the custom assessment framework…
       </p>

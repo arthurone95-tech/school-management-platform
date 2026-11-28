@@ -42,12 +42,14 @@ export async function listSchoolMembers(input: {
   readonly supabase: ServerClient;
   readonly admin: AdminClient;
   readonly schoolId: string;
+  readonly search?: string;
+  readonly classId?: string;
 }): Promise<StaffMemberSummary[] | null> {
-  const { supabase, admin, schoolId } = input;
+  const { supabase, admin, schoolId, search, classId } = input;
 
   const { data: members, error: membersError } = await supabase
     .from("school_members")
-    .select("id, user_id, role, status, created_at, health_status")
+    .select("id, user_id, role, status, created_at, health_status, first_name, last_name")
     .eq("school_id", schoolId)
     .order("created_at", { ascending: true });
 
@@ -102,6 +104,8 @@ export async function listSchoolMembers(input: {
       membershipId: row.id as string,
       userId,
       email: userError ? null : (userData.user?.email ?? null),
+      firstName: (row.first_name as string | null) ?? null,
+      lastName: (row.last_name as string | null) ?? null,
       role: row.role as string,
       status: row.status as string,
       joinedAt: row.created_at as string,
@@ -113,7 +117,21 @@ export async function listSchoolMembers(input: {
     });
   }
 
-  return results;
+  let filtered = results;
+  if (search && search.trim()) {
+    const term = search.trim().toLowerCase();
+    filtered = filtered.filter((member) =>
+      [member.firstName, member.lastName, member.email]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(term)),
+    );
+  }
+  if (classId) {
+    filtered = filtered.filter((member) =>
+      member.assignments.some((assignment) => assignment.classId === classId),
+    );
+  }
+  return filtered;
 }
 
 export type MemberStatusResult =

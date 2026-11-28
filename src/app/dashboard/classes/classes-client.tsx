@@ -369,7 +369,7 @@ export function ClassesClient({
 
   return (
     <>
-      <div className="container stack">
+      <div className="dashboard-shell stack">
         <PageHeader
           title="Classes"
           description="Classes belong to your school. A student is placed in one active class at a time. Deactivating a class hides it from new enrolment but keeps existing placements."

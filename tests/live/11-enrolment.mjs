@@ -109,11 +109,10 @@ async function main() {
   const pageA = await appGetRaw("/dashboard/learners", sessionA.header());
   report.check(
     pageA.status === 200 &&
-      pageA.body.includes("Enrol a student") &&
-      pageA.body.includes("First name") &&
-      pageA.body.includes("Guardian phone") &&
-      pageA.body.includes("Register student"),
-    "/dashboard/learners renders the enrolment form for a signed-in administrator",
+      pageA.body.includes("Students") &&
+      pageA.body.includes("Add Student") &&
+      pageA.body.includes("Registration numbers are unique within your school."),
+    "/dashboard/learners renders the students workspace for a signed-in administrator",
     `status=${pageA.status}`,
   );
 

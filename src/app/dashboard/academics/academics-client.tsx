@@ -158,7 +158,7 @@ export function AcademicsClient({
   }
 
   return (
-    <div className="container stack">
+    <div className="dashboard-shell stack">
       <div className="stack stack--sm">
         <PageHeader
           title="Academics"

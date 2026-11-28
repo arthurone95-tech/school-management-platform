@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 function AcademicsLoading() {
   return (
-    <div className="container stack" aria-busy="true">
+    <div className="dashboard-shell stack" aria-busy="true">
       <p className="muted" role="status">
         Loading academics workspace…
       </p>

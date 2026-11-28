@@ -39,7 +39,8 @@ export const LEARNER_PAGE_SIZE = 25;
 export const EARLIEST_DATE_OF_BIRTH = "1900-01-01";
 
 export interface EnrolmentInput {
-  readonly registrationNumber: string;
+  /** Omitted by the UI; trusted server code generates a school-unique value. */
+  readonly registrationNumber?: string;
   readonly firstName: string;
   readonly lastName: string;
   readonly gender: Gender;
@@ -47,6 +48,7 @@ export interface EnrolmentInput {
   readonly residentialAddress: string;
   readonly guardianPhone: string;
   readonly guardianEmail: string | null;
+  readonly studentEmail: string | null;
   readonly healthStatus: string | null;
   readonly classId: string;
 }
@@ -212,6 +214,23 @@ function checkOptionalGuardianEmail(
   return { ok: true, value: normalised };
 }
 
+/** Optional student email; blank becomes null. Validated like guardian email. */
+function checkOptionalStudentEmail(
+  raw: string | null,
+): ParseResult<string | null> {
+  if (raw === null || raw.trim().length === 0) {
+    return { ok: true, value: null };
+  }
+  const normalised = normaliseEmail(raw);
+  if (!isEmailLike(normalised)) {
+    return {
+      ok: false,
+      message: "Enter a valid student email address, or leave it blank.",
+    };
+  }
+  return { ok: true, value: normalised };
+}
+
 /** Optional free-text medical/health note; blank becomes null. */
 function checkOptionalHealthStatus(
   raw: string | null,
@@ -249,11 +268,17 @@ export function parseEnrolmentInput(
     return { ok: false, message: "Invalid request body." };
   }
 
-  const registration = checkRegistrationNumber(
-    readString(body, "registrationNumber") ?? "",
-  );
-  if (!registration.ok) {
-    return registration;
+  // The enrolment UI never asks for this value. A non-blank value is still
+  // accepted for server-to-server callers (for example completing a partial
+  // import), but a blank or omitted value is generated in trusted server code.
+  let registrationNumber: string | undefined;
+  const rawRegistrationNumber = readString(body, "registrationNumber");
+  if (rawRegistrationNumber !== null && rawRegistrationNumber.trim() !== "") {
+    const registration = checkRegistrationNumber(rawRegistrationNumber);
+    if (!registration.ok) {
+      return registration;
+    }
+    registrationNumber = registration.value;
   }
 
   const firstName = checkName(
@@ -306,6 +331,13 @@ export function parseEnrolmentInput(
     return guardianEmail;
   }
 
+  const studentEmail = checkOptionalStudentEmail(
+    readString(body, "studentEmail"),
+  );
+  if (!studentEmail.ok) {
+    return studentEmail;
+  }
+
   const healthStatus = checkOptionalHealthStatus(
     readString(body, "healthStatus"),
   );
@@ -324,7 +356,7 @@ export function parseEnrolmentInput(
   return {
     ok: true,
     value: {
-      registrationNumber: registration.value,
+      registrationNumber,
       firstName: firstName.value,
       lastName: lastName.value,
       gender: gender.value,
@@ -332,6 +364,7 @@ export function parseEnrolmentInput(
       residentialAddress: residentialAddress.value,
       guardianPhone: guardianPhone.value,
       guardianEmail: guardianEmail.value,
+      studentEmail: studentEmail.value,
       healthStatus: healthStatus.value,
       classId: classId.value,
     },
@@ -389,7 +422,6 @@ export interface ClassUpdateInput {
 /** `undefined` means "leave unchanged"; an explicit `null` clears an optional value. */
 export interface LearnerCorrectionInput {
   readonly learnerId: string;
-  readonly registrationNumber?: string;
   readonly firstName?: string;
   readonly lastName?: string;
   readonly gender?: Gender;
@@ -397,6 +429,7 @@ export interface LearnerCorrectionInput {
   readonly residentialAddress?: string;
   readonly guardianPhone?: string;
   readonly guardianEmail?: string | null;
+  readonly studentEmail?: string | null;
   readonly healthStatus?: string | null;
 }
 
@@ -501,7 +534,6 @@ export function parseLearnerCorrectionInput(
 
   const value: {
     learnerId: string;
-    registrationNumber?: string;
     firstName?: string;
     lastName?: string;
     gender?: Gender;
@@ -509,19 +541,12 @@ export function parseLearnerCorrectionInput(
     residentialAddress?: string;
     guardianPhone?: string;
     guardianEmail?: string | null;
+    studentEmail?: string | null;
     healthStatus?: string | null;
   } = { learnerId: learnerId.value };
 
-  if ("registrationNumber" in body) {
-    const checked = checkRegistrationNumber(
-      readString(body, "registrationNumber") ?? "",
-    );
-    if (!checked.ok) {
-      return checked;
-    }
-    value.registrationNumber = checked.value;
-  }
-
+  // Registration numbers are server-generated and deliberately not writable by
+  // a correction request; changing one would break the school-scoped reference.
   if ("firstName" in body) {
     const checked = checkName(
       readString(body, "firstName") ?? "",
@@ -587,6 +612,16 @@ export function parseLearnerCorrectionInput(
       return checked;
     }
     value.guardianEmail = checked.value;
+  }
+
+  if ("studentEmail" in body) {
+    const checked = checkOptionalStudentEmail(
+      readString(body, "studentEmail"),
+    );
+    if (!checked.ok) {
+      return checked;
+    }
+    value.studentEmail = checked.value;
   }
 
   if ("healthStatus" in body) {

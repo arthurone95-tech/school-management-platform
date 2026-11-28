@@ -26,6 +26,7 @@ export async function GET(): Promise<NextResponse> {
     canViewResults,
     canViewData,
     canViewAcademics,
+    canReadAudit,
   ] = await Promise.all([
     context.hasPermission("member.manage"),
     context.hasPermission("learner.read"),
@@ -45,6 +46,7 @@ export async function GET(): Promise<NextResponse> {
       (await context.hasPermission("learner.export")) ||
       (await context.hasPermission("report.export")))(),
     context.hasPermission("academic.read"),
+    context.hasPermission("audit.read"),
   ]);
 
   return json({
@@ -61,5 +63,6 @@ export async function GET(): Promise<NextResponse> {
     canViewResults,
     canViewData,
     canViewAcademics,
+    canReadAudit,
   });
 }

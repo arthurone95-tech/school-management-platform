@@ -88,7 +88,7 @@ export function AssessmentModeToggle({
   return (
     <Card>
       <CardHeader
-        title="Assessment & grading framework"
+        title="Assessment and Grading Framework"
         description="Choose how this school records assessments and grades. The two modes are mutually exclusive."
       />
       <CardBody className="stack stack--sm">
@@ -107,7 +107,7 @@ export function AssessmentModeToggle({
                 aria-pressed={mode === "ges_standard"}
                 onClick={() => void switchMode("ges_standard")}
               >
-                GES / NaCCA standard
+                GES Framework
               </Button>
               <Button
                 variant={mode === "custom" ? "primary" : "secondary"}
@@ -116,7 +116,7 @@ export function AssessmentModeToggle({
                 aria-pressed={mode === "custom"}
                 onClick={() => void switchMode("custom")}
               >
-                Fully custom
+                Full Custom
               </Button>
             </div>
 

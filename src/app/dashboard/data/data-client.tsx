@@ -231,7 +231,7 @@ export function DataClient({
 
   return (
     <>
-      <div className="container stack">
+      <div className="dashboard-shell stack">
         <PageHeader
           title="Import and export"
           description="Bring in a class list you already hold, or take a copy of your data out. Exports include children&rsquo;s personal data and are recorded in the audit trail."

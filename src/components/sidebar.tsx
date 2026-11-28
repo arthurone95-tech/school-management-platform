@@ -9,10 +9,9 @@ import {
   CalendarCheck,
   CalendarDays,
   CalendarRange,
-  ClipboardCheck,
   ClipboardList,
   GraduationCap,
-  Inbox,
+  History,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -43,6 +42,7 @@ export interface SidebarProps {
   readonly canViewResults: boolean;
   readonly canViewData: boolean;
   readonly canViewAcademics: boolean;
+  readonly canReadAudit: boolean;
 }
 
 interface NavItem {
@@ -96,12 +96,7 @@ export function Sidebar(props: SidebarProps) {
     { href: "/dashboard/staff", label: "Staff", icon: Users, show: props.canManageMembers },
     { href: "/dashboard/attendance", label: "Attendance", icon: CalendarCheck, show: showAttendance },
     { href: "/dashboard/results", label: "Results", icon: BarChart3, show: props.canViewResults },
-    {
-      href: "/dashboard/school/assessment",
-      label: "Grading",
-      icon: ClipboardCheck,
-      show: props.canViewSettings || props.canViewResults,
-    },
+    { href: "/dashboard/history", label: "History", icon: History, show: props.canReadAudit },
     { href: "/dashboard/academics", label: "Academics", icon: CalendarDays, show: props.canViewAcademics },
     {
       href: "/dashboard/academics?tab=exams",
@@ -116,7 +111,6 @@ export function Sidebar(props: SidebarProps) {
       show: props.canViewAcademics,
     },
     { href: "/dashboard/data", label: "Import / export", icon: Upload, show: props.canViewData },
-    { href: "/dashboard/invitations", label: "Invitations", icon: Inbox, show: props.canManageMembers },
     { href: "/dashboard/school", label: "Settings", icon: Settings, show: props.canViewSettings },
   ];
 

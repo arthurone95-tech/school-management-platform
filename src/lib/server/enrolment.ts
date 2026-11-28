@@ -68,7 +68,7 @@ const LEARNER_COLUMNS =
  * list response carries only what the list needs (docs/SECURITY_AND_PRIVACY.md
  * 4, docs/AGENTS.md 7).
  */
-const LEARNER_DETAIL_COLUMNS = `${LEARNER_COLUMNS}, residential_address, guardian_phone, guardian_email, health_status, created_at, portal_access_state, auth_user_id`;
+const LEARNER_DETAIL_COLUMNS = `${LEARNER_COLUMNS}, residential_address, guardian_phone, guardian_email, student_email, health_status, created_at, portal_access_state, auth_user_id`;
 
 interface RawLearner {
   id: string;
@@ -305,6 +305,7 @@ export async function getLearnerDetail(
         residential_address: string;
         guardian_phone: string;
         guardian_email: string | null;
+        student_email: string | null;
         health_status: string | null;
         created_at: string;
         portal_access_state: string;
@@ -329,6 +330,7 @@ export async function getLearnerDetail(
     residentialAddress: data.residential_address,
     guardianPhone: data.guardian_phone,
     guardianEmail: data.guardian_email,
+    studentEmail: data.student_email,
     healthStatus: data.health_status,
     createdAt: data.created_at,
     portalAccessState: data.portal_access_state,
@@ -556,12 +558,15 @@ export async function enrolLearner({
 
   for (let attempt = 0; attempt < 6 && !learnerRow; attempt += 1) {
     const username = pickUsername(base, taken);
+    const registrationNumber =
+      input.registrationNumber ??
+      `STU-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
 
     const { data, error } = await supabase
       .from("learners")
       .insert({
         school_id: schoolId,
-        registration_number: input.registrationNumber,
+        registration_number: registrationNumber,
         first_name: input.firstName,
         last_name: input.lastName,
         gender: input.gender,
@@ -569,6 +574,7 @@ export async function enrolLearner({
         residential_address: input.residentialAddress,
         guardian_phone: input.guardianPhone,
         guardian_email: input.guardianEmail,
+        student_email: input.studentEmail,
         health_status: input.healthStatus,
         username,
       })
@@ -590,6 +596,10 @@ export async function enrolLearner({
     }
 
     if (uniqueViolation && text.includes("learners_school_registration_key")) {
+      if (!input.registrationNumber) {
+        // A generated registration number collided; retry with a new candidate.
+        continue;
+      }
       // Recover an unplaced learner from a previous partial attempt.
       const { data: existing } = await supabase
         .from("learners")
@@ -656,8 +666,9 @@ export async function enrolLearner({
     return {
       ok: false,
       reason: "placement_failed",
-      message:
-        "The student was registered but could not be placed in the class. Submit the same details again to complete the placement.",
+      message: input.registrationNumber
+        ? "The student was registered but could not be placed in the class. Submit the same details again to complete the placement."
+        : "The student was registered but could not be placed in the class. Open the student's record and change their class instead of registering them again.",
     };
   }
 
@@ -942,9 +953,6 @@ export async function correctLearner(params: {
   const { supabase, schoolId, input } = params;
 
   const patch: Record<string, string | null> = {};
-  if (input.registrationNumber !== undefined) {
-    patch.registration_number = input.registrationNumber;
-  }
   if (input.firstName !== undefined) {
     patch.first_name = input.firstName;
   }
@@ -965,6 +973,9 @@ export async function correctLearner(params: {
   }
   if (input.guardianEmail !== undefined) {
     patch.guardian_email = input.guardianEmail;
+  }
+  if (input.studentEmail !== undefined) {
+    patch.student_email = input.studentEmail;
   }
   if (input.healthStatus !== undefined) {
     patch.health_status = input.healthStatus;

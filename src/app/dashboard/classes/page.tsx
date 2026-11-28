@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 function ClassesLoading() {
   return (
-    <div className="container stack" aria-busy="true">
+    <div className="dashboard-shell stack" aria-busy="true">
       <p className="muted" role="status">
         Loading your classes…
       </p>

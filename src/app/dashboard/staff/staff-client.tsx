@@ -1,34 +1,24 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { SelectField } from "@/components/ui/form";
-import { AUDIT_PAGE_SIZE, type AuditEventPage } from "@/lib/audit/types";
+import { TextField, SelectField } from "@/components/ui/form";
+import { Modal } from "@/components/ui/modal";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ActionMenu } from "@/components/ui/action-menu";
 import {
-  auditActionLabel,
-  auditTableLabel,
-  formatDateTime,
-} from "@/lib/domain/display";
-import {
-  parseAssignmentCreateInput,
-  parseAssignmentDeleteInput,
   parseMemberStatusInput,
   type MemberStatusAction,
 } from "@/lib/administration/requests";
-import type {
-  StaffAssignmentSummary,
-  StaffMemberSummary,
-} from "@/lib/administration/types";
+import type { StaffMemberSummary } from "@/lib/administration/types";
 import type { ClassSummary } from "@/lib/enrolment/types";
 import type { SubjectSummary } from "@/lib/administration/types";
 import { roleLabel } from "@/lib/staff/roles";
+import { STAFF_QUALIFICATIONS } from "@/lib/staff/requests";
 
 const NETWORK_MESSAGE =
   "We could not reach the server. Check your connection and try again.";
@@ -41,12 +31,8 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 function statusBadgeVariant(status: string): string {
-  if (status === "active") {
-    return "active";
-  }
-  if (status === "invited") {
-    return "pending";
-  }
+  if (status === "active") return "active";
+  if (status === "invited") return "pending";
   return "inactive";
 }
 
@@ -68,9 +54,9 @@ async function getList<T>(
   if (!response.ok || payload.ok !== true || !Array.isArray(value)) {
     const error = payload["error"];
     return {
-      ok: false,
       message:
         typeof error === "string" ? error : "The data could not be loaded.",
+      ok: false,
     };
   }
   return { ok: true, value: value as T[] };
@@ -79,7 +65,7 @@ async function getList<T>(
 async function postJson(
   url: string,
   body: unknown,
-): Promise<{ ok: true } | { ok: false; message: string }> {
+): Promise<{ ok: true; payload?: Record<string, unknown> } | { ok: false; message: string }> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -90,134 +76,80 @@ async function postJson(
   } catch {
     return { ok: false, message: NETWORK_MESSAGE };
   }
-  const payload = (await response.json().catch(() => ({}))) as {
-    readonly ok?: boolean;
-    readonly error?: string;
-  };
+  const payload = (await response.json().catch(() => ({}))) as Record<
+    string,
+    unknown
+  >;
   if (!response.ok || payload.ok !== true) {
     return {
       ok: false,
-      message: payload.error ?? "The change could not be saved.",
+      message:
+        typeof payload.error === "string"
+          ? payload.error
+          : "The change could not be saved.",
     };
   }
-  return { ok: true };
+  return { ok: true, payload };
 }
 
-const ACTION_VERB: Record<MemberStatusAction, string> = {
-  suspend: "Suspended",
-  restore: "Restored",
-  revoke: "Revoked",
+const EMPTY_INVITE = {
+  firstName: "",
+  lastName: "",
+  gender: "",
+  qualification: "",
+  qualificationOther: "",
+  phone: "",
+  residentialAddress: "",
+  email: "",
+  classId: "",
+  subjectIds: [] as string[],
 };
 
-function StaffPrintableList({
-  members,
-  schoolName,
-}: {
-  readonly members: readonly StaffMemberSummary[];
-  readonly schoolName: string | null;
-}) {
-  return (
-    <div className="terminal-report-card">
-      <h2>Staff list</h2>
-      <p className="muted">{schoolName ?? "School"}</p>
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Account</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Joined</th>
-              <th>Last sign-in</th>
-              <th>Assignments</th>
-            </tr>
-          </thead>
-          <tbody>
-            {members.map((member) => (
-              <tr key={member.membershipId}>
-                <td>{member.email ?? "Unknown account"}</td>
-                <td>{roleLabel(member.role)}</td>
-                <td>{STATUS_LABELS[member.status] ?? member.status}</td>
-                <td>{formatDateTime(member.joinedAt)}</td>
-                <td>{formatDateTime(member.lastSignInAt)}</td>
-                <td>
-                  {member.assignments.length === 0
-                    ? "None"
-                    : member.assignments
-                        .map((assignment) =>
-                          [assignment.className, assignment.subjectName]
-                            .filter(Boolean)
-                            .join(" · "),
-                        )
-                        .join("; ")}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
 export function StaffClient({
-  email,
-  role,
-  schoolName,
   canManageMembers,
   canViewClasses,
   canViewSubjects,
-  canViewStudents,
-  canViewAcademic,
-  canReadAudit,
 }: {
-  readonly email: string;
-  readonly role: string;
-  readonly schoolName: string | null;
   readonly canManageMembers: boolean;
   readonly canViewClasses: boolean;
   readonly canViewSubjects: boolean;
-  readonly canViewStudents: boolean;
-  readonly canViewAcademic: boolean;
-  readonly canReadAudit: boolean;
 }) {
-  const router = useRouter();
-
   const [members, setMembers] = useState<StaffMemberSummary[] | null>(null);
   const [classes, setClasses] = useState<ClassSummary[]>([]);
   const [subjects, setSubjects] = useState<SubjectSummary[]>([]);
   const [membersError, setMembersError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [printRequested, setPrintRequested] = useState(false);
-  const [audit, setAudit] = useState<AuditEventPage | null>(null);
-  const [auditError, setAuditError] = useState<string | null>(null);
-  const [auditPage, setAuditPage] = useState(1);
 
-  const [assigningMemberId, setAssigningMemberId] = useState<string | null>(
+  const [search, setSearch] = useState("");
+  const [classFilter, setClassFilter] = useState("");
+
+  const [viewingMember, setViewingMember] = useState<StaffMemberSummary | null>(
     null,
   );
-  const [assignClassId, setAssignClassId] = useState("");
-  const [assignSubjectId, setAssignSubjectId] = useState("");
+  const [confirming, setConfirming] = useState<{
+    member: StaffMemberSummary;
+    action: MemberStatusAction;
+  } | null>(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
 
-  const [signingOut, setSigningOut] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteForm, setInviteForm] = useState(EMPTY_INVITE);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [inviting, setInviting] = useState(false);
+  const [inviteLink, setInviteLink] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!canManageMembers) {
-      return;
-    }
+    if (!canManageMembers) return;
     let cancelled = false;
     void (async () => {
-      const result = await getList<StaffMemberSummary>(
-        "/api/staff/members",
-        "members",
-      );
-      if (cancelled) {
-        return;
-      }
+      const params = new URLSearchParams();
+      if (search.trim()) params.set("search", search.trim());
+      if (classFilter) params.set("classId", classFilter);
+      const url = `/api/staff/members${params.toString() ? `?${params}` : ""}`;
+      const result = await getList<StaffMemberSummary>(url, "members");
+      if (cancelled) return;
       if (result.ok) {
         setMembers(result.value);
         setMembersError(null);
@@ -229,12 +161,10 @@ export function StaffClient({
     return () => {
       cancelled = true;
     };
-  }, [canManageMembers, reloadKey]);
+  }, [canManageMembers, reloadKey, search, classFilter]);
 
   useEffect(() => {
-    if (!canManageMembers) {
-      return;
-    }
+    if (!canManageMembers) return;
     let cancelled = false;
     void (async () => {
       const [classesResult, subjectsResult] = await Promise.all([
@@ -248,216 +178,119 @@ export function StaffClient({
               value: [] as SubjectSummary[],
             }),
       ]);
-      if (cancelled) {
-        return;
-      }
+      if (cancelled) return;
       if (classesResult.ok) {
-        setClasses(classesResult.value.filter((klass) => klass.isActive));
+        setClasses(classesResult.value.filter((k) => k.isActive));
       }
       if (subjectsResult.ok) {
-        setSubjects(subjectsResult.value.filter((subject) => subject.isActive));
+        setSubjects(subjectsResult.value.filter((s) => s.isActive));
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [canManageMembers, canViewClasses, canViewSubjects, reloadKey]);
-
-  useEffect(() => {
-    if (!canReadAudit) {
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
-      let response: Response;
-      try {
-        response = await fetch(`/api/staff/audit?page=${auditPage}`, {
-          headers: { Accept: "application/json" },
-        });
-      } catch {
-        if (!cancelled) {
-          setAudit(null);
-          setAuditError(NETWORK_MESSAGE);
-        }
-        return;
-      }
-      const payload = (await response.json().catch(() => ({}))) as {
-        readonly ok?: boolean;
-        readonly error?: string;
-        readonly events?: AuditEventPage["events"];
-        readonly page?: number;
-        readonly total?: number;
-      };
-      if (
-        cancelled ||
-        !response.ok ||
-        payload.ok !== true ||
-        !payload.events ||
-        typeof payload.total !== "number"
-      ) {
-        if (!cancelled) {
-          setAudit(null);
-          setAuditError(payload.error ?? "The activity log could not be loaded.");
-        }
-        return;
-      }
-      setAudit({
-        events: payload.events,
-        page:
-          typeof payload.page === "number" ? payload.page : auditPage,
-        pageSize: AUDIT_PAGE_SIZE,
-        total: payload.total,
-      });
-      setAuditError(null);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [canReadAudit, auditPage, reloadKey]);
+  }, [canManageMembers, canViewClasses, canViewSubjects]);
 
   function reloadMembers() {
     setMembers(null);
-    setReloadKey((key) => key + 1);
-  }
-
-  function printStaffList() {
-    setPrintRequested(true);
-    // Let the print-only table commit before opening the browser dialog.
-    window.setTimeout(() => {
-      window.print();
-      setPrintRequested(false);
-    }, 0);
-  }
-
-  async function handleSignOut() {
-    setSigningOut(true);
-    try {
-      await fetch("/api/staff/sign-out", { method: "POST" });
-    } catch {
-      // Best effort; the redirect below still applies.
-    }
-    router.replace("/sign-in");
-    router.refresh();
+    setReloadKey((k) => k + 1);
   }
 
   async function applyStatus(
     member: StaffMemberSummary,
     action: MemberStatusAction,
   ) {
+    setConfirmLoading(true);
     setActionError(null);
     setNotice(null);
-
     const parsed = parseMemberStatusInput({
       membershipId: member.membershipId,
       action,
     });
     if (!parsed.ok) {
       setActionError(parsed.message);
+      setConfirmLoading(false);
+      setConfirming(null);
       return;
     }
-
-    setBusyId(member.membershipId);
     const result = await postJson("/api/staff/members/status", parsed.value);
-    setBusyId(null);
+    setConfirmLoading(false);
+    setConfirming(null);
     if (!result.ok) {
       setActionError(result.message);
       return;
     }
-    setConfirmingId(null);
-    setNotice(`${ACTION_VERB[action]} ${member.email ?? "the staff member"}.`);
+    const actionLabel =
+      action === "suspend"
+        ? "Suspended"
+        : action === "restore"
+          ? "Restored"
+          : "Revoked";
+    setNotice(`${actionLabel} ${member.email ?? "teacher"}.`);
     reloadMembers();
   }
 
-  async function handleAssign(
-    event: FormEvent<HTMLFormElement>,
-    member: StaffMemberSummary,
-  ) {
+  async function handleInviteSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setActionError(null);
-    setNotice(null);
-
-    const parsed = parseAssignmentCreateInput({
-      membershipId: member.membershipId,
-      classId: assignClassId === "" ? null : assignClassId,
-      subjectId: assignSubjectId === "" ? null : assignSubjectId,
-    });
-    if (!parsed.ok) {
-      setActionError(parsed.message);
-      return;
-    }
-
-    setBusyId(member.membershipId);
-    const result = await postJson("/api/staff/assignments", parsed.value);
-    setBusyId(null);
+    setInviteError(null);
+    setInviteLink(null);
+    const body = {
+      email: inviteForm.email,
+      role: "teacher",
+      firstName: inviteForm.firstName,
+      lastName: inviteForm.lastName,
+      gender: inviteForm.gender,
+      qualification: inviteForm.qualification,
+      qualificationOther: inviteForm.qualificationOther,
+      phone: inviteForm.phone,
+      residentialAddress: inviteForm.residentialAddress,
+      classId: inviteForm.classId || null,
+      subjectIds: inviteForm.subjectIds,
+    };
+    setInviting(true);
+    const result = await postJson("/api/staff/invite", body);
+    setInviting(false);
     if (!result.ok) {
-      setActionError(result.message);
+      setInviteError(result.message);
       return;
     }
-    setAssigningMemberId(null);
-    setAssignClassId("");
-    setAssignSubjectId("");
-    setNotice("Assignment added.");
-    reloadMembers();
-  }
-
-  async function handleDeleteAssignment(
-    member: StaffMemberSummary,
-    assignment: StaffAssignmentSummary,
-  ) {
-    setActionError(null);
-    setNotice(null);
-
-    const parsed = parseAssignmentDeleteInput({
-      assignmentId: assignment.id,
-    });
-    if (!parsed.ok) {
-      setActionError(parsed.message);
-      return;
-    }
-
-    setBusyId(member.membershipId);
-    const result = await postJson(
-      "/api/staff/assignments/delete",
-      parsed.value,
+    setInviteLink(
+      typeof result.payload?.activationLink === "string"
+        ? result.payload.activationLink
+        : null,
     );
-    setBusyId(null);
-    if (!result.ok) {
-      setActionError(result.message);
-      return;
-    }
-    setNotice("Assignment removed.");
+    setNotice("Invitation created.");
+    setInviteForm(EMPTY_INVITE);
     reloadMembers();
   }
 
-  const classOptions = classes.map((klass) => ({
-    value: klass.id,
-    label: klass.name,
+  const classOptions = classes.map((k) => ({ value: k.id, label: k.name }));
+  const subjectOptions = subjects.map((s) => ({
+    value: s.id,
+    label: s.name,
   }));
-  const subjectOptions = subjects.map((subject) => ({
-    value: subject.id,
-    label: subject.name,
-  }));
-
-  const accessRights = [
-    { label: "Manage staff and assignments", allowed: canManageMembers },
-    { label: "View classes", allowed: canViewClasses },
-    { label: "View subjects", allowed: canViewSubjects },
-    { label: "View students", allowed: canViewStudents },
-    { label: "View academic settings", allowed: canViewAcademic },
-    { label: "View activity log", allowed: canReadAudit },
-  ];
-
-  const auditTotalPages =
-    audit && audit.total > 0
-      ? Math.max(1, Math.ceil(audit.total / audit.pageSize))
-      : 1;
 
   return (
     <>
-      <div className="container stack">
+      <div className="dashboard-shell stack">
         <PageHeader
           title="Staff"
-          description="The staff in your school, their access and the classes and subjects they are assigned to. Suspending or revoking a member removes access immediately and is never a deletion."
+          description="The staff in your school. Suspending or revoking a member removes access immediately and is never a deletion."
+          actions={
+            canManageMembers ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setInviteOpen(true);
+                  setInviteLink(null);
+                  setInviteError(null);
+                }}
+              >
+                Invite Staff
+              </Button>
+            ) : null
+          }
         />
 
         {!canManageMembers ? (
@@ -474,35 +307,32 @@ export function StaffClient({
                   ? `${members.length} member${members.length === 1 ? "" : "s"} in your school.`
                   : "The staff belonging to your school."
               }
-              actions={
-                <div className="cluster">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={reloadMembers}
-                    loading={members === null}
-                  >
-                    Refresh
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={!members || members.length === 0}
-                    onClick={printStaffList}
-                  >
-                    Print list
-                  </Button>
-                </div>
-              }
             />
             <CardBody className="stack stack--sm">
               {notice ? <Alert variant="success">{notice}</Alert> : null}
-              {actionError ? (
-                <Alert variant="error">{actionError}</Alert>
-              ) : null}
+              {actionError ? <Alert variant="error">{actionError}</Alert> : null}
               {membersError ? (
                 <Alert variant="error">{membersError}</Alert>
               ) : null}
+
+              <div className="cluster">
+                <TextField
+                  label="Search staff"
+                  name="staffSearch"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                <SelectField
+                  label="Filter by class"
+                  name="classFilter"
+                  value={classFilter}
+                  onChange={(e) => setClassFilter(e.target.value)}
+                  options={[
+                    { value: "", label: "All classes" },
+                    ...classOptions,
+                  ]}
+                />
+              </div>
 
               {members === null ? (
                 membersError === null ? (
@@ -511,313 +341,321 @@ export function StaffClient({
                   </p>
                 ) : null
               ) : members.length === 0 ? (
-                <p className="muted">
-                  No staff members yet. Invite a teacher from the dashboard.
-                </p>
+                <p className="muted">No staff members yet.</p>
               ) : (
                 <ul className="record-list">
-                  {members.map((member) => (
-                    <li className="record" key={member.membershipId}>
-                      <div className="record__main">
-                        <p className="record__title">
-                          {member.email ?? "Unknown account"}
-                        </p>
-                        <p className="record__meta">
-                          {roleLabel(member.role)}
-                          {" · "}
-                          <span
-                            className={`badge badge--${statusBadgeVariant(member.status)}`}
-                          >
-                            {STATUS_LABELS[member.status] ?? member.status}
-                          </span>
-                        </p>
-                        <p className="record__meta">
-                          Joined {formatDateTime(member.joinedAt)} · Last sign-in{" "}
-                          {formatDateTime(member.lastSignInAt)}
-        
-                        {member.healthStatus ? (
-                          <p className="record__meta">
-                            Health status: {member.healthStatus}
+                  {members.map((member) => {
+                    const menuItems =
+                      member.status === "revoked"
+                        ? []
+                        : member.status === "suspended"
+                          ? [
+                              {
+                                label: "Restore teacher access",
+                                onSelect: () =>
+                                  setConfirming({
+                                    member,
+                                    action: "restore" as const,
+                                  }),
+                              },
+                              {
+                                label: "Revoke teacher access",
+                                tone: "danger" as const,
+                                onSelect: () =>
+                                  setConfirming({
+                                    member,
+                                    action: "revoke" as const,
+                                  }),
+                              },
+                            ]
+                          : [
+                              {
+                                label: "Suspend teacher",
+                                onSelect: () =>
+                                  setConfirming({
+                                    member,
+                                    action: "suspend" as const,
+                                  }),
+                              },
+                              {
+                                label: "Revoke teacher access",
+                                tone: "danger" as const,
+                                onSelect: () =>
+                                  setConfirming({
+                                    member,
+                                    action: "revoke" as const,
+                                  }),
+                              },
+                            ];
+
+                    return (
+                      <li className="record" key={member.membershipId}>
+                        <div className="record__main">
+                          <p className="record__title">
+                            {member.firstName || member.lastName
+                              ? `${member.firstName ?? ""} ${member.lastName ?? ""}`.trim()
+                              : member.email ?? "Unknown account"}
                           </p>
-                        ) : null}                </p>
-
-                        <div className="stack stack--sm">
-                          {member.assignments.length === 0 ? (
-                            <p className="muted">No assignments.</p>
-                          ) : (
-                            <ul className="record-list">
-                              {member.assignments.map((assignment) => (
-                                <li className="record" key={assignment.id}>
-                                  <div className="record__main">
-                                    <p className="record__title">
-                                      {[
-                                        assignment.className,
-                                        assignment.subjectName,
-                                      ]
-                                        .filter(Boolean)
-                                        .join(" · ") || "Assignment"}
-                                    </p>
-                                  </div>
-                                  <div className="record__actions">
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      loading={busyId === member.membershipId}
-                                      onClick={() =>
-                                        void handleDeleteAssignment(
-                                          member,
-                                          assignment,
-                                        )
-                                      }
-                                    >
-                                      Remove
-                                    </Button>
-                                  </div>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-
-                          {assigningMemberId === member.membershipId ? (
-                            <form
-                              className="inline-form"
-                              onSubmit={(event) =>
-                                void handleAssign(event, member)
-                              }
-                              noValidate
+                          <p className="record__meta">
+                            {roleLabel(member.role)} ·{" "}
+                            <span
+                              className={`badge badge--${statusBadgeVariant(
+                                member.status,
+                              )}`}
                             >
-                              <SelectField
-                                label="Class"
-                                name={`assign-class-${member.membershipId}`}
-                                options={[
-                                  { value: "", label: "No class" },
-                                  ...classOptions,
-                                ]}
-                                value={assignClassId}
-                                onChange={(event) =>
-                                  setAssignClassId(event.target.value)
-                                }
-                              />
-                              <SelectField
-                                label="Subject"
-                                name={`assign-subject-${member.membershipId}`}
-                                options={[
-                                  { value: "", label: "No subject" },
-                                  ...subjectOptions,
-                                ]}
-                                value={assignSubjectId}
-                                onChange={(event) =>
-                                  setAssignSubjectId(event.target.value)
-                                }
-                              />
-                              <Button
-                                type="submit"
-                                size="sm"
-                                loading={busyId === member.membershipId}
-                              >
-                                Add assignment
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setAssigningMemberId(null)}
-                              >
-                                Cancel
-                              </Button>
-                            </form>
-                          ) : (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => {
-                                setAssigningMemberId(member.membershipId);
-                                setAssignClassId("");
-                                setAssignSubjectId("");
-                              }}
-                            >
-                              Add assignment
-                            </Button>
-                          )}
+                              {STATUS_LABELS[member.status] ?? member.status}
+                            </span>
+                          </p>
+                          <p className="record__meta">
+                            {member.email ?? "Unknown account"}
+                          </p>
+                          {member.healthStatus ? (
+                            <p className="record__meta">
+                              Health status: {member.healthStatus}
+                            </p>
+                          ) : null}
                         </div>
-                      </div>
-
-                      <div className="record__actions">
-                        {member.status === "active" ? (
+                        <div className="record__actions">
                           <Button
                             variant="secondary"
                             size="sm"
-                            loading={busyId === member.membershipId}
-                            onClick={() => void applyStatus(member, "suspend")}
+                            onClick={() => setViewingMember(member)}
                           >
-                            Suspend
+                            View Profile
                           </Button>
-                        ) : member.status === "invited" ? null : (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            loading={busyId === member.membershipId}
-                            onClick={() => void applyStatus(member, "restore")}
-                          >
-                            Restore
-                          </Button>
-                        )}
-
-                        {member.status === "revoked" ? null : confirmingRevoke(
-                            member,
-                          ) ? (
-                          <>
-                            <Button
-                              variant="danger"
-                              size="sm"
-                              loading={busyId === member.membershipId}
-                              onClick={() => void applyStatus(member, "revoke")}
-                            >
-                              Confirm revoke
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setConfirmingId(null)}
-                            >
-                              Cancel
-                            </Button>
-                          </>
-                        ) : (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => {
-                              setConfirmingId(member.membershipId);
-                              setActionError(null);
-                            }}
-                          >
-                            Revoke
-                          </Button>
-                        )}
-                      </div>
-                    </li>
-                  ))}
+                          {menuItems.length > 0 ? (
+                            <ActionMenu items={menuItems} />
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </CardBody>
           </Card>
         )}
-
-        <Card>
-          <CardHeader
-            title="Your access rights"
-            description={`Signed in as ${roleLabel(role)}. These rights come from the school's permission catalogue and are checked again on the server.`}
-          />
-          <CardBody>
-            <ul className="record-list">
-              {accessRights.map((right) => (
-                <li className="record" key={right.label}>
-                  <div className="record__main">
-                    <p className="record__title">{right.label}</p>
-                  </div>
-                  <div className="record__actions">
-                    <Badge variant={right.allowed ? "success" : "neutral"}>
-                      {right.allowed ? "Allowed" : "Not allowed"}
-                    </Badge>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </CardBody>
-        </Card>
-
-        {canReadAudit ? (
-          <Card>
-            <CardHeader
-              title="Recent school activity"
-              description="Who created or edited a record. The audit trail stores changed field names, never the personal values themselves."
-              actions={
-                <div className="cluster">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setAudit(null);
-                      setReloadKey((key) => key + 1);
-                    }}
-                  >
-                    Refresh
-                  </Button>
-                </div>
-              }
-            />
-            <CardBody className="stack stack--sm">
-              {auditError ? (
-                <Alert variant="error">{auditError}</Alert>
-              ) : audit === null ? (
-                <p className="muted" role="status">
-                  Loading activity…
-                </p>
-              ) : audit.events.length === 0 ? (
-                <p className="muted">No activity recorded yet.</p>
-              ) : (
-                <ul className="record-list">
-                  {audit.events.map((event) => (
-                    <li className="record" key={event.id}>
-                      <div className="record__main">
-                        <p className="record__title">
-                          {auditActionLabel(event.action)} ·{" "}
-                          {auditTableLabel(event.targetTable)}
-                        </p>
-                        <p className="record__meta">
-                          <span>
-                            {event.actorEmail ?? "Unknown account"}
-                          </span>
-                          <span>{formatDateTime(event.createdAt)}</span>
-                          <span className="mono">{event.targetId}</span>
-                        </p>
-                        <p className="muted">
-                          {event.changedColumns.length === 0
-                            ? "No field detail recorded."
-                            : `Changed: ${event.changedColumns.join(", ")}`}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {audit && auditTotalPages > 1 ? (
-                <div className="card__footer cluster cluster--end">
-                  <span className="muted">
-                    Page {audit.page} of {auditTotalPages}
-                  </span>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={audit.page <= 1}
-                    onClick={() => setAuditPage((page) => Math.max(1, page - 1))}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={audit.page >= auditTotalPages}
-                    onClick={() =>
-                      setAuditPage((page) => Math.min(auditTotalPages, page + 1))
-                    }
-                  >
-                    Next
-                  </Button>
-                </div>
-              ) : null}
-            </CardBody>
-          </Card>
-        ) : null}
-
-        {printRequested && members ? (
-          <StaffPrintableList members={members} schoolName={schoolName} />
-        ) : null}
       </div>
+
+      <Modal
+        open={viewingMember !== null}
+        onClose={() => setViewingMember(null)}
+        title="Staff profile"
+        placement="right"
+      >
+        {viewingMember ? (
+          <div className="stack stack--sm">
+            <p className="record__title">
+              {viewingMember.firstName || viewingMember.lastName
+                ? `${viewingMember.firstName ?? ""} ${viewingMember.lastName ?? ""}`.trim()
+                : viewingMember.email ?? "Unknown account"}
+            </p>
+            <p className="record__meta">
+              Email: {viewingMember.email ?? "Unknown"}
+            </p>
+            <p className="record__meta">Role: {roleLabel(viewingMember.role)}</p>
+            <p className="record__meta">
+              Status: {STATUS_LABELS[viewingMember.status] ?? viewingMember.status}
+            </p>
+            {viewingMember.healthStatus ? (
+              <p className="record__meta">
+                Health status: {viewingMember.healthStatus}
+              </p>
+            ) : null}
+            <p className="record__meta">
+              Assignments:{" "}
+              {viewingMember.assignments.length === 0
+                ? "None"
+                : viewingMember.assignments
+                    .map((a) =>
+                      [a.className, a.subjectName].filter(Boolean).join(" · "),
+                    )
+                    .join("; ")}
+            </p>
+          </div>
+        ) : null}
+      </Modal>
+
+      <ConfirmDialog
+        open={confirming !== null}
+        title={
+          confirming?.action === "suspend"
+            ? "Suspend teacher"
+            : confirming?.action === "restore"
+              ? "Restore teacher access"
+              : "Revoke teacher access"
+        }
+        message={
+          confirming
+            ? confirming.action === "restore"
+              ? `Restore access for ${confirming.member.email ?? "this teacher"}?`
+              : `Are you sure you want to ${confirming.action} ${confirming.member.email ?? "this teacher"}?`
+            : ""
+        }
+        confirmLabel={
+          confirming?.action === "suspend"
+            ? "Suspend"
+            : confirming?.action === "restore"
+              ? "Restore"
+              : "Revoke"
+        }
+        tone={confirming?.action === "restore" ? "primary" : "danger"}
+        loading={confirmLoading}
+        onConfirm={() => {
+          if (confirming) {
+            void applyStatus(confirming.member, confirming.action);
+          }
+        }}
+        onCancel={() => setConfirming(null)}
+      />
+
+      <Modal
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        title="Invite Staff"
+        size="lg"
+      >
+        <form className="stack" onSubmit={handleInviteSubmit}>
+          {inviteError ? <Alert variant="error">{inviteError}</Alert> : null}
+          {inviteLink ? (
+            <Alert variant="success">
+              Invitation link: {inviteLink}
+            </Alert>
+          ) : null}
+          <TextField
+            label="First name"
+            name="firstName"
+            value={inviteForm.firstName}
+            onChange={(e) =>
+              setInviteForm({ ...inviteForm, firstName: e.target.value })
+            }
+            required
+          />
+          <TextField
+            label="Last name"
+            name="lastName"
+            value={inviteForm.lastName}
+            onChange={(e) =>
+              setInviteForm({ ...inviteForm, lastName: e.target.value })
+            }
+            required
+          />
+          <SelectField
+            label="Gender"
+            name="gender"
+            value={inviteForm.gender}
+            onChange={(e) =>
+              setInviteForm({ ...inviteForm, gender: e.target.value })
+            }
+            options={[
+              { value: "", label: "Select…" },
+              { value: "male", label: "Male" },
+              { value: "female", label: "Female" },
+              { value: "other", label: "Other" },
+            ]}
+            required
+          />
+          <SelectField
+            label="Qualification"
+            name="qualification"
+            value={inviteForm.qualification}
+            onChange={(e) =>
+              setInviteForm({ ...inviteForm, qualification: e.target.value })
+            }
+            options={[
+              { value: "", label: "Select…" },
+              ...STAFF_QUALIFICATIONS.map((q) => ({ value: q, label: q })),
+            ]}
+            required
+          />
+          {inviteForm.qualification === "Others" ? (
+            <TextField
+              label="Qualification (Other)"
+              name="qualificationOther"
+              value={inviteForm.qualificationOther}
+              onChange={(e) =>
+                setInviteForm({
+                  ...inviteForm,
+                  qualificationOther: e.target.value,
+                })
+              }
+              required
+            />
+          ) : null}
+          <TextField
+            label="Email address"
+            name="email"
+            type="email"
+            value={inviteForm.email}
+            onChange={(e) =>
+              setInviteForm({ ...inviteForm, email: e.target.value })
+            }
+            required
+          />
+          <TextField
+            label="Phone number"
+            name="phone"
+            value={inviteForm.phone}
+            onChange={(e) =>
+              setInviteForm({ ...inviteForm, phone: e.target.value })
+            }
+            required
+          />
+          <TextField
+            label="Residential address"
+            name="residentialAddress"
+            value={inviteForm.residentialAddress}
+            onChange={(e) =>
+              setInviteForm({
+                ...inviteForm,
+                residentialAddress: e.target.value,
+              })
+            }
+            required
+          />
+          <SelectField
+            label="Assigned class"
+            name="classId"
+            value={inviteForm.classId}
+            onChange={(e) =>
+              setInviteForm({ ...inviteForm, classId: e.target.value })
+            }
+            options={[
+              { value: "", label: "Select class" },
+              ...classOptions,
+            ]}
+          />
+          <div className="stack stack--sm">
+            <p className="muted" style={{ margin: 0 }}>
+              Assigned subjects
+            </p>
+            <div className="cluster">
+              {subjectOptions.map((option) => (
+                <label key={option.value} className="cluster">
+                  <input
+                    type="checkbox"
+                    checked={inviteForm.subjectIds.includes(option.value)}
+                    onChange={(event) => {
+                      setInviteForm((prev) => ({
+                        ...prev,
+                        subjectIds: event.target.checked
+                          ? [...prev.subjectIds, option.value]
+                          : prev.subjectIds.filter((id) => id !== option.value),
+                      }));
+                    }}
+                  />
+                  {option.label}
+                </label>
+              ))}
+            </div>
+          </div>
+          <div className="cluster cluster--end">
+            <Button type="submit" loading={inviting}>
+              {inviting ? "Creating link..." : "Create invitation link"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </>
   );
-
-  function confirmingRevoke(member: StaffMemberSummary): boolean {
-    return confirmingId === member.membershipId;
-  }
 }

@@ -15,7 +15,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * the membership ids already read for that school.
  */
 
-export async function GET(): Promise<NextResponse> {
+export async function GET(request: Request): Promise<NextResponse> {
   const supabase = await createSupabaseServerClient();
 
   const access = await resolveSchoolAccess(supabase, "member.manage");
@@ -23,11 +23,17 @@ export async function GET(): Promise<NextResponse> {
     return json({ ok: false, error: access.message }, access.status);
   }
 
+  const url = new URL(request.url);
+  const search = url.searchParams.get("search") ?? undefined;
+  const classId = url.searchParams.get("classId") ?? undefined;
+
   const admin = createSupabaseAdminClient();
   const members = await listSchoolMembers({
     supabase,
     admin,
     schoolId: access.schoolId,
+    search,
+    classId,
   });
 
   if (members === null) {

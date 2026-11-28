@@ -53,6 +53,16 @@ function classify(error: unknown): "duplicate" | "invalid" | "other" {
 // School profile
 // ---------------------------------------------------------------------------
 
+/**
+ * Legacy databases may still hold the removed `image` value until migration 20
+ * is applied. Preserve a configured signature as a drawn signature; otherwise
+ * use the stamp so the settings form always has a valid active mode.
+ */
+function readSignOffMode(value: unknown, signatureUrl: string | null): SignOffMode {
+  if (value === "stamp" || value === "draw") return value;
+  return signatureUrl ? "draw" : "stamp";
+}
+
 export async function getSchoolProfile(
   supabase: ServerClient,
   schoolId: string,
@@ -81,7 +91,10 @@ export async function getSchoolProfile(
     logoUrl: (data.logo_url as string | null) ?? null,
     enableAttendance: (data.enable_attendance as boolean | null) ?? true,
     headmasterSignatureUrl: (data.headmaster_signature_url as string | null) ?? null,
-    signOffMode: (data.sign_off_mode as SignOffMode | null) ?? "image",
+    signOffMode: readSignOffMode(
+      data.sign_off_mode,
+      (data.headmaster_signature_url as string | null) ?? null,
+    ),
     headmasterName: (data.headmaster_name as string | null) ?? null,
     headmasterTitle: (data.headmaster_title as string | null) ?? null,
   };
@@ -192,7 +205,10 @@ export async function updateSchoolProfile(options: {
       logoUrl: (data.logo_url as string | null) ?? null,
       enableAttendance: (data.enable_attendance as boolean | null) ?? true,
       headmasterSignatureUrl: (data.headmaster_signature_url as string | null) ?? null,
-    signOffMode: (data.sign_off_mode as SignOffMode | null) ?? "image",
+    signOffMode: readSignOffMode(
+      data.sign_off_mode,
+      (data.headmaster_signature_url as string | null) ?? null,
+    ),
     headmasterName: (data.headmaster_name as string | null) ?? null,
     headmasterTitle: (data.headmaster_title as string | null) ?? null,
     },

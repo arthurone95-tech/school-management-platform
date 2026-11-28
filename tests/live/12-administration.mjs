@@ -394,8 +394,8 @@ async function main() {
     sessionA.header(),
   );
   report.check(
-    duplicateRegistration.status === 409,
-    "correcting onto a registration number used in the school is refused (409)",
+    duplicateRegistration.status === 400,
+    "a correction cannot change the server-generated registration number (400)",
     `status=${duplicateRegistration.status}`,
   );
 

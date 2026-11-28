@@ -122,14 +122,13 @@ export async function POST(request: Request): Promise<NextResponse> {
       headmaster_signature_url: string | null;
     }>();
 
-  const mode =
-    school?.sign_off_mode === "image" ||
-    school?.sign_off_mode === "stamp" ||
-    school?.sign_off_mode === "draw"
-      ? school.sign_off_mode
-      : "image";
-  const storeSignatureUrl =
-    mode === "stamp" ? null : (school?.headmaster_signature_url ?? null);
+  const storedSignatureUrl = school?.headmaster_signature_url ?? null;
+  const mode: "stamp" | "draw" =
+    school?.sign_off_mode === "draw" ||
+    (school?.sign_off_mode === "image" && storedSignatureUrl)
+      ? "draw"
+      : "stamp";
+  const storeSignatureUrl = mode === "stamp" ? null : storedSignatureUrl;
 
   if (confirmed && mode !== "stamp" && !storeSignatureUrl) {
     return json(

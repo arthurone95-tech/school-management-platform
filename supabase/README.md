@@ -53,11 +53,32 @@ live** to the non-production dev project `school-management-dev`
   recorded in `supabase_migrations.schema_migrations`.
 - `20261124000018_launch_now_features.sql` and
   `20261124000019_headmaster_signoff_modes.sql` — attendance toggle, health
-  status, report-card approval state, and three-option headmaster sign-off
-  configuration with school-scoped storage policies. Both are **verified
-  locally** against the full PGlite migration chain and were **applied live** to
+  status, report-card approval state, and headmaster sign-off configuration
+  with school-scoped storage policies. Both are **verified locally** against the
+  full PGlite migration chain and were **applied live** to
   `school-management-dev` on 2026-11-24 through the Management API helper and
   recorded in `supabase_migrations.schema_migrations`.
+- `20261124000020_remove_image_signoff_mode.sql` — removes the cropped-image
+  mode under owner instruction, changes the default to `stamp`, narrows the
+  school/report-card check constraints to `stamp`/`draw`, and converts any
+  existing `image` values without discarding usable signature assets. This is
+  **verified locally** against the full PGlite migration chain and was
+  **applied live** to `school-management-dev` on 2026-11-28 through the
+  Management API helper and recorded in `supabase_migrations.schema_migrations`.
+- `20261128000019_student_email.sql` — adds an optional nullable
+  `learners.student_email` column. It is **not** a sign-in identifier and does
+  not change D-019/D-020 portal access. The data-minimisation tension with
+  D-019 is recorded as open decision D-036 in `docs/DECISIONS.md`. This
+  migration is **verified locally** and was **applied live** to
+  `school-management-dev` on 2026-11-28 to make the prepared optional field
+  testable; applying it is not an approval to amend D-019.
+- `20261128000021_staff_invitation_profile_fields.sql` — adds optional staff
+  profile and invitation fields to `school_members` and `staff_invitations`,
+  including a nullable class assignment reference. Invitation delivery remains
+  the D-025 shareable link; no email delivery was added. This migration is
+  **verified locally** and was **applied live** to `school-management-dev` on
+  2026-11-28 through the Management API helper and recorded in
+  `supabase_migrations.schema_migrations`.
 
 No production database exists; the Free dev project is a **disposable,
 non-production** environment (D-013, D-015).

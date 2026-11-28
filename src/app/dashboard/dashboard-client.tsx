@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard, StatGrid } from "@/components/ui/stat";
@@ -71,6 +72,7 @@ export function DashboardClient({
   readonly overview: DashboardOverview;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const active =
     (href: string) =>
       href === "/dashboard"
@@ -84,126 +86,29 @@ export function DashboardClient({
     : "Welcome back";
 
   return (
-    <div className="stack">
+    <div className="dashboard-shell stack">
       <PageHeader
         title={greeting}
         description="High-level metrics for your school."
       />
 
-      {/* Getting started checklist */}
+      {/* Assessment and grading setup prompt */}
       {schoolName && (
-        <Card>
-          <div className="card__header">
-            <div>
-              <h2 className="checklist__title">Getting started</h2>
-            </div>
+        <div className="setup-banner">
+          <div className="setup-banner__copy">
+            <p className="setup-banner__title">Set up your grading framework</p>
+            <p className="setup-banner__text">
+              Configure your school’s assessment and grading framework so
+              teachers can record results consistently.
+            </p>
           </div>
-          <div className="card__body">
-            <ol className="checklist">
-              <li className={`
-                checklist__item${
-                  schoolName ? " checklist__item--done" : ""
-                }
-              `}>
-                <span className="checklist__icon">
-                  {schoolName ? "✓" : "-"}
-                </span>
-                <span className="checklist__label">School profile</span>
-                <Link
-                  href="/dashboard/school"
-                  className="checklist__link"
-                  aria-current={active("/dashboard/school") ? "page" : undefined}
-                >
-                  View
-                </Link>
-              </li>
-              <li className={`
-                checklist__item${
-                  metrics.activeTerm ? " checklist__item--done" : ""
-                }
-              `}>
-                <span className="checklist__icon">
-                  {metrics.activeTerm ? "✓" : "-"}
-                </span>
-                <span className="checklist__label">
-                  Academic year and term{" "}
-                  {metrics.activeTerm ? `— ${metrics.activeTerm}` : ""}
-                </span>
-                <Link
-                  href="/dashboard/school"
-                  className="checklist__link"
-                  aria-current={active("/dashboard/school") ? "page" : undefined}
-                >
-                  View
-                </Link>
-              </li>
-              <li className={`
-                checklist__item${
-                  metrics.totalClasses > 0 ? " checklist__item--done" : ""
-                }
-              `}>
-                <span className="checklist__icon">
-                  {metrics.totalClasses > 0 ? "✓" : "-"}
-                </span>
-                <span className="checklist__label">
-                  Classes {metrics.totalClasses}
-                </span>
-                <Link
-                  href="/dashboard/classes"
-                  className="checklist__link"
-                  aria-current={active("/dashboard/classes") ? "page" : undefined}
-                >
-                  View
-                </Link>
-              </li>
-              <li className="checklist__item">
-                <span className="checklist__icon">-</span>
-                <span className="checklist__label">Subjects</span>
-                <Link
-                  href="/dashboard/school/assessment"
-                  className="checklist__link"
-                  aria-current={active("/dashboard/school/assessment") ? "page" : undefined}
-                >
-                  View
-                </Link>
-              </li>
-              <li className={`
-                checklist__item${
-                  metrics.totalTeachers > 0 ? " checklist__item--done" : ""
-                }
-              `}>
-                <span className="checklist__icon">
-                  {metrics.totalTeachers > 0 ? "✓" : "-"}
-                </span>
-                <span className="checklist__label">Invite teachers</span>
-                <Link
-                  href="/dashboard/staff"
-                  className="checklist__link"
-                  aria-current={active("/dashboard/staff") ? "page" : undefined}
-                >
-                  View
-                </Link>
-              </li>
-              <li className={`
-                checklist__item${
-                  metrics.totalStudents > 0 ? " checklist__item--done" : ""
-                }
-              `}>
-                <span className="checklist__icon">
-                  {metrics.totalStudents > 0 ? "✓" : "-"}
-                </span>
-                <span className="checklist__label">Add students</span>
-                <Link
-                  href="/dashboard/learners"
-                  className="checklist__link"
-                  aria-current={active("/dashboard/learners") ? "page" : undefined}
-                >
-                  View
-                </Link>
-              </li>
-            </ol>
-          </div>
-        </Card>
+          <Button
+            type="button"
+            onClick={() => router.push("/dashboard/school#assessment-grading")}
+          >
+            Configure Grading System
+          </Button>
+        </div>
       )}
 
       {/* Metrics */}

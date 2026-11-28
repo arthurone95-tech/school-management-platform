@@ -36,6 +36,15 @@ export interface StaffSignInInput {
 export interface StaffInviteInput {
   readonly email: string;
   readonly role: StaffRole;
+  readonly firstName: string | null;
+  readonly lastName: string | null;
+  readonly gender: string | null;
+  readonly qualification: string | null;
+  readonly qualificationOther: string | null;
+  readonly phone: string | null;
+  readonly residentialAddress: string | null;
+  readonly classId: string | null;
+  readonly subjectIds: readonly string[];
 }
 
 export interface StaffInvitationTokenInput {
@@ -116,23 +125,33 @@ export function parseStaffSignInInput(
   return { ok: true, value: { email, password } };
 }
 
+export const STAFF_QUALIFICATIONS = [
+  "Senior High School (SHS)",
+  "Diploma",
+  "HND",
+  "Bachelor's Degree",
+  "Master's Degree",
+  "PhD",
+  "Others",
+] as const;
+
 export function parseStaffInviteInput(
   body: unknown,
 ): ParseResult<StaffInviteInput> {
   if (!isRecord(body)) {
     return {
       ok: false,
-      message: "Enter the email address and role for the invitation.",
+      message: "Enter the required staff invitation details.",
     };
   }
 
   const rawEmail = readString(body, "email");
-  const role = readString(body, "role");
+  const role = readString(body, "role") ?? "teacher";
 
-  if (rawEmail === null || role === null) {
+  if (rawEmail === null) {
     return {
       ok: false,
-      message: "Enter the email address and role for the invitation.",
+      message: "Enter the email address for the invitation.",
     };
   }
 
@@ -145,7 +164,87 @@ export function parseStaffInviteInput(
     return { ok: false, message: "Choose a valid staff role." };
   }
 
-  return { ok: true, value: { email, role } };
+  // The Staff form collects profile details, but older shareable-link callers
+  // (including the D-025 API contract) may send only email and role. Every
+  // profile column is nullable, so omitted values stay null rather than
+  // blocking an otherwise valid invitation.
+  const firstNameRaw = readString(body, "firstName")?.trim() ?? "";
+  const firstName = firstNameRaw.length > 0 ? firstNameRaw : null;
+  const lastNameRaw = readString(body, "lastName")?.trim() ?? "";
+  const lastName = lastNameRaw.length > 0 ? lastNameRaw : null;
+  if ((firstName?.length ?? 0) > 80) {
+    return { ok: false, message: "Enter a first name (1–80 characters)." };
+  }
+  if ((lastName?.length ?? 0) > 80) {
+    return { ok: false, message: "Enter a last name (1–80 characters)." };
+  }
+
+  const genderRaw = readString(body, "gender")?.trim() ?? "";
+  const gender = genderRaw.length > 0 ? genderRaw : null;
+  if (gender !== null && !["male", "female", "other"].includes(gender)) {
+    return { ok: false, message: "Choose a valid gender." };
+  }
+
+  const qualificationRaw = readString(body, "qualification")?.trim() ?? "";
+  const qualification = qualificationRaw.length > 0 ? qualificationRaw : null;
+  if (
+    qualification !== null &&
+    !STAFF_QUALIFICATIONS.includes(qualification as (typeof STAFF_QUALIFICATIONS)[number])
+  ) {
+    return { ok: false, message: "Choose a valid qualification." };
+  }
+  const qualificationOtherRaw = readString(body, "qualificationOther");
+  const qualificationOther =
+    qualification === "Others"
+      ? (qualificationOtherRaw?.trim() ?? "")
+      : null;
+  if (qualification === "Others" && (qualificationOther ?? "").length < 1) {
+    return {
+      ok: false,
+      message: "Enter the qualification details for Others.",
+    };
+  }
+
+  const phoneRaw = readString(body, "phone")?.trim() ?? "";
+  const phone = phoneRaw.length > 0 ? phoneRaw : null;
+  if ((phone?.length ?? 0) > 40) {
+    return { ok: false, message: "Enter a phone number (1–40 characters)." };
+  }
+
+  const residentialRaw = readString(body, "residentialAddress")?.trim() ?? "";
+  const residentialAddress = residentialRaw.length > 0 ? residentialRaw : null;
+  if ((residentialAddress?.length ?? 0) > 400) {
+    return {
+      ok: false,
+      message: "Enter a residential address (1–400 characters).",
+    };
+  }
+
+  const classIdRaw = readString(body, "classId");
+  const classId =
+    classIdRaw && classIdRaw.trim().length > 0 ? classIdRaw.trim() : null;
+
+  const subjectIdsRaw = body["subjectIds"];
+  const subjectIds = Array.isArray(subjectIdsRaw)
+    ? subjectIdsRaw.filter((value): value is string => typeof value === "string")
+    : [];
+
+  return {
+    ok: true,
+    value: {
+      email,
+      role: role as StaffRole,
+      firstName,
+      lastName,
+      gender,
+      qualification,
+      qualificationOther: qualification === "Others" ? qualificationOther : null,
+      phone,
+      residentialAddress,
+      classId,
+      subjectIds,
+    },
+  };
 }
 
 const INVITATION_UUID_PATTERN =

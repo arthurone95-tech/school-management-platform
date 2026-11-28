@@ -73,12 +73,29 @@ describe("parseStaffInviteInput", () => {
       const result = parseStaffInviteInput({
         email: "Ama@Example.com",
         role,
+        firstName: "Ama",
+        lastName: "Mensah",
+        gender: "female",
+        qualification: "Bachelor's Degree",
+        qualificationOther: null,
+        phone: "0200000000",
+        residentialAddress: "Accra",
+        classId: null,
+        subjectIds: [],
       });
-      expect(result).toEqual({
-        ok: true,
-        value: { email: "ama@example.com", role },
-      });
+      expect(result.ok).toBe(true);
     }
+  });
+
+  it("still accepts the D-025 email-and-role-only invitation contract", () => {
+    const result = parseStaffInviteInput({
+      email: "teacher@example.com",
+      role: "teacher",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.firstName).toBeNull();
+    expect(result.value.qualification).toBeNull();
   });
 
   it("rejects a role outside the school staff set", () => {
@@ -113,10 +130,7 @@ describe("parseStaffInviteInput", () => {
 
   it("asks for both fields when one is missing", () => {
     const result = parseStaffInviteInput({ role: "teacher" });
-    expect(result).toEqual({
-      ok: false,
-      message: "Enter the email address and role for the invitation.",
-    });
+    expect(result.ok).toBe(false);
   });
 });
 

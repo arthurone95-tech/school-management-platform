@@ -115,6 +115,18 @@ export function parseLearnerImport(input: {
     const lineNumber = offset + 2;
     const registrationNumber = readCell(row, columns, "registration_number");
 
+    // D-032 fixes the CSV contract: unlike the single-student form, an import
+    // row must carry its registration number. The server-generated fallback is
+    // only for rows typed into the form, not for a pre-existing class list.
+    if (registrationNumber === null || registrationNumber.trim() === "") {
+      issues.push({
+        row: lineNumber,
+        registrationNumber: null,
+        message: "The registration number is blank. Every learner needs one.",
+      });
+      return;
+    }
+
     const className = readCell(row, columns, "class_name");
     const classId = className === null ? null : input.classNameToId(className);
 
@@ -158,7 +170,7 @@ export function parseLearnerImport(input: {
 
     rows.push({
       row: lineNumber,
-      registrationNumber: parsed.value.registrationNumber,
+      registrationNumber: parsed.value.registrationNumber ?? null,
       input: { ...parsed.value, classId },
     });
   });

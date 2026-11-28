@@ -244,4 +244,4 @@ Parent/Guardian access is deferred under D-021. Only the student authentication 
 ## Notes
 
 - The landing page describes student sign-in without claiming result viewing. Student sign-in is built; **viewing results in the student portal is not** (see the pending file).
-- The sidebar now links directly to the implemented **Examinations** and **Grading** screens; only genuinely unbuilt modules remain under "Coming soon". The dashboard's **Subjects** checklist item links to Assessment settings.
+- The sidebar links directly to the implemented **Examinations** screen. Grading configuration lives in Settings under **Assessment and Grading Framework**, assessment recording stays in Results, invitations are managed from Staff, and **History** appears only for users with `audit.read`. The dashboard now shows a grading setup banner rather than a **Getting started** checklist (D-035).

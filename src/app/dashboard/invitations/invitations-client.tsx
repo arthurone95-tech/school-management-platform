@@ -301,7 +301,7 @@ export function InvitationsClient({
 
   return (
     <>
-      <div className="container stack">
+      <div className="dashboard-shell stack">
         <PageHeader
           title="Staff invitations"
           description="Invite a colleague by creating a single-use activation link, then share it with them directly. No email is sent."

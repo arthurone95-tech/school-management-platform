@@ -494,7 +494,7 @@ export function AssessmentClient({
   }
 
   return (
-    <div className="container stack">
+    <div className="dashboard-shell stack">
       <PageHeader
         title="Custom assessment framework"
         description="Configure the subjects and grade boundaries your school uses. These settings apply only to this school and only while Fully custom is the active assessment mode."

@@ -163,7 +163,7 @@ export function parseSchoolProfileUpdateInput(
   }
 
   const officialEmail = optionalText("officialEmail", 120);
-  if (officialEmail !== null && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(officialEmail)) {
+  if (officialEmail !== null && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(officialEmail)) {
     return { ok: false, message: "Enter a valid official email address." };
   }
 

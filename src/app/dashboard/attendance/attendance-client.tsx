@@ -395,7 +395,7 @@ export function AttendanceClient({
 
   return (
     <>
-      <div className="container stack">
+      <div className="dashboard-shell stack">
         <PageHeader
           title="Attendance"
           description="Take a register for a class you are assigned to. You can change it while the date is still today; ask an administrator for an earlier one."

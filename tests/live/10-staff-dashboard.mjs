@@ -120,7 +120,7 @@ async function main() {
   const signedInDashboard = await appGetRaw("/dashboard", sessionA.header());
   report.check(
     signedInDashboard.status === 200 &&
-      signedInDashboard.body.includes("Staff invitations"),
+      signedInDashboard.body.includes("Set up your grading framework"),
     "/dashboard renders for a signed-in administrator",
     `status=${signedInDashboard.status}`,
   );

@@ -58,9 +58,20 @@ describe("parseEnrolmentInput", () => {
     expect(parseEnrolmentInput([]).ok).toBe(false);
   });
 
-  it("requires a registration number", () => {
+  it("allows an omitted or blank registration number for server generation", () => {
+    const body = validBody();
+    const omitted: Record<string, unknown> = { ...body };
+    delete omitted.registrationNumber;
+    expect(parseEnrolmentInput(omitted).ok).toBe(true);
+
+    const blank = parseEnrolmentInput(validBody({ registrationNumber: "  " }));
+    expect(blank.ok).toBe(true);
+    if (blank.ok) expect(blank.value.registrationNumber).toBeUndefined();
+  });
+
+  it("still rejects a supplied but invalid registration number", () => {
     expect(
-      parseEnrolmentInput(validBody({ registrationNumber: "  " })).ok,
+      parseEnrolmentInput(validBody({ registrationNumber: "x".repeat(33) })).ok,
     ).toBe(false);
   });
 
@@ -126,6 +137,18 @@ describe("parseEnrolmentInput", () => {
     expect(
       parseEnrolmentInput(validBody({ guardianEmail: undefined })).ok,
     ).toBe(true);
+  });
+
+  it("accepts an optional student email but rejects a malformed one", () => {
+    const valid = parseEnrolmentInput(validBody({ studentEmail: "ama@example.com" }));
+    expect(valid.ok).toBe(true);
+    if (valid.ok) expect(valid.value.studentEmail).toBe("ama@example.com");
+
+    const blank = parseEnrolmentInput(validBody({ studentEmail: "  " }));
+    expect(blank.ok).toBe(true);
+    if (blank.ok) expect(blank.value.studentEmail).toBeNull();
+
+    expect(parseEnrolmentInput(validBody({ studentEmail: "not-an-email" })).ok).toBe(false);
   });
 
   it("requires a UUID class id", () => {
@@ -268,6 +291,17 @@ describe("parseLearnerCorrectionInput", () => {
     expect(parseLearnerCorrectionInput({ learnerId: LEARNER_ID }).ok).toBe(
       false,
     );
+  });
+
+  it("never accepts a registration-number change", () => {
+    const result = parseLearnerCorrectionInput({
+      learnerId: LEARNER_ID,
+      firstName: "Ama",
+      registrationNumber: "STOLEN-001",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect("registrationNumber" in result.value).toBe(false);
   });
 
   it("rejects a bad learner id and an invalid field value", () => {

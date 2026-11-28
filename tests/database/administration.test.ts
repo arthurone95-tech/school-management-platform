@@ -279,3 +279,30 @@ describe("grants", () => {
     expect(result.rows[0]?.count).toBe(2);
   });
 });
+
+describe("headmaster sign-off modes", () => {
+  it("defaults new schools to the stamp mode", async () => {
+    const result = await db.query<{ sign_off_mode: string }>(
+      `select sign_off_mode from public.schools where id = '${SCHOOL_A}'`,
+    );
+    expect(result.rows[0]?.sign_off_mode).toBe("stamp");
+  });
+
+  it("rejects the removed cropped-image mode", async () => {
+    await expect(
+      db.query(
+        `update public.schools set sign_off_mode = 'image' where id = '${SCHOOL_A}'`,
+      ),
+    ).rejects.toThrow(/schools_sign_off_mode_check/);
+  });
+
+  it("still accepts the two remaining modes", async () => {
+    for (const mode of ["stamp", "draw"] as const) {
+      await expect(
+        db.query(
+          `update public.schools set sign_off_mode = '${mode}' where id = '${SCHOOL_A}'`,
+        ),
+      ).resolves.toBeDefined();
+    }
+  });
+});

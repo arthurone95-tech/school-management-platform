@@ -6,7 +6,7 @@
  * browser clients can speak the same shapes (docs/DECISIONS.md D-029).
  */
 
-export const SIGNOFF_MODES = ["image", "stamp", "draw"] as const;
+export const SIGNOFF_MODES = ["stamp", "draw"] as const;
 export type SignOffMode = (typeof SIGNOFF_MODES)[number];
 
 export interface SchoolProfile {
@@ -87,6 +87,8 @@ export interface StaffMemberSummary {
   readonly membershipId: string;
   readonly userId: string;
   readonly email: string | null;
+  readonly firstName: string | null;
+  readonly lastName: string | null;
   readonly role: string;
   readonly status: string;
   /** Membership creation time: when this person joined the school. */

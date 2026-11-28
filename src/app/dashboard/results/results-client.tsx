@@ -10,10 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { SelectField, TextField } from "@/components/ui/form";
-import {
-  parseAssessmentCreateInput,
-  parseResultSubmitInput,
-} from "@/lib/academics/requests";
+import { parseResultSubmitInput } from "@/lib/academics/requests";
 import type {
   AssessmentSummary,
   ClassAcademicReport,
@@ -170,10 +167,6 @@ export function ResultsClient({
   );
   const [exportTo, setExportTo] = useState(today);
 
-  const [newName, setNewName] = useState("");
-  const [newMax, setNewMax] = useState("100");
-  const [newDate, setNewDate] = useState(today);
-
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -308,47 +301,6 @@ export function ResultsClient({
     }
     router.replace("/sign-in");
     router.refresh();
-  }
-
-  // --- create an assessment -------------------------------------------------
-
-  async function createAssessmentSheet(
-    event: React.FormEvent<HTMLFormElement>,
-  ) {
-    event.preventDefault();
-    setError(null);
-    setNotice(null);
-
-    const parsed = parseAssessmentCreateInput(
-      {
-        classId,
-        subjectId,
-        name: newName,
-        maxScore: Number(newMax),
-        assessedOn: newDate,
-      },
-      today,
-    );
-    if (!parsed.ok) {
-      setError(parsed.message);
-      return;
-    }
-
-    const created = await postJson("/api/staff/assessments", {
-      classId: parsed.value.classId,
-      subjectId: parsed.value.subjectId,
-      name: parsed.value.name,
-      maxScore: parsed.value.maxScore,
-      assessedOn: parsed.value.assessedOn,
-    });
-    if (!created.ok) {
-      setError(created.message);
-      return;
-    }
-
-    setNewName("");
-    setNotice("Assessment created. Open it to record marks.");
-    await loadAssessments(classId);
   }
 
   async function retireAssessment(assessmentId: string) {
@@ -585,7 +537,7 @@ export function ResultsClient({
 
   return (
     <>
-      <div className="container stack">
+      <div className="dashboard-shell stack">
         <PageHeader
           title="Results"
           description="Set an assessment for a class you are assigned to, then record the marks. Grades come from your school&rsquo;s own grading bands, which an administrator configures in Settings."
@@ -629,67 +581,6 @@ export function ResultsClient({
             </div>
           </CardBody>
         </Card>
-
-        {canManageAssessments && classId ? (
-          <Card>
-            <CardHeader
-              title="Set an assessment"
-              description="A name, the maximum score, and the date it was given."
-            />
-            <CardBody>
-              <form className="stack" onSubmit={createAssessmentSheet}>
-                <div className="form-grid">
-                  <div className="field">
-                    <label className="field__label" htmlFor="assessment-name">
-                      Name<span className="field__required"> *</span>
-                    </label>
-                    <input
-                      id="assessment-name"
-                      className="field__input"
-                      type="text"
-                      required
-                      maxLength={80}
-                      value={newName}
-                      onChange={(event) => setNewName(event.target.value)}
-                    />
-                  </div>
-                  <div className="field">
-                    <label className="field__label" htmlFor="assessment-max">
-                      Maximum score<span className="field__required"> *</span>
-                    </label>
-                    <input
-                      id="assessment-max"
-                      className="field__input"
-                      type="number"
-                      required
-                      min={1}
-                      step="any"
-                      value={newMax}
-                      onChange={(event) => setNewMax(event.target.value)}
-                    />
-                  </div>
-                  <div className="field">
-                    <label className="field__label" htmlFor="assessment-date">
-                      Date<span className="field__required"> *</span>
-                    </label>
-                    <input
-                      id="assessment-date"
-                      className="field__input"
-                      type="date"
-                      required
-                      max={today}
-                      value={newDate}
-                      onChange={(event) => setNewDate(event.target.value)}
-                    />
-                  </div>
-                </div>
-                <Button type="submit" variant="primary">
-                  Create assessment
-                </Button>
-              </form>
-            </CardBody>
-          </Card>
-        ) : null}
 
         {canReadAssessments && classId ? (
           <Card>
@@ -886,13 +777,7 @@ export function ResultsClient({
               </form>
 
               {canExportReport ? (
-                <form
-                  className="inline-form"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    downloadResults();
-                  }}
-                >
+                <div className="inline-form">
                   <TextField
                     label="Export from"
                     type="date"
@@ -907,10 +792,7 @@ export function ResultsClient({
                     onChange={(event) => setExportTo(event.target.value)}
                     required
                   />
-                  <Button type="submit" variant="secondary">
-                    Download CSV
-                  </Button>
-                </form>
+                </div>
               ) : null}
 
               {report ? (
