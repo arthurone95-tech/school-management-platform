@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 import { SidebarLoader } from "@/components/sidebar-loader";
 
 /**
@@ -15,7 +17,11 @@ export default function DashboardLayout({
 }) {
   return (
     <div className="app-shell">
-      <SidebarLoader />
+      <Suspense
+        fallback={<aside className="sidebar sidebar--placeholder" aria-hidden="true" />}
+      >
+        <SidebarLoader />
+      </Suspense>
       <div className="app-main">{children}</div>
     </div>
   );

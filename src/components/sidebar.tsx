@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   BarChart3,
@@ -50,11 +50,14 @@ interface NavItem {
   readonly label: string;
   readonly icon: React.ComponentType<{ className?: string }>;
   readonly show: boolean;
+  /** Query value that identifies this shortcut on a shared path. */
+  readonly activeQuery?: string;
 }
 
 export function Sidebar(props: SidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [collapsed, setCollapsed] = useState(() => {
     if (typeof window === "undefined") return false;
     const stored = window.localStorage.getItem("sidebar-collapsed") === "1";
@@ -103,6 +106,7 @@ export function Sidebar(props: SidebarProps) {
       label: "Examinations",
       icon: ClipboardList,
       show: props.canViewAcademics,
+      activeQuery: "exams",
     },
     {
       href: "/dashboard/events",
@@ -182,13 +186,23 @@ export function Sidebar(props: SidebarProps) {
           {items
             .filter((item) => item.show)
             .map((item) => {
-              // Links with a query string are shortcuts into another page;
-              // match on the path portion only so they can still highlight.
+              // Links with a query string are shortcuts into another page.
+              // Match the path first, then use the query to distinguish the
+              // shortcut from the base page it opens.
               const itemPath = item.href.split("?")[0];
-              const active =
+              const pathActive =
                 itemPath === "/dashboard"
                   ? pathname === itemPath
                   : pathname === itemPath || pathname.startsWith(itemPath + "/");
+              const currentQuery = searchParams.get("tab");
+              const siblingQueries = items
+                .filter((other) => other.href.split("?")[0] === itemPath)
+                .map((other) => other.activeQuery)
+                .filter((value): value is string => Boolean(value));
+              const queryActive = item.activeQuery
+                ? currentQuery === item.activeQuery
+                : !(currentQuery && siblingQueries.includes(currentQuery));
+              const active = pathActive && queryActive;
               const Icon = item.icon;
               return (
                 <Link
