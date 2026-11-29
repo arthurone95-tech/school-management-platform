@@ -96,6 +96,11 @@ export interface StaffMemberSummary {
   /** Supabase Auth last sign-in, or null when the person has not signed in. */
   readonly lastSignInAt: string | null;
   readonly healthStatus: string | null;
+  readonly gender: string | null;
+  readonly qualification: string | null;
+  readonly qualificationOther: string | null;
+  readonly phone: string | null;
+  readonly residentialAddress: string | null;
   readonly assignments: readonly StaffAssignmentSummary[];
 }
 

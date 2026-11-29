@@ -44,24 +44,41 @@ export async function listSchoolMembers(input: {
   readonly schoolId: string;
   readonly search?: string;
   readonly classId?: string;
+  readonly membershipId?: string;
 }): Promise<StaffMemberSummary[] | null> {
-  const { supabase, admin, schoolId, search, classId } = input;
+  const { supabase, admin, schoolId, search, classId, membershipId } = input;
 
-  const { data: members, error: membersError } = await supabase
+  // School administrators are the people managing this list, not staff records
+  // to be administered. The fragment-only profile route uses the same filter,
+  // so an administrator cannot be opened through a crafted membership id.
+  let memberQuery = supabase
     .from("school_members")
-    .select("id, user_id, role, status, created_at, health_status, first_name, last_name")
+    .select(
+      "id, user_id, role, status, created_at, health_status, first_name, last_name, gender, qualification, qualification_other, phone, residential_address",
+    )
     .eq("school_id", schoolId)
-    .order("created_at", { ascending: true });
+    .neq("role", "school_administrator");
+  if (membershipId) {
+    memberQuery = memberQuery.eq("id", membershipId);
+  }
+  const { data: members, error: membersError } = await memberQuery.order(
+    "created_at",
+    { ascending: true },
+  );
 
   if (membersError || !members) {
     return null;
   }
 
+  let assignmentQuery = supabase
+    .from("staff_assignments")
+    .select("id, membership_id, class_id, subject_id")
+    .eq("school_id", schoolId);
+  if (membershipId) {
+    assignmentQuery = assignmentQuery.eq("membership_id", membershipId);
+  }
   const [assignmentsResult, classesResult, subjectsResult] = await Promise.all([
-    supabase
-      .from("staff_assignments")
-      .select("id, membership_id, class_id, subject_id")
-      .eq("school_id", schoolId),
+    assignmentQuery,
     supabase.from("classes").select("id, name").eq("school_id", schoolId),
     supabase.from("subjects").select("id, name").eq("school_id", schoolId),
   ]);
@@ -110,6 +127,11 @@ export async function listSchoolMembers(input: {
       status: row.status as string,
       joinedAt: row.created_at as string,
       healthStatus: (row.health_status as string | null) ?? null,
+      gender: (row.gender as string | null) ?? null,
+      qualification: (row.qualification as string | null) ?? null,
+      qualificationOther: (row.qualification_other as string | null) ?? null,
+      phone: (row.phone as string | null) ?? null,
+      residentialAddress: (row.residential_address as string | null) ?? null,
       lastSignInAt: userError
         ? null
         : (userData.user?.last_sign_in_at ?? null),
@@ -132,6 +154,17 @@ export async function listSchoolMembers(input: {
     );
   }
   return filtered;
+}
+
+/** Reads one non-administrator member for the profile page. */
+export async function getSchoolMemberDetail(input: {
+  readonly supabase: ServerClient;
+  readonly admin: AdminClient;
+  readonly schoolId: string;
+  readonly membershipId: string;
+}): Promise<StaffMemberSummary | null> {
+  const members = await listSchoolMembers(input);
+  return members?.[0] ?? null;
 }
 
 export type MemberStatusResult =

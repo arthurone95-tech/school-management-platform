@@ -392,11 +392,8 @@ async function main() {
   const memberRows = members.payload?.members ?? [];
   report.check(
     members.status === 200 &&
-      memberRows.some(
-        (row) =>
-          row.email === adminA.email && row.role === "school_administrator",
-      ),
-    "an administrator lists the school's staff (200)",
+      memberRows.every((row) => row.role !== "school_administrator"),
+    "an administrator lists teachers without administrator accounts (200)",
     `status=${members.status} count=${memberRows.length}`,
   );
 

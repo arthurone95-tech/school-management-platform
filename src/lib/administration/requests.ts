@@ -796,6 +796,24 @@ export function parseMemberStatusInput(
   };
 }
 
+export interface MemberDetailInput {
+  readonly membershipId: string;
+}
+
+/** Reads one staff membership id for the profile page. */
+export function parseMemberDetailInput(
+  body: unknown,
+): ParseResult<MemberDetailInput> {
+  if (!isRecord(body)) {
+    return { ok: false, message: "Invalid request body." };
+  }
+  const id = idField(body, "membershipId", "Invalid staff member.");
+  if (!id.ok) {
+    return id;
+  }
+  return { ok: true, value: { membershipId: id.value } };
+}
+
 // ---------------------------------------------------------------------------
 // Staff assignments
 // ---------------------------------------------------------------------------

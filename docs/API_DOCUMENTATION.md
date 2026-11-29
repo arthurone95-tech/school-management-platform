@@ -599,14 +599,14 @@ Document actual implemented behavior. Do not describe planned endpoints as opera
 
 ### 14.32 `GET /api/staff/members` — list a school's staff and their assignments (implemented 2026-10-16; D-029)
 
-- **Purpose:** lists the school's staff memberships (with role and status) and each member's class/subject assignments, for the staff administration page.
+- **Purpose:** lists the school's **non-administrator** staff memberships (with role, status and profile fields) and each member's class/subject assignments, for the staff administration page. School administrators manage this list and are deliberately not returned as staff records; the profile endpoint applies the same exclusion, so an administrator cannot be opened through a crafted membership id.
 - **Authentication:** Supabase session required. No session → `401`.
 - **Required permission:** `member.manage` in the caller's own school. Missing permission → `403`.
-- **Response schema (200):** `{ "ok": true, "members": [ { "membershipId": uuid, "userId": uuid, "email": string | null, "role": string, "status": string, "assignments": [ { "id": uuid, "classId": uuid | null, "className": string | null, "subjectId": uuid | null, "subjectName": string | null } ] } ] }`.
+- **Response schema (200):** `{ "ok": true, "members": [ { "membershipId": uuid, "userId": uuid, "email": string | null, "firstName": string | null, "lastName": string | null, "role": string, "status": string, "joinedAt": string, "lastSignInAt": string | null, "healthStatus": string | null, "gender": string | null, "qualification": string | null, "qualificationOther": string | null, "phone": string | null, "residentialAddress": string | null, "assignments": [ { "id": uuid, "classId": uuid | null, "className": string | null, "subjectId": uuid | null, "subjectName": string | null } ] } ] }`.
 - **Errors:** `500` if the members cannot be loaded; `403`; `401`.
 - **Privileged read:** the membership rows and assignments are read on the caller's session client, so RLS scopes them to the caller's school. The member **email** lives in Supabase Auth, which PostgREST does not expose; the server-only secret key resolves it with `getUserById`, and only for the membership ids already read for that school — the privileged client cannot be pointed at another school (`docs/SECURITY_AND_PRIVACY.md` 4).
 - **Database tables:** `school_members`, `staff_assignments`, `classes`, `subjects` (read, on the caller's session client) + `auth.users` (email, via the server-only secret key).
-- **Tests:** `tests/live/13-administration-settings.mjs` (200 list containing the administrator, school B's administrator cannot see school A's staff, 403 for a teacher, 401 anonymous).
+- **Tests:** `tests/live/13-administration-settings.mjs` (200 list excluding administrators, school B's administrator cannot see school A's staff, 403 for a teacher, 401 anonymous).
 
 ### 14.33 `POST /api/staff/members/status` — suspend, restore or revoke a staff membership (implemented 2026-10-16; D-029)
 
@@ -813,6 +813,24 @@ Document actual implemented behavior. Do not describe planned endpoints as opera
 - **Purpose:** the session-gated page behind the export and import endpoints, showing the exact expected header row and a worked example, and listing every imported row with its line number.
 - **Authentication:** a prerenderable shell with the session-dependent part behind `<Suspense>`; an anonymous visitor is redirected to `/sign-in`, and a caller with none of the three permissions is redirected to `/dashboard`.
 - **Authorization:** a user-experience gate only; the file is read in the browser and posted to this application's own server and nowhere else.
+
+### 14.52 `POST /api/staff/members/detail` — read one staff member's profile (implemented 2026-11-29; D-029)
+
+- **Purpose:** returns the profile fields and assignments for one teacher opened from the Staff list.
+- **Authentication:** Supabase session required. No session → `401`.
+- **Required permission:** `member.manage` in the caller's own school. Missing permission → `403`.
+- **Request schema (JSON):** `{ "membershipId": uuid }`. The id is carried in the POST body because the browser reads it from the URL fragment, so it never appears in a server or proxy access log.
+- **Response schema (200):** `{ "ok": true, "member": { "membershipId": uuid, "userId": uuid, "email": string | null, "firstName": string | null, "lastName": string | null, "role": string, "status": string, "joinedAt": string, "lastSignInAt": string | null, "healthStatus": string | null, "gender": string | null, "qualification": string | null, "qualificationOther": string | null, "phone": string | null, "residentialAddress": string | null, "assignments": [ ... ] } }`.
+- **Errors:** `400` invalid body or membership id; `404` the membership does not exist in the caller's school or is a school administrator (another school's membership is indistinguishable); `403`; `401`.
+- **Authorization boundary:** the read uses the caller's session client behind `resolveSchoolAccess(supabase, "member.manage")`, is scoped to `schoolId`, and reuses the same member query as the list endpoint. The server-only client resolves only the email for the single returned membership.
+- **Database tables:** `school_members`, `staff_assignments`, `classes`, `subjects` (read, on the caller's session client) + `auth.users` (email, via the server-only secret key).
+
+### 14.53 `GET /dashboard/staff/profile` — full-page staff profile (implemented 2026-11-29; D-029)
+
+- **Purpose:** the session-gated full-page profile opened by **View Profile** in the Staff tab. It mirrors the student profile flow: a back link, profile hero, detail cards and assignment table.
+- **URL convention:** `/dashboard/staff/profile#<membershipId>`. The browser holds the id in the fragment and posts it to 14.52; the fragment is not sent to the server in the HTTP request.
+- **Authentication:** a prerenderable shell with the session-dependent part behind `<Suspense>`; an anonymous visitor is redirected to `/sign-in`, and a caller without `member.manage` sees an informational state.
+- **Authorization:** a user-experience gate only; the detail endpoint and RLS remain the enforcement boundary. School administrators are excluded by the same server query used by 14.32 and 14.52.
 
 ## 15. Implementation Gate
 

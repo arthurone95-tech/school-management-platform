@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { Alert } from "@/components/ui/alert";
@@ -125,9 +126,6 @@ export function StaffClient({
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("");
 
-  const [viewingMember, setViewingMember] = useState<StaffMemberSummary | null>(
-    null,
-  );
   const [confirming, setConfirming] = useState<{
     member: StaffMemberSummary;
     action: MemberStatusAction;
@@ -416,13 +414,12 @@ export function StaffClient({
                           ) : null}
                         </div>
                         <div className="record__actions">
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => setViewingMember(member)}
+                          <Link
+                            className="btn btn--secondary btn--sm"
+                            href={`/dashboard/staff/profile#${member.membershipId}`}
                           >
                             View Profile
-                          </Button>
+                          </Link>
                           {menuItems.length > 0 ? (
                             <ActionMenu items={menuItems} />
                           ) : null}
@@ -436,45 +433,6 @@ export function StaffClient({
           </Card>
         )}
       </div>
-
-      <Modal
-        open={viewingMember !== null}
-        onClose={() => setViewingMember(null)}
-        title="Staff profile"
-        placement="right"
-      >
-        {viewingMember ? (
-          <div className="stack stack--sm">
-            <p className="record__title">
-              {viewingMember.firstName || viewingMember.lastName
-                ? `${viewingMember.firstName ?? ""} ${viewingMember.lastName ?? ""}`.trim()
-                : viewingMember.email ?? "Unknown account"}
-            </p>
-            <p className="record__meta">
-              Email: {viewingMember.email ?? "Unknown"}
-            </p>
-            <p className="record__meta">Role: {roleLabel(viewingMember.role)}</p>
-            <p className="record__meta">
-              Status: {STATUS_LABELS[viewingMember.status] ?? viewingMember.status}
-            </p>
-            {viewingMember.healthStatus ? (
-              <p className="record__meta">
-                Health status: {viewingMember.healthStatus}
-              </p>
-            ) : null}
-            <p className="record__meta">
-              Assignments:{" "}
-              {viewingMember.assignments.length === 0
-                ? "None"
-                : viewingMember.assignments
-                    .map((a) =>
-                      [a.className, a.subjectName].filter(Boolean).join(" · "),
-                    )
-                    .join("; ")}
-            </p>
-          </div>
-        ) : null}
-      </Modal>
 
       <ConfirmDialog
         open={confirming !== null}
