@@ -74,6 +74,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     await supabase.auth.signInWithPassword({ email, password });
 
   if (signInError || !signInData.user) {
+    const message = (signInError?.message ?? "").toLowerCase();
+    const invalidCredentials =
+      signInError?.status === 400 ||
+      message.includes("invalid") ||
+      message.includes("credentials");
+    if (!invalidCredentials) {
+      return json(
+        {
+          ok: false,
+          error:
+            "Could not reach the authentication service. Check your connection and try again.",
+        },
+        503,
+      );
+    }
     return json({ ok: false, error: STAFF_SIGN_IN_FAILURE_MESSAGE }, 401);
   }
 

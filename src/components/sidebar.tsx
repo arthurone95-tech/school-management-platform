@@ -2,25 +2,26 @@
 
 import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BarChart3,
   BookOpen,
   CalendarCheck,
   CalendarDays,
   CalendarRange,
+  ChevronUp,
   ClipboardList,
   GraduationCap,
   History,
   LayoutDashboard,
   LogOut,
   Menu,
-  MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
   ShieldCheck,
   Upload,
+  User,
   Users,
   Wallet,
   X,
@@ -68,6 +69,64 @@ export function Sidebar(props: SidebarProps) {
   });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountName, setAccountName] = useState<string | null>(null);
+  const [accountImage, setAccountImage] = useState<string | null>(null);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const [accountMenuStyle, setAccountMenuStyle] = useState<React.CSSProperties>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/staff/account", { headers: { Accept: "application/json" } })
+      .then((response) => response.json())
+      .then((data: { ok?: boolean; member?: { firstName?: string | null; lastName?: string | null; email?: string | null; profileImageUrl?: string | null } }) => {
+        if (cancelled || !data?.ok || !data.member) return;
+        const name = [data.member.firstName, data.member.lastName]
+          .filter(Boolean)
+          .join(" ")
+          .trim();
+        setAccountName(name || data.member.email || props.email || null);
+        setAccountImage(data.member.profileImageUrl ?? null);
+      })
+      .catch(() => {
+        // Keep the email-derived fallback.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [props.email]);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+    function handlePointerDown(event: MouseEvent) {
+      if (
+        !accountButtonRef.current?.contains(event.target as Node) &&
+        !accountMenuRef.current?.contains(event.target as Node)
+      ) {
+        setAccountOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setAccountOpen(false);
+    }
+    const rect = accountButtonRef.current?.getBoundingClientRect();
+    if (rect) {
+      setAccountMenuStyle({
+        position: "fixed",
+        left: rect.left,
+        bottom: window.innerHeight - rect.top + 8,
+        width: Math.max(rect.width, 240),
+        zIndex: 1000,
+      });
+    }
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [accountOpen]);
 
   function toggleCollapsed() {
     setCollapsed((value) => {
@@ -118,6 +177,7 @@ export function Sidebar(props: SidebarProps) {
     },
     { href: "/dashboard/data", label: "Import / export", icon: Upload, show: props.canViewData },
     { href: "/dashboard/school", label: "Settings", icon: Settings, show: props.canViewSettings },
+    { href: "/dashboard/account", label: "Account", icon: User, show: true },
   ];
 
   // Modules that are designed but not built yet. They are listed so the
@@ -126,8 +186,6 @@ export function Sidebar(props: SidebarProps) {
     readonly label: string;
     readonly icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { label: "Accounts", icon: Wallet },
-    { label: "Communication", icon: MessageSquare },
     { label: "Security", icon: ShieldCheck },
   ];
 
@@ -259,17 +317,106 @@ export function Sidebar(props: SidebarProps) {
           })}
         </div>
         <div className="sidebar__footer">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleSignOut}
-            loading={signingOut}
-            title="Sign out"
+          <button
+            ref={accountButtonRef}
+            type="button"
+            className="sidebar__account-button"
+            onClick={() => setAccountOpen((value) => !value)}
+            aria-haspopup="menu"
+            aria-expanded={accountOpen}
+            title={collapsed ? (accountName ?? props.email ?? "Account") : undefined}
           >
-            <LogOut className="sidebar__icon" />
-            {!collapsed ? (signingOut ? "Signing out…" : "Sign out") : null}
-          </Button>
+            {accountImage ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={accountImage}
+                alt=""
+                className="sidebar__account-avatar sidebar__account-avatar--image"
+              />
+            ) : (
+              <span className="sidebar__account-avatar" aria-hidden="true">
+                {(accountName ?? props.email ?? "?").charAt(0).toUpperCase()}
+              </span>
+            )}
+            {!collapsed ? (
+              <span className="sidebar__account-text">
+                <span className="sidebar__account-name">
+                  {accountName ?? props.email ?? "Account"}
+                </span>
+                <span className="sidebar__account-role">
+                  {roleLabel(props.role)}
+                </span>
+              </span>
+            ) : null}
+            <ChevronUp className="sidebar__account-caret" />
+          </button>
         </div>
+        {accountOpen ? (
+          <div
+            ref={accountMenuRef}
+            className="sidebar__account-menu"
+            style={accountMenuStyle}
+            role="menu"
+          >
+            <div className="sidebar__account-menu-header">
+              {accountImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={accountImage}
+                  alt=""
+                  className="sidebar__account-avatar sidebar__account-avatar--image"
+                />
+              ) : (
+                <span className="sidebar__account-avatar" aria-hidden="true">
+                  {(accountName ?? props.email ?? "?").charAt(0).toUpperCase()}
+                </span>
+              )}
+              <div className="sidebar__account-menu-identity">
+                <span className="sidebar__account-menu-name">
+                  {accountName ?? props.email ?? "Account"}
+                </span>
+                <span className="sidebar__account-menu-email">
+                  {props.email || accountName || ""}
+                </span>
+              </div>
+            </div>
+            <div className="sidebar__account-menu-divider" />
+            <Link
+              href="/dashboard/account"
+              className="sidebar__account-menu-item"
+              role="menuitem"
+              onClick={() => setAccountOpen(false)}
+            >
+              <User className="sidebar__account-menu-icon" />
+              Account
+            </Link>
+            {props.canViewSettings ? (
+              <Link
+                href="/dashboard/school"
+                className="sidebar__account-menu-item"
+                role="menuitem"
+                onClick={() => setAccountOpen(false)}
+              >
+                <Settings className="sidebar__account-menu-icon" />
+                Settings
+              </Link>
+            ) : null}
+            <div className="sidebar__account-menu-divider" />
+            <button
+              type="button"
+              className="sidebar__account-menu-item sidebar__account-menu-item--danger"
+              role="menuitem"
+              onClick={() => {
+                setAccountOpen(false);
+                void handleSignOut();
+              }}
+              disabled={signingOut}
+            >
+              <LogOut className="sidebar__account-menu-icon" />
+              {signingOut ? "Signing out…" : "Sign out"}
+            </button>
+          </div>
+        ) : null}
       </aside>
     </>
   );

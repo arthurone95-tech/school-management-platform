@@ -55,6 +55,11 @@ export default function PortalHomePage() {
       `}</style>
 
       <p className="muted">
+        <Link href="/portal/account" className="link">
+          View my account
+        </Link>
+      </p>
+      <p className="muted">
         <Link href="/portal/sign-in" className="link">
           Go to student sign-in
         </Link>

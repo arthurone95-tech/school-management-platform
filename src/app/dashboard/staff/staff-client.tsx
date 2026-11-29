@@ -387,12 +387,15 @@ export function StaffClient({
                             ];
 
                     return (
-                      <li className="record" key={member.membershipId}>
+                      <li className="record" key={member.membershipId} style={{ padding: "0.6rem 1.25rem" }}>
                         <div className="record__main">
                           <p className="record__title">
                             {member.firstName || member.lastName
                               ? `${member.firstName ?? ""} ${member.lastName ?? ""}`.trim()
-                              : member.email ?? "Unknown account"}
+                              : "Unknown account"}
+                          </p>
+                          <p className="record__meta" style={{ fontSize: "0.85rem", opacity: 0.8 }}>
+                            {member.email ?? "Unknown account"}
                           </p>
                           <p className="record__meta">
                             {roleLabel(member.role)} ·{" "}
@@ -403,9 +406,6 @@ export function StaffClient({
                             >
                               {STATUS_LABELS[member.status] ?? member.status}
                             </span>
-                          </p>
-                          <p className="record__meta">
-                            {member.email ?? "Unknown account"}
                           </p>
                           {member.healthStatus ? (
                             <p className="record__meta">

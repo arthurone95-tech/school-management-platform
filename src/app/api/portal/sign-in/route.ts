@@ -89,6 +89,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   });
 
   if (error) {
+    const message = (error.message ?? "").toLowerCase();
+    const invalidCredentials =
+      error.status === 400 ||
+      message.includes("invalid") ||
+      message.includes("credentials");
+    if (!invalidCredentials) {
+      return json(
+        {
+          ok: false,
+          error:
+            "Could not reach the authentication service. Check your connection and try again.",
+        },
+        503,
+      );
+    }
     return json({ ok: false, error: SIGN_IN_FAILURE_MESSAGE }, 401);
   }
 

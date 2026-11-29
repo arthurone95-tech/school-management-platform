@@ -45,26 +45,49 @@ export async function listSchoolMembers(input: {
   readonly search?: string;
   readonly classId?: string;
   readonly membershipId?: string;
+  readonly includeAdministrators?: boolean;
 }): Promise<StaffMemberSummary[] | null> {
-  const { supabase, admin, schoolId, search, classId, membershipId } = input;
+  const {
+    supabase,
+    admin,
+    schoolId,
+    search,
+    classId,
+    membershipId,
+    includeAdministrators = false,
+  } = input;
 
   // School administrators are the people managing this list, not staff records
   // to be administered. The fragment-only profile route uses the same filter,
   // so an administrator cannot be opened through a crafted membership id.
-  let memberQuery = supabase
-    .from("school_members")
-    .select(
-      "id, user_id, role, status, created_at, health_status, first_name, last_name, gender, qualification, qualification_other, phone, residential_address",
-    )
-    .eq("school_id", schoolId)
-    .neq("role", "school_administrator");
-  if (membershipId) {
-    memberQuery = memberQuery.eq("id", membershipId);
+  const fullColumns =
+    "id, user_id, role, status, created_at, health_status, first_name, last_name, gender, qualification, qualification_other, phone, residential_address, profile_image_url";
+  const baseColumns =
+    "id, user_id, role, status, created_at, health_status";
+
+  async function runMemberQuery(columns: string) {
+    let query = supabase
+      .from("school_members")
+      .select(columns)
+      .eq("school_id", schoolId);
+    if (!includeAdministrators) {
+      query = query.neq("role", "school_administrator");
+    }
+    if (membershipId) {
+      query = query.eq("id", membershipId);
+    }
+    return query.order("created_at", { ascending: true });
   }
-  const { data: members, error: membersError } = await memberQuery.order(
-    "created_at",
-    { ascending: true },
-  );
+
+  let { data: members, error: membersError } = await runMemberQuery(fullColumns);
+
+  // Fall back to the core columns when an optional profile column has not yet
+  // been migrated in the target database, so the staff list keeps loading.
+  if (membersError || !members) {
+    const fallback = await runMemberQuery(baseColumns);
+    members = fallback.data;
+    membersError = fallback.error;
+  }
 
   if (membersError || !members) {
     return null;
@@ -113,7 +136,7 @@ export async function listSchoolMembers(input: {
   }
 
   const results: StaffMemberSummary[] = [];
-  for (const row of members) {
+  for (const row of (members ?? []) as unknown as Array<Record<string, unknown>>) {
     const userId = row.user_id as string;
     const { data: userData, error: userError } =
       await admin.auth.admin.getUserById(userId);
@@ -132,6 +155,7 @@ export async function listSchoolMembers(input: {
       qualificationOther: (row.qualification_other as string | null) ?? null,
       phone: (row.phone as string | null) ?? null,
       residentialAddress: (row.residential_address as string | null) ?? null,
+      profileImageUrl: (row.profile_image_url as string | null) ?? null,
       lastSignInAt: userError
         ? null
         : (userData.user?.last_sign_in_at ?? null),
@@ -162,6 +186,7 @@ export async function getSchoolMemberDetail(input: {
   readonly admin: AdminClient;
   readonly schoolId: string;
   readonly membershipId: string;
+  readonly includeAdministrators?: boolean;
 }): Promise<StaffMemberSummary | null> {
   const members = await listSchoolMembers(input);
   return members?.[0] ?? null;

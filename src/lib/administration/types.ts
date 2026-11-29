@@ -101,6 +101,7 @@ export interface StaffMemberSummary {
   readonly qualificationOther: string | null;
   readonly phone: string | null;
   readonly residentialAddress: string | null;
+  readonly profileImageUrl: string | null;
   readonly assignments: readonly StaffAssignmentSummary[];
 }
 
