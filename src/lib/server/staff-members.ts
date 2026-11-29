@@ -5,6 +5,10 @@ import type {
   StaffMemberSummary,
 } from "@/lib/administration/types";
 import type { MemberStatusAction } from "@/lib/administration/requests";
+import {
+  canManageStaffMembership,
+  type StaffManagementPermissions,
+} from "@/lib/staff/requests";
 import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -57,9 +61,9 @@ export async function listSchoolMembers(input: {
     includeAdministrators = false,
   } = input;
 
-  // School administrators are the people managing this list, not staff records
-  // to be administered. The fragment-only profile route uses the same filter,
-  // so an administrator cannot be opened through a crafted membership id.
+  // School owners and administrators are the people managing this list, not
+  // staff records to be administered. The fragment-only profile route uses the
+  // same filter, so neither can be opened through a crafted membership id.
   const fullColumns =
     "id, user_id, role, status, created_at, health_status, first_name, last_name, gender, qualification, qualification_other, phone, residential_address, profile_image_url";
   const baseColumns =
@@ -71,7 +75,9 @@ export async function listSchoolMembers(input: {
       .select(columns)
       .eq("school_id", schoolId);
     if (!includeAdministrators) {
-      query = query.neq("role", "school_administrator");
+      query = query
+        .neq("role", "school_administrator")
+        .neq("role", "school_owner");
     }
     if (membershipId) {
       query = query.eq("id", membershipId);
@@ -180,7 +186,7 @@ export async function listSchoolMembers(input: {
   return filtered;
 }
 
-/** Reads one non-administrator member for the profile page. */
+/** Reads one teacher-level member for the profile page. */
 export async function getSchoolMemberDetail(input: {
   readonly supabase: ServerClient;
   readonly admin: AdminClient;
@@ -194,32 +200,80 @@ export async function getSchoolMemberDetail(input: {
 
 export type MemberStatusResult =
   | { readonly ok: true; readonly status: "active" | "suspended" | "revoked" }
-  | { readonly ok: false; readonly message: string };
+  | {
+      readonly ok: false;
+      readonly message: string;
+      readonly status: 403 | 404 | 500;
+    };
 
 /** Applies a suspend / restore / revoke to one membership in the caller's school. */
-export async function setMemberStatus(input: {
-  readonly supabase: ServerClient;
-  readonly schoolId: string;
-  readonly membershipId: string;
-  readonly action: MemberStatusAction;
-}): Promise<MemberStatusResult> {
+export async function setMemberStatus(
+  input: {
+    readonly supabase: ServerClient;
+    readonly schoolId: string;
+    readonly membershipId: string;
+    readonly action: MemberStatusAction;
+  } & Pick<StaffManagementPermissions, "canManageOwnership">,
+): Promise<MemberStatusResult> {
   const next = NEXT_STATUS[input.action];
 
-  // Mirroring the learner pattern (D-023): setting the status already in force
-  // is a no-op, so a repeated request never appends an empty audit event.
   const { data: current, error: readError } = await input.supabase
     .from("school_members")
-    .select("id, status")
+    .select("id, status, role, user_id")
     .eq("id", input.membershipId)
     .eq("school_id", input.schoolId)
     .maybeSingle();
 
   if (readError) {
-    return { ok: false, message: "The staff member could not be updated." };
+    return {
+      ok: false,
+      message: "The staff member could not be updated.",
+      status: 500,
+    };
   }
   if (!current) {
-    return { ok: false, message: "That staff member could not be found." };
+    return {
+      ok: false,
+      message: "That staff member could not be found.",
+      status: 404,
+    };
   }
+
+  const { data: school, error: schoolError } = await input.supabase
+    .from("schools")
+    .select("owner_user_id")
+    .eq("id", input.schoolId)
+    .maybeSingle<{ owner_user_id: string | null }>();
+
+  if (schoolError || !school) {
+    return {
+      ok: false,
+      message: "The staff member could not be updated.",
+      status: 500,
+    };
+  }
+
+  // Owners and school administrators are protected from this endpoint. This is
+  // an application-level check; the ownership trigger in migration 000010 is
+  // the database-level boundary if a direct write ever reaches the table.
+  const allowed = canManageStaffMembership({
+    callerRole: "member-manager",
+    canManageMembers: true,
+    canManageOwnership: input.canManageOwnership,
+    targetRole: current.role as string,
+    isTargetSchoolOwnerAccount:
+      school.owner_user_id !== null && current.user_id === school.owner_user_id,
+  });
+  if (!allowed) {
+    return {
+      ok: false,
+      message: "Only the school owner can change an owner or administrator.",
+      status: 403,
+    };
+  }
+
+  // Mirroring the learner pattern (D-023): setting the status already in force
+  // is a no-op, so a repeated request never appends an empty audit event.
   if (current.status === next) {
     return { ok: true, status: next };
   }
@@ -233,7 +287,11 @@ export async function setMemberStatus(input: {
     .maybeSingle();
 
   if (error || !data) {
-    return { ok: false, message: "The staff member could not be updated." };
+    return {
+      ok: false,
+      message: "The staff member could not be updated.",
+      status: 500,
+    };
   }
   return { ok: true, status: next };
 }

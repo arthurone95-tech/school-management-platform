@@ -3,18 +3,24 @@
  *
  * Roles are labels; authority comes from the permission catalogue
  * (`public.role_permissions`), never from the name (docs/DECISIONS.md D-021).
- * These helpers only present a role to a person, so the same two approved
- * school-scoped roles are described identically everywhere.
+ * These helpers only present a role to a person, so the approved school-scoped
+ * roles are described identically everywhere. Only the two invitable roles are
+ * offered in invitation forms; the owner label is for display (D-037).
  */
 
-import { STAFF_ROLES, type StaffRole } from "@/lib/staff/requests";
+import {
+  STAFF_ROLES,
+  type SchoolStaffRole,
+  type StaffRole,
+} from "@/lib/staff/requests";
 
 export interface StaffRoleOption {
   readonly value: StaffRole;
   readonly label: string;
 }
 
-const ROLE_LABELS: Record<StaffRole, string> = {
+const ROLE_LABELS: Record<SchoolStaffRole, string> = {
+  school_owner: "School owner",
   school_administrator: "School administrator",
   teacher: "Teacher",
 };

@@ -7,8 +7,8 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
  * One-shot tenant provisioning (D-style, operational tooling).
  *
  * Secured by a shared secret in the `x-provision-secret` header rather than by a
- * school session: provisioning creates the first school and its first
- * administrator, so there is no caller to authorize against yet. The secret is
+ * school session: provisioning creates the first school and its first school
+ * owner, so there is no caller to authorize against yet. The secret is
  * server-only (`PROVISIONING_SECRET`) and must never be shipped to a browser.
  */
 
@@ -116,7 +116,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return json({ ok: false, error: "The school could not be created." }, 500);
   }
 
-  // 2. Create the administrator's Auth account (verified, with a password).
+  // 2. Create the owner's Auth account (verified, with a password).
   const { data: userData, error: userError } =
     await admin.auth.admin.createUser({
       email: parsed.adminEmail,
@@ -137,7 +137,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         ok: false,
         error: exists
           ? "That email already has an account."
-          : "The administrator account could not be created.",
+          : "The owner account could not be created.",
       },
       exists ? 409 : 500,
     );
@@ -145,11 +145,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const userId = userData.user.id;
 
-  // 3. Link the user to the school as an active school_administrator.
+  // 3. Link the user to the school as its active owner.
   const { error: membershipError } = await admin.from("school_members").insert({
     school_id: school.id,
     user_id: userId,
-    role: "school_administrator",
+    role: "school_owner",
     status: "active",
   });
 
@@ -162,7 +162,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // 4. Seed default grading bands.
+  // 4. Record ownership on the school through the trusted server boundary.
+  const { error: ownershipError } = await admin
+    .from("schools")
+    .update({ owner_user_id: userId })
+    .eq("id", school.id);
+
+  if (ownershipError) {
+    await admin.auth.admin.deleteUser(userId);
+    await admin.from("schools").delete().eq("id", school.id);
+    return json(
+      { ok: false, error: "School ownership could not be recorded." },
+      500,
+    );
+  }
+
+  // 5. Seed default grading bands.
   const { error: bandsError } = await admin.from("grade_bands").insert(
     DEFAULT_GRADE_BANDS.map((band) => ({
       school_id: school.id,
@@ -182,7 +197,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         school: { id: school.id, name: school.name, code: school.code },
         admin: { email: parsed.adminEmail, userId },
         warning:
-          "The school and administrator were created, but the default grade bands could not be seeded.",
+          "The school and owner were created, but the default grade bands could not be seeded.",
       },
       201,
     );

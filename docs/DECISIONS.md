@@ -2,7 +2,7 @@
 
 **Project:** School Management Platform\
 **Document status:** Living decision record\
-**Version:** 1.5
+**Version:** 1.6
 
 **Note on D-031 and D-032:** these two decisions were taken during an unattended
 autonomous session on 2026-10-18, without owner approval, under a standing
@@ -528,6 +528,24 @@ Evaluate costs, credentials, reliability, security, and alternatives before intr
 - **Consequences:** Until resolved, the field must not be presented as required, must not become a login identifier, and must remain protected by the existing `learner.read`/`learner.update` authorization and school-isolation rules.
 - **Dependencies:** Owner decision. Migration `20261128000019_student_email.sql` was applied to the non-production dev project on 2026-11-28 to make the prepared code testable; that operational step is not an approval to amend D-019.
 - **Approval:** Not yet granted for a change to D-019.
+
+### D-037: School owner role and ownership protection
+
+- **Status:** Confirmed and implemented in code; live Supabase migration application remains outstanding.
+- **Date:** 2026-11-29
+- **Context:** `school_administrator` was the highest school-scoped role, but ownership was not recorded and an administrator could revoke or suspend any other administrator, including the account that created the school. The platform needs a durable, school-scoped owner boundary without introducing a cross-school platform owner.
+- **Decision:**
+  - `schools.owner_user_id` is the authoritative owner account for a school.
+  - The matching active `school_members` row uses `school_owner`, a school-scoped role holding every `school_administrator` permission plus `ownership.manage`. Ownership itself is never invitable; invitations remain `school_administrator` or `teacher`.
+  - Signup and secret-gated provisioning create the initial owner, the owner membership and the `owner_user_id` record in one trusted server flow. `POST /api/admin/create-school` is secret-gated and never generates or returns credentials.
+  - Ownership changes, and revoking/suspending/deleting/downgrading the owner membership, are blocked by RLS and a database trigger for authenticated clients. Trusted service-role provisioning remains the only write path.
+  - Administrators with `member.manage` manage teachers; administrator invitations and membership changes require `ownership.manage`. A `403` is used for protected owner targets without revealing whether a different school's record exists.
+  - Revoking or suspending an administrator updates `school_members.status` only; no school, learner, staff, attendance, assessment or report-card record is deleted or altered by that action.
+  - The owner-only **Ownership & Administrators** section on `/dashboard/school` is read-only for owner details and is gated by `ownership.manage` in the server and API.
+- **Reasoning:** The owner boundary is a tenant-level security control, not an interface preference. Keeping ownership inside the existing school membership model preserves strict school isolation and avoids the unapproved platform-owner concept.
+- **Alternatives:** Keeping the creator as an ordinary `school_administrator` was rejected because it leaves ownership unmaterialised and revocable. Adding a global `platform_owner` role was rejected because it is outside the approved school-scoped model. Making ownership invitable was rejected because it would create an unprotected privilege transfer path.
+- **Consequences:** Existing schools are backfilled deterministically from an active administrator row. A school without an active administrator receives no owner until an operator repairs it through a trusted migration or provisioning path. No last-administrator guard is introduced for ordinary administrators (D-029 remains unchanged).
+- **Dependencies:** Migration `20261129000010_school_owner.sql`; `src/lib/staff/requests.ts`, `src/lib/server/school-access.ts`, owner administration APIs and owner UI. Database behavior is verified with local PGlite tests; deployment to the non-production Supabase project is a separate operational step.
 
 ## 5. Decisions Required Before Relevant Features
 

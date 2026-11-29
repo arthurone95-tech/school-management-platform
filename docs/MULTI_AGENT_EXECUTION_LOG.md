@@ -156,3 +156,24 @@
 - `node tests/live/15-results.mjs`: PASS, 47/47 (run separately because run-all skipped migration-gated step 15 without Management API access).
 - `node tests/live/08-no-secrets-in-bundle.mjs`: PASS, 1/1; no server-only secret values were found under `.next/`.
 - No authenticated browser viewport sweep was performed; responsive and right-panel placement claims are based on the shared layout/CSS, build output and live HTML checks, not screenshots at mobile/tablet/desktop widths.
+
+## [Father Log] School owner and administrator hardening (2026-11-29)
+
+- **Scope:** owner-only security hardening, ownership tracking, owner-controlled administrator management, tests and documentation. No sidebar, account-page, portal-page or results work was undertaken in this task.
+- **Schema:** added `supabase/migrations/20261129000010_school_owner.sql` with `schools.owner_user_id`, deterministic owner backfill, the `school_owner` role seeded with every `school_administrator` permission plus `ownership.manage`, a one-owner partial index, `is_school_owner`, permission-scoped RLS reads, and a trigger that blocks client-side owner reassignment, owner status/role changes, owner deletion and owner promotion. Trusted service-role provisioning remains the only ownership write path.
+- **Provisioning:** `POST /api/signup` and `POST /api/admin/provision-school` now create the initial account as the active `school_owner` and record `owner_user_id`. `POST /api/admin/create-school` is secret-gated by `PROVISIONING_SECRET`, accepts caller-supplied owner credentials, has no hard-coded password, and never returns the password.
+- **Authorization:** added shared permission helpers in `src/lib/staff/requests.ts` and `src/lib/server/school-access.ts`. Administrators with `member.manage` manage teachers; administrator invitations, invitation updates/revocation and membership status changes require `ownership.manage`. Protected owner targets return `403`. Owner/school-administrator records are excluded from the ordinary staff list.
+- **Status changes:** `src/lib/server/staff-members.ts` and `/api/staff/members/status` update only `school_members.status`; no school, learner, staff, attendance, assessment or report-card record is deleted or altered by those flows.
+- **Owner UI:** added an owner-only, server-gated **Ownership & Administrators** section to `/dashboard/school` with a read-only owner summary and owner-only administrator invitation/revocation. Owner details come from `GET /api/staff/ownership`, which requires `ownership.manage` and accepts no school identifier.
+- **Tests:** added/updated role parsing tests and `tests/database/school-owner.test.ts` (8 PGlite checks covering permission inheritance, session-based owner resolution, protected owner membership, protected `owner_user_id`, cross-school isolation, teacher-only admin changes and status-only revocation). Updated `tests/database/harness.ts` to set a JWT role claim for each simulated client role and `tests/database/dataexchange.test.ts` for the owner's inherited export permissions.
+- **Documentation:** recorded D-037 in `docs/DECISIONS.md`; updated API, database, roles and security-audit documents. The owner migration is documented as locally verified but not yet applied to a real Supabase project.
+
+## Final Quality Gates
+
+- `npm run typecheck`: PASS.
+- `npm run lint`: PASS, 0 errors (60 warnings; all warnings are pre-existing or in other agents' files).
+- `npm test`: PASS, 33 files / 477 tests.
+- `npm run build`: PASS, including `/api/staff/ownership` and `/dashboard/school`.
+- `git diff --check`: PASS (line-ending notices only; no whitespace errors).
+- Not verified: live Supabase application of migration `20261129000010_school_owner.sql`, authenticated browser visual/responsive inspection, and live API calls against a deployed owner account. These remain outstanding operational checks, not claimed as complete.
+- User action required before production: apply and exercise the owner migration plus the changed provisioning routes in a non-production Supabase project, then review/merge the separately committed files.

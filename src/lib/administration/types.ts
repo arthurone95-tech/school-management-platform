@@ -105,6 +105,24 @@ export interface StaffMemberSummary {
   readonly assignments: readonly StaffAssignmentSummary[];
 }
 
+/** Owner and administrator details visible only to the school owner (D-037). */
+export interface SchoolOwnerSummary {
+  readonly membershipId: string;
+  readonly userId: string;
+  readonly email: string | null;
+  readonly firstName: string | null;
+  readonly lastName: string | null;
+  readonly status: string;
+  readonly joinedAt: string;
+}
+
+export type SchoolAdministratorSummary = SchoolOwnerSummary;
+
+export interface OwnershipPanel {
+  readonly owner: SchoolOwnerSummary | null;
+  readonly administrators: readonly SchoolAdministratorSummary[];
+}
+
 // ---------------------------------------------------------------------------
 // Academics: events, exam schedules, timetable slots
 // ---------------------------------------------------------------------------

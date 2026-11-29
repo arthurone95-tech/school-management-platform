@@ -13,7 +13,7 @@ Method: each item in the source document was checked against the code, API route
 
 ## 1. Administrator / Headmaster
 
-There is no `headmaster` role in code. The approved school-level administrator role is `school_administrator` (`docs/DECISIONS.md` D-021).
+There is no `headmaster` role in code. The approved school-level administrator role is `school_administrator` (`docs/DECISIONS.md` D-021). The school-specific owner role is `school_owner` (`docs/DECISIONS.md` D-037); it holds every administrator permission plus `ownership.manage`.
 
 ### A. Dashboard and School Overview
 

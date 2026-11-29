@@ -305,9 +305,9 @@ Document actual implemented behavior. Do not describe planned endpoints as opera
 
 ### 14.7 `POST /api/staff/invite` — invite a staff member with a shareable link (implemented 2026-10-15; D-025)
 
-- **Purpose:** an authorized school administrator invites a staff member (D-018, D-024, D-025) and receives a shareable activation link. The invite is scoped to the **caller's own school** — no school identifier is accepted from the request, so an invite can never be aimed at another school. **No email is sent.**
+- **Purpose:** an authorized school member invites a staff member (D-018, D-024, D-025, D-037) and receives a shareable activation link. The invite is scoped to the **caller's own school** — no school identifier is accepted from the request, so an invite can never be aimed at another school. **No email is sent.**
 - **Authentication:** Supabase session required. No session → `401`.
-- **Required permission:** `member.manage` in the caller's own school, checked via `has_school_permission` RPC. No active/unique membership or missing permission → `403`.
+- **Required permission:** `member.manage` in the caller's own school, checked via `has_school_permission` RPC. A caller with `member.manage` may invite teachers only. Inviting `school_administrator` additionally requires `ownership.manage`; `school_owner` is never invitable. Missing permission or trying to invite an owner → `403`.
 - **Request schema:** `{ "email": string, "role": "school_administrator" | "teacher", "schoolId"?: string, "firstName"?: string, "lastName"?: string, "gender"?: "male" | "female" | "other", "qualification"?: string, "qualificationOther"?: string | null, "phone"?: string, "residentialAddress"?: string, "classId"?: string | null, "subjectIds"?: string[] }` — `schoolId` is ignored entirely if supplied. The profile fields are optional so the original D-025 email-and-role contract still works; when supplied they are validated and stored against the invitation.
 - **Response schema (201):** `{ "ok": true, "invitationId": string, "email": string, "role": string, "expiresAt": string, "activationLink": string }`, where `activationLink` is `<origin>/join#token=<64-hex>`. The token is returned exactly once and never logged. Duplicate email (an existing Auth account without an unaccepted invitation, or already a member of the school) → `409`; a non-staff role → `400`.
 - **Side effects:** creates the auth user **unconfirmed** with no password and the `provisioned_by = 'school-platform'` marker (`school-accounts.createPendingStaffUser`; the sign-up guard hook requires that marker in the spoof-proof `app_metadata`). Inserts the `school_members` row with status `invited` through the caller's authenticated session, so RLS re-checks the permission and the audit trigger records the actor. Inserts a `staff_invitations` row (server-only store; only a keyed hash of the token) and appends a `staff_invitation_created` audit event.
@@ -612,13 +612,13 @@ Document actual implemented behavior. Do not describe planned endpoints as opera
 
 - **Purpose:** applies the approved staff status change (D-023 pattern): `suspend`, `restore` (to active) or `revoke`. A membership is a state change, **never a hard delete**: `has_school_permission` ignores a non-active membership, so a suspended or revoked member loses access immediately.
 - **Authentication:** Supabase session required. No session → `401`.
-- **Required permission:** `member.manage`. Missing permission → `403`.
+- **Required permission:** `member.manage` for teachers. Changing a `school_administrator` additionally requires `ownership.manage`. The school owner account named by `schools.owner_user_id` and any `school_owner` membership are never changeable through this route. Missing permission or a protected target → `403`.
 - **Request schema (JSON):** `{ "membershipId": uuid, "action": "suspend" | "restore" | "revoke" }`. Any other action → `400`.
 - **Response schema (200):** `{ "ok": true, "status": "active" | "suspended" | "revoked" }`.
 - **Errors:** `400` invalid body; `404` the membership does not exist in the caller's school (another school's membership is indistinguishable); `403`; `401`.
 - **No-op writes:** setting the status already in force returns the current status and writes nothing, so a repeat writes no empty audit event.
 - **Authorization boundary and audit:** the update runs on the caller's session client (`school_members_update_managers`), scoped to the caller's school; the `school_members` audit trigger records the change. `has_school_permission` already ignores a non-active membership, so access is lost on the next request.
-- **Known limitation:** there is no last-administrator guard, so an administrator can suspend or revoke their own membership; this follows the D-023 pattern exactly and is recorded in D-029.
+- **Known limitation:** there is no last-administrator guard for ordinary administrators; this follows the D-023 pattern exactly and is recorded in D-029. The school owner is protected separately by migration `20261129000010_school_owner.sql` and cannot be suspended or revoked through this route.
 - **Database tables:** `school_members` (read + update).
 - **Tests:** `tests/live/13-administration-settings.mjs` (200 suspend, the status visible in the list, 200 restore, 200 revoke with the row retained, 404 another school's administrator, 403 for a teacher); a suspended administrator losing read access is checked against PGlite.
 
@@ -877,9 +877,38 @@ Document actual implemented behavior. Do not describe planned endpoints as opera
 
 ### 14.59 `GET /dashboard/notice-board` and `GET /portal/notice-board` — Notice Board pages (implemented 2026-11-29)
 
-- **Staff page:** one sidebar entry replaces the former Events entry. Administrators see create/edit/delete and status controls; teachers see a read-only card list. Both open a full-detail dialog.
-- **Student page:** a read-only card list in the student portal shell, with one Notice Board navigation entry and no management controls.
+- **Staff page:** one sidebar entry replaces the former Events entry. Notices appear as compact rows with an optional left thumbnail, details in the middle and a three-dot action menu on the right. Administrators can view, edit, publish/archive and delete; teachers get a read-only menu with view details. Both open a full-detail dialog.
+- **Student page:** a read-only compact row list in the student portal shell, with one Notice Board navigation entry and no management controls.
 - **Error states:** loading, empty, network/server error and success messages are shown in the client workspace. Page gates are UX only; the API and RLS remain the enforcement boundary.
+
+### 14.60 `POST /api/signup` — public school registration (updated 2026-11-29; D-037)
+
+- **Purpose:** self-service school registration. The initial registrant becomes `schools.owner_user_id` and receives an active `school_owner` membership, not an ordinary administrator membership.
+- **Authentication:** none; the route is public and uses the server-only admin client. Abuse/rate limiting remains an operational concern.
+- **Request schema:** `{ "schoolName": string, "schoolCode": string, "adminEmail": string, "adminPassword": string }`. The `admin*` field names are retained for form compatibility; they identify the school owner.
+- **Response schema (201):** the existing `{ ok, needsEmailVerification, school, admin, message }` envelope is retained. `admin.userId` is the owner's Auth user id. No password is returned.
+- **Database writes:** creates the school and Auth user, inserts the owner membership, records `owner_user_id`, and seeds grade bands. Ownership changes are protected by migration `20261129000010_school_owner.sql`.
+
+### 14.61 `POST /api/admin/provision-school` — secret-gated provisioning (updated 2026-11-29; D-037)
+
+- **Authentication:** `x-provision-secret` must match the server-only `PROVISIONING_SECRET`; otherwise `401`.
+- **Request schema:** `{ schoolName, schoolCode, adminEmail, adminPassword }`; password must be at least 8 characters.
+- **Effect:** creates the school and its first **school owner** (`owner_user_id` plus active `school_owner` membership), then seeds grade bands.
+- **Response:** school and owner email/user id; the password is never returned.
+
+### 14.62 `POST /api/admin/create-school` — secret-gated platform administration (updated 2026-11-29; D-037)
+
+- **Authentication:** the former public route is locked down with the same `x-provision-secret` / `PROVISIONING_SECRET` check as `/api/admin/provision-school`. Missing or mismatched secret → `401`.
+- **Request schema:** `{ schoolName, schoolCode, ownerEmail, ownerPassword }`; `adminEmail` / `adminPassword` are accepted as aliases. There are no generated credentials and no hard-coded password.
+- **Effect and response:** creates the school, owner account, owner membership and ownership record. The response carries only school details and owner email/user id; no password. Grade-band seeding failure is reported as a warning rather than a provisioning failure.
+
+### 14.63 `GET /api/staff/ownership` — owner-only ownership panel (implemented 2026-11-29; D-037)
+
+- **Authentication:** Supabase session required. No session → `401`.
+- **Required permission:** `ownership.manage`, granted only to the `school_owner` role by migration `20261129000010_school_owner.sql`. A school administrator → `403`.
+- **Request:** no body and no school identifier; the school is resolved from the caller's verified active membership.
+- **Response schema (200):** `{ "ok": true, "ownership": { "owner": SchoolOwnerSummary | null, "administrators": readonly SchoolAdministratorSummary[] } }`. Owner details are read-only in the UI.
+- **Database tables:** `schools`, `school_members` (read on the caller's session client) and Auth `users` (email only, via the server-only client for ids already read in that school).
 
 ## 15. Implementation Gate
 

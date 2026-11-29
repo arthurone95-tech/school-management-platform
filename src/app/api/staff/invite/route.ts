@@ -1,7 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { parseStaffInviteInput } from "@/lib/staff/requests";
+import {
+  canAssignStaffRole,
+  canManageStaffMembership,
+  parseStaffInviteInput,
+} from "@/lib/staff/requests";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  hasSchoolPermission,
+  resolveSchoolAccess,
+} from "@/lib/server/school-access";
 import { createAssignment } from "@/lib/server/administration";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createPendingStaffUser } from "@/lib/server/staff-accounts";
@@ -16,13 +24,14 @@ import { buildStaffInvitationLink } from "@/lib/staff/invitations";
  * Staff invitation (D-018 requires enrolment roles to be invited; D-021 sets
  * the roles; D-024 records the flow).
  *
- * An authorized school administrator invites a staff member by email. The
- * invitation is scoped to the caller's OWN school — no school identifier is
- * accepted from the request, so an invite can never be aimed at another
- * school. The server creates the auth user (no password, unconfirmed email)
+ * An authorized school member invites a staff member by email. Teachers require
+ * `member.manage`; school administrators additionally require
+ * `ownership.manage`. The owner role itself is never invitable. The invitation
+ * is scoped to the caller's OWN school — no school identifier is accepted from
+ * the request. The server creates the auth user (no password, unconfirmed email)
  * and a `school_members` row with status 'invited' through the caller's
- * authenticated session, so Route Level Security re-checks the
- * `member.manage` permission and the audit trigger records the actor.
+ * authenticated session, so Row Level Security re-checks `member.manage` and
+ * the audit trigger records the actor.
  *
  * No email is sent (D-025): the response carries a shareable activation link
  * that the administrator passes to the recipient out of band. The link holds a
@@ -43,12 +52,6 @@ function json(body: unknown, status = 200): NextResponse {
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const supabase = await createSupabaseServerClient();
 
-  // Verify the session with the auth server — never trust a cookie alone.
-  const { data: userData, error: userError } = await supabase.auth.getUser();
-  if (userError || !userData.user) {
-    return json({ ok: false, error: "Not signed in." }, 401);
-  }
-
   let body: unknown;
   try {
     body = await request.json();
@@ -61,43 +64,32 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return json({ ok: false, error: parsed.message }, 400);
   }
 
-  // The caller's own active membership decides the school. RLS only surfaces
-  // memberships of schools where the caller is an active member.
-  const { data: mine, error: mineError } = await supabase
-    .from("school_members")
-    .select("school_id, role")
-    .eq("user_id", userData.user.id)
-    .eq("status", "active");
-
-  if (mineError) {
-    return json({ ok: false, error: "Membership could not be resolved." }, 500);
+  // The caller's own active membership decides the school. This shared helper
+  // verifies the session and checks member.manage before any school data moves.
+  const access = await resolveSchoolAccess(supabase, "member.manage");
+  if (!access.ok) {
+    return json({ ok: false, error: access.message }, access.status);
   }
-
-  if (!mine || mine.length === 0) {
+  const { schoolId, userId } = access;
+  const canManageOwnership = await hasSchoolPermission(
+    supabase,
+    schoolId,
+    "ownership.manage",
+  );
+  const management = {
+    callerRole: access.role,
+    canManageMembers: true,
+    canManageOwnership,
+  };
+  if (!canAssignStaffRole(management, parsed.value.role)) {
     return json(
-      { ok: false, error: "You are not an active member of a school." },
+      {
+        ok: false,
+        error:
+          "Only the school owner can invite a school administrator. Ownership cannot be invited.",
+      },
       403,
     );
-  }
-  if (mine.length > 1) {
-    // D-017 excludes multi-school membership in the first release; fail closed.
-    return json(
-      { ok: false, error: "Account membership is misconfigured." },
-      500,
-    );
-  }
-
-  const schoolId = mine[0]?.school_id;
-  const { data: allowed, error: permissionError } = await supabase.rpc(
-    "has_school_permission",
-    {
-      target_school_id: schoolId,
-      required_permission: "member.manage",
-    },
-  );
-
-  if (permissionError || allowed !== true) {
-    return json({ ok: false, error: "Not permitted." }, 403);
   }
 
   const admin = createSupabaseAdminClient();
@@ -111,6 +103,27 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   });
 
   if (pending) {
+    // Reissuing an existing invitation can change its role, so the pending
+    // membership is a protected target too. A member manager cannot reissue an
+    // owner-created administrator invitation as a teacher invitation.
+    if (
+      !canManageStaffMembership({
+        callerRole: access.role,
+        canManageMembers: true,
+        canManageOwnership,
+        targetRole: pending.role,
+        isTargetSchoolOwnerAccount: pending.role === "school_owner",
+      })
+    ) {
+      return json(
+        {
+          ok: false,
+          error: "Only the school owner can manage an administrator invitation.",
+        },
+        403,
+      );
+    }
+
     const { data: updated, error: updateError } = await supabase
       .from("school_members")
       .update({
@@ -152,7 +165,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       userId: pending.userId,
       email,
       role: requestedRole,
-      invitedBy: userData.user.id,
+      invitedBy: userId,
     });
     if (!issued) {
       return json(
@@ -249,7 +262,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     userId: created.userId,
     email,
     role: requestedRole,
-    invitedBy: userData.user.id,
+    invitedBy: userId,
   });
   if (!issued) {
     await supabase.from("school_members").delete().eq("id", inserted.id);

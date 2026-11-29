@@ -97,7 +97,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return json({ ok: false, error: "The school could not be created." }, 500);
   }
 
-  // 2. Create the administrator's Auth account (confirmed - can sign in immediately).
+  // 2. Create the owner's Auth account (confirmed - can sign in immediately).
   // We set email_confirm: true so the account is immediately active.
   const { data: userData, error: userError } =
     await admin.auth.admin.createUser({
@@ -119,7 +119,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         ok: false,
         error: exists
           ? "That email already has an account."
-          : "The administrator account could not be created.",
+          : "The owner account could not be created.",
       },
       exists ? 409 : 500,
     );
@@ -127,13 +127,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const userId = userData.user.id;
 
-  // 3. Link the user to the school as an active school_administrator.
-  // The user will need to verify their email before signing in, but the membership
-  // record is created now so that once verified, they immediately have access.
+  // 3. Link the user to the school as its active owner. Email is confirmed, so
+  // the membership is active immediately and the user can sign in as the owner.
   const { error: membershipError } = await admin.from("school_members").insert({
     school_id: school.id,
     user_id: userId,
-    role: "school_administrator",
+    role: "school_owner",
     status: "active",
   });
 
@@ -146,7 +145,24 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // 4. Seed default grading bands.
+  // 4. Record ownership on the school. This trusted server route is the only
+  // place a browser-triggered signup can set owner_user_id; migration 000010
+  // prevents a client from later changing it.
+  const { error: ownershipError } = await admin
+    .from("schools")
+    .update({ owner_user_id: userId })
+    .eq("id", school.id);
+
+  if (ownershipError) {
+    await admin.auth.admin.deleteUser(userId);
+    await admin.from("schools").delete().eq("id", school.id);
+    return json(
+      { ok: false, error: "School ownership could not be recorded." },
+      500,
+    );
+  }
+
+  // 5. Seed default grading bands.
   const DEFAULT_GRADE_BANDS = [
     { minPercentage: 0, label: "F", remark: "Fail", isPassing: false },
     { minPercentage: 40, label: "D", remark: "Pass", isPassing: true },
@@ -168,7 +184,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   if (bandsError) {
     // Bands are convenience data; report success.
-    // Email is confirmed, admin can sign in immediately.
+    // Email is confirmed, the owner can sign in immediately.
     return json(
       {
         ok: true,
@@ -180,13 +196,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           // Password not exposed for security.
         },
         message:
-          "School created successfully. The administrator account is confirmed and ready to use.",
+          "School created successfully. The school owner account is confirmed and ready to use.",
       },
       201,
     );
   }
 
-  // 5. Success - school created, admin created, membership linked, grade bands seeded.
+  // 6. Success - school created, owner created, ownership recorded, bands seeded.
   // Email is confirmed, admin can sign in immediately without verification.
   return json(
     {

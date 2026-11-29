@@ -17,15 +17,81 @@ import { isValidInvitationTokenShape } from "@/lib/staff/invitations";
 export const EMAIL_MAX_LENGTH = 254;
 
 /**
- * The school-scoped staff roles approved in D-021. Platform Owner is
- * platform-level (not a school membership role) and is handled separately, so
- * it is deliberately not accepted here.
+ * Roles that may be assigned through a staff invitation (D-021). Platform Owner
+ * is platform-level (not a school membership role) and is deliberately not
+ * accepted here. The school owner is also not invitable: ownership is established
+ * when a school is provisioned (D-037).
  */
 export const STAFF_ROLES = ["school_administrator", "teacher"] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
-export function isStaffRole(value: string): value is StaffRole {
+/**
+ * Every school-scoped staff membership role, including the owner. Sign-in and
+ * session helpers use this set; invitation forms continue to use STAFF_ROLES.
+ */
+export const SCHOOL_STAFF_ROLES = [
+  "school_owner",
+  ...STAFF_ROLES,
+] as const;
+export type SchoolStaffRole = (typeof SCHOOL_STAFF_ROLES)[number];
+
+export function isStaffRole(value: string): value is SchoolStaffRole {
+  return (SCHOOL_STAFF_ROLES as readonly string[]).includes(value);
+}
+
+export function isInvitableStaffRole(value: string): value is StaffRole {
   return (STAFF_ROLES as readonly string[]).includes(value);
+}
+
+export interface StaffManagementPermissions {
+  /** The caller's role label; used only for diagnostics, never as authority. */
+  readonly callerRole: string;
+  /** `member.manage` for the caller's active membership. */
+  readonly canManageMembers: boolean;
+  /** `ownership.manage` for the caller's active membership. */
+  readonly canManageOwnership: boolean;
+}
+
+/**
+ * Who may invite a given staff role. An administrator with `member.manage` may
+ * invite teachers; `ownership.manage` additionally allows administrators. The
+ * owner role itself can never be issued through an invitation.
+ */
+export function canAssignStaffRole(
+  input: StaffManagementPermissions,
+  requestedRole: string,
+): boolean {
+  if (!isInvitableStaffRole(requestedRole)) {
+    return false;
+  }
+  if (requestedRole === "school_administrator") {
+    return input.canManageOwnership;
+  }
+  return input.canManageMembers || input.canManageOwnership;
+}
+
+/**
+ * Who may suspend, restore, revoke, or reassign one existing membership. The
+ * school owner and the account named by schools.owner_user_id are protected:
+ * they cannot be changed by anyone through these flows. Administrators may be
+ * managed only by an owner; teachers may be managed by member managers.
+ */
+export function canManageStaffMembership(
+  input: StaffManagementPermissions & {
+    readonly targetRole: string;
+    readonly isTargetSchoolOwnerAccount: boolean;
+  },
+): boolean {
+  if (input.isTargetSchoolOwnerAccount || input.targetRole === "school_owner") {
+    return false;
+  }
+  if (input.targetRole === "school_administrator") {
+    return input.canManageOwnership;
+  }
+  if (input.targetRole === "teacher") {
+    return input.canManageMembers || input.canManageOwnership;
+  }
+  return false;
 }
 
 export interface StaffSignInInput {
@@ -160,7 +226,7 @@ export function parseStaffInviteInput(
     return { ok: false, message: "Enter a valid email address." };
   }
 
-  if (!isStaffRole(role)) {
+  if (!isInvitableStaffRole(role)) {
     return { ok: false, message: "Choose a valid staff role." };
   }
 

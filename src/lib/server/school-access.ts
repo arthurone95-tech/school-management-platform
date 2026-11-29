@@ -19,7 +19,12 @@ import type { createSupabaseServerClient } from "@/lib/supabase/server";
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
 export type SchoolAccess =
-  | { readonly ok: true; readonly userId: string; readonly schoolId: string }
+  | {
+      readonly ok: true;
+      readonly userId: string;
+      readonly schoolId: string;
+      readonly role: string;
+    }
   | {
       readonly ok: false;
       readonly status: 401 | 403 | 500;
@@ -74,7 +79,8 @@ export async function resolveSchoolAccess(
   }
 
   const schoolId = mine[0]?.school_id as string | undefined;
-  if (!schoolId) {
+  const role = mine[0]?.role as string | undefined;
+  if (!schoolId || !role) {
     return {
       ok: false,
       status: 500,
@@ -91,5 +97,18 @@ export async function resolveSchoolAccess(
     return { ok: false, status: 403, message: "Not permitted." };
   }
 
-  return { ok: true, userId: userData.user.id, schoolId };
+  return { ok: true, userId: userData.user.id, schoolId, role };
+}
+
+/** Checks one more permission for an already-resolved caller/school. */
+export async function hasSchoolPermission(
+  supabase: ServerClient,
+  schoolId: string,
+  permission: string,
+): Promise<boolean> {
+  const { data, error } = await supabase.rpc("has_school_permission", {
+    target_school_id: schoolId,
+    required_permission: permission,
+  });
+  return !error && data === true;
 }

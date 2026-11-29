@@ -16,6 +16,7 @@ import type { ClassSummary } from "@/lib/enrolment/types";
 import { roleLabel } from "@/lib/staff/roles";
 import { AssessmentModeToggle } from "./assessment-mode-toggle";
 import { HeadmasterSignoffSettings } from "./headmaster-signoff-settings";
+import { OwnershipPanel } from "./ownership-panel";
 
 const NETWORK_MESSAGE =
   "We could not reach the server. Check your connection and try again.";
@@ -81,6 +82,7 @@ export function SchoolClient({
   canManageSubjects,
   canManageGrading,
   canReadClasses,
+  canManageOwnership,
 }: {
   readonly role: string;
   readonly canManageSchool: boolean;
@@ -89,6 +91,7 @@ export function SchoolClient({
   readonly canManageSubjects: boolean;
   readonly canManageGrading: boolean;
   readonly canReadClasses: boolean;
+  readonly canManageOwnership: boolean;
 }) {
   const router = useRouter();
 
@@ -452,6 +455,8 @@ export function SchoolClient({
           </CardBody>
         </Card>
       ) : null}
+
+      {canManageOwnership ? <OwnershipPanel /> : null}
 
       {canManageSchool && profile !== null ? (
         <Card>

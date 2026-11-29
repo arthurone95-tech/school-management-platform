@@ -3,9 +3,24 @@ import { NextResponse } from "next/server";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
+/**
+ * Platform-administrative school creation.
+ *
+ * This route creates a tenant and its first school owner. It is intentionally
+ * not a public signup endpoint: it requires the same server-only provisioning
+ * secret as `/api/admin/provision-school` and never invents credentials. The
+ * caller supplies the owner's email and password; the password is never echoed
+ * back. All writes use the trusted service client and ownership is recorded on
+ * the school row so migration 000010 can protect it.
+ */
+
+const SCHOOL_CODE_RE = /^[A-HJ-NP-RT-Y0-9]{4,10}$/;
+
 interface CreateSchoolBody {
   readonly schoolName: string;
   readonly schoolCode: string;
+  readonly ownerEmail: string;
+  readonly ownerPassword: string;
 }
 
 function json(body: unknown, status = 200): NextResponse {
@@ -15,11 +30,17 @@ function json(body: unknown, status = 200): NextResponse {
   });
 }
 
+function isEmail(value: string): boolean {
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
+}
+
 function parseBody(value: unknown): CreateSchoolBody | null {
   if (typeof value !== "object" || value === null) return null;
   const record = value as Record<string, unknown>;
   const schoolName = record.schoolName;
   const schoolCode = record.schoolCode;
+  const ownerEmail = record.ownerEmail ?? record.adminEmail;
+  const ownerPassword = record.ownerPassword ?? record.adminPassword;
 
   if (
     typeof schoolName !== "string" ||
@@ -28,38 +49,63 @@ function parseBody(value: unknown): CreateSchoolBody | null {
   ) {
     return null;
   }
-  if (typeof schoolCode !== "string") {
+  if (typeof schoolCode !== "string" || !SCHOOL_CODE_RE.test(schoolCode)) {
     return null;
   }
-  // School code regex: letters A-H,J-N,P-R,T,Y and digits 0-9
-  const SCHOOL_CODE_RE = /^[A-HJ-NP-RT-Y0-9]{4,10}$/;
-  if (!SCHOOL_CODE_RE.test(schoolCode)) {
+  if (typeof ownerEmail !== "string" || !isEmail(ownerEmail)) {
+    return null;
+  }
+  if (typeof ownerPassword !== "string" || ownerPassword.length < 8) {
     return null;
   }
 
   return {
     schoolName: schoolName.trim(),
     schoolCode,
+    ownerEmail: ownerEmail.trim().toLowerCase(),
+    ownerPassword,
   };
 }
 
+const DEFAULT_GRADE_BANDS: ReadonlyArray<{
+  minPercentage: number;
+  label: string;
+  remark: string;
+  isPassing: boolean;
+}> = [
+  { minPercentage: 0, label: "F", remark: "Fail", isPassing: false },
+  { minPercentage: 40, label: "D", remark: "Pass", isPassing: true },
+  { minPercentage: 50, label: "C", remark: "Credit", isPassing: true },
+  { minPercentage: 60, label: "B", remark: "Good", isPassing: true },
+  { minPercentage: 70, label: "A", remark: "Very Good", isPassing: true },
+  { minPercentage: 80, label: "A+", remark: "Excellent", isPassing: true },
+];
+
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  const body = await request.json();
+  const expected = process.env.PROVISIONING_SECRET;
+  const provided = request.headers.get("x-provision-secret");
+  if (!expected || provided !== expected) {
+    return json({ ok: false, error: "Unauthorized." }, 401);
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ ok: false, error: "Invalid request body." }, 400);
+  }
+
   const parsed = parseBody(body);
   if (!parsed) {
     return json({ ok: false, error: "Invalid request body." }, 400);
   }
 
-  const schoolName = parsed.schoolName;
-  const schoolCode = parsed.schoolCode;
-
-  // Use the admin client to create the school using existing logic
   const admin = createSupabaseAdminClient();
 
   // 1. Create the school.
   const { data: school, error: schoolError } = await admin
     .from("schools")
-    .insert({ name: schoolName, code: schoolCode })
+    .insert({ name: parsed.schoolName, code: parsed.schoolCode })
     .select("id, name, code")
     .single<{ id: string; name: string; code: string }>();
 
@@ -73,20 +119,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return json({ ok: false, error: "The school could not be created." }, 500);
   }
 
-  // 2. Create the administrator's Auth account (verified, with a password).
-  // For the owner-created school, we'll use a generated password and show the details.
-  const defaultPassword = "TempPass123!"; // In production, would be generated
-
+  // 2. Create the owner's Auth account with credentials supplied by the caller.
   const { data: userData, error: userError } =
     await admin.auth.admin.createUser({
-      email: `admin-${schoolCode}@schoolplatform.example`,
-      password: defaultPassword,
+      email: parsed.ownerEmail,
+      password: parsed.ownerPassword,
       email_confirm: true,
-      app_metadata: { provisioned_by: "school-platform", school_id: school.id },
+      app_metadata: {
+        provisioned_by: "school-platform",
+        school_id: school.id,
+      },
     });
 
   if (userError || !userData.user) {
-    // Best-effort cleanup of the school row we just created.
     await admin.from("schools").delete().eq("id", school.id);
     const exists =
       userError?.code === "email_exists" ||
@@ -97,7 +142,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         ok: false,
         error: exists
           ? "That email already has an account."
-          : "The administrator account could not be created.",
+          : "The owner account could not be created.",
       },
       exists ? 409 : 500,
     );
@@ -105,11 +150,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const userId = userData.user.id;
 
-  // 3. Link the user to the school as an active school_administrator.
+  // 3. Link the user as the school's active owner and record ownership.
   const { error: membershipError } = await admin.from("school_members").insert({
     school_id: school.id,
     user_id: userId,
-    role: "school_administrator",
+    role: "school_owner",
     status: "active",
   });
 
@@ -122,21 +167,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // 4. Seed default grading bands.
-  const DEFAULT_GRADE_BANDS: ReadonlyArray<{
-    minPercentage: number;
-    label: string;
-    remark: string;
-    isPassing: boolean;
-  }> = [
-    { minPercentage: 0, label: "F", remark: "Fail", isPassing: false },
-    { minPercentage: 40, label: "D", remark: "Pass", isPassing: true },
-    { minPercentage: 50, label: "C", remark: "Credit", isPassing: true },
-    { minPercentage: 60, label: "B", remark: "Good", isPassing: true },
-    { minPercentage: 70, label: "A", remark: "Very Good", isPassing: true },
-    { minPercentage: 80, label: "A+", remark: "Excellent", isPassing: true },
-  ];
+  const { error: ownershipError } = await admin
+    .from("schools")
+    .update({ owner_user_id: userId })
+    .eq("id", school.id);
 
+  if (ownershipError) {
+    await admin.auth.admin.deleteUser(userId);
+    await admin.from("schools").delete().eq("id", school.id);
+    return json(
+      { ok: false, error: "School ownership could not be recorded." },
+      500,
+    );
+  }
+
+  // 4. Seed default grading bands.
   const { error: bandsError } = await admin.from("grade_bands").insert(
     DEFAULT_GRADE_BANDS.map((band) => ({
       school_id: school.id,
@@ -144,37 +189,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       label: band.label,
       remark: band.remark,
       is_passing: band.isPassing,
-    }))
+    })),
   );
 
-  if (bandsError) {
-    // Bands are convenience data; report success but warn.
-    return json(
-      {
-        ok: true,
-        school: { id: school.id, name: school.name, code: school.code },
-        admin: {
-          email: `admin-${schoolCode}@schoolplatform.example`,
-          password: defaultPassword,
-          userId,
-        },
-        warning:
-          "The school and administrator were created, but the default grade bands could not be seeded.",
-      },
-      201,
-    );
-  }
-
-  return json(
-    {
-      ok: true,
-      school: { id: school.id, name: school.name, code: school.code },
-      admin: {
-        email: `admin-${schoolCode}@schoolplatform.example`,
-        password: defaultPassword,
-        userId,
-      },
-    },
-    201,
-  );
+  const response = {
+    ok: true,
+    school: { id: school.id, name: school.name, code: school.code },
+    // Kept under `admin` for compatibility with existing provisioning callers;
+    // the person is the school owner and no password is returned.
+    admin: { email: parsed.ownerEmail, userId },
+    ...(bandsError
+      ? {
+          warning:
+            "The school and owner were created, but the default grade bands could not be seeded.",
+        }
+      : {}),
+  };
+  return json(response, 201);
 }

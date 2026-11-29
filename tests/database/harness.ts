@@ -61,7 +61,9 @@ export async function createTestDatabase(): Promise<PGlite> {
 /** Returns to the superuser session, which bypasses RLS (used for fixtures). */
 export async function actAsSystem(db: PGlite): Promise<void> {
   await db.exec(
-    `reset role; select set_config('request.jwt.claim.sub', '', false);`,
+    `reset role;
+     select set_config('request.jwt.claim.sub', '', false);
+     select set_config('request.jwt.claim.role', '', false);`,
   );
 }
 
@@ -69,18 +71,25 @@ export async function actAsSystem(db: PGlite): Promise<void> {
 export async function actAsUser(db: PGlite, userId: string): Promise<void> {
   await db.exec(`set role authenticated;`);
   await db.exec(
-    `select set_config('request.jwt.claim.sub', '${userId}', false);`,
+    `select set_config('request.jwt.claim.sub', '${userId}', false);
+     select set_config('request.jwt.claim.role', 'authenticated', false);`,
   );
 }
 
 /** Acts as an unauthenticated request (role `anon`). */
 export async function actAsAnonymous(db: PGlite): Promise<void> {
   await db.exec(`set role anon;`);
-  await db.exec(`select set_config('request.jwt.claim.sub', '', false);`);
+  await db.exec(
+    `select set_config('request.jwt.claim.sub', '', false);
+     select set_config('request.jwt.claim.role', 'anon', false);`,
+  );
 }
 
 /** Acts as the server-only secret key (`service_role`, bypasses RLS). */
 export async function actAsServiceRole(db: PGlite): Promise<void> {
   await db.exec(`set role service_role;`);
-  await db.exec(`select set_config('request.jwt.claim.sub', '', false);`);
+  await db.exec(
+    `select set_config('request.jwt.claim.sub', '', false);
+     select set_config('request.jwt.claim.role', 'service_role', false);`,
+  );
 }

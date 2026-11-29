@@ -10,9 +10,16 @@ describe("staff role labels", () => {
     ]);
   });
 
-  it("labels each approved role", () => {
+  it("labels each approved staff role", () => {
+    expect(roleLabel("school_owner")).toBe("School owner");
     expect(roleLabel("school_administrator")).toBe("School administrator");
     expect(roleLabel("teacher")).toBe("Teacher");
+  });
+
+  it("does not offer ownership as an invitable role", () => {
+    expect(STAFF_ROLE_OPTIONS.map((option) => option.value)).not.toContain(
+      "school_owner",
+    );
   });
 
   it("falls back to the raw value for an unknown role", () => {

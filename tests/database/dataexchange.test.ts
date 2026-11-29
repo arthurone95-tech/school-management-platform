@@ -128,7 +128,7 @@ describe("export auditing", () => {
 });
 
 describe("permissions", () => {
-  it("grants the three data-exchange permissions to the administrator only", async () => {
+  it("grants the three data-exchange permissions to administrators and owners", async () => {
     const result = await db.query<{ role: string; permission: string }>(
       `select role, permission from public.role_permissions
        where permission in ('learner.import', 'learner.export', 'report.export')
@@ -138,6 +138,9 @@ describe("permissions", () => {
       { role: "school_administrator", permission: "learner.export" },
       { role: "school_administrator", permission: "learner.import" },
       { role: "school_administrator", permission: "report.export" },
+      { role: "school_owner", permission: "learner.export" },
+      { role: "school_owner", permission: "learner.import" },
+      { role: "school_owner", permission: "report.export" },
     ]);
   });
 

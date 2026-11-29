@@ -79,6 +79,8 @@ Membership must be represented explicitly. A user may belong to multiple schools
 
 Membership status and role must be checked when granting access. Revoked, suspended, or inactive memberships must not continue to authorize access.
 
+Migration `20261129000010_school_owner.sql` records the school's owner in `schools.owner_user_id` and represents that account with an active `school_owner` membership (D-037). The role inherits every `school_administrator` permission and adds `ownership.manage`. RLS and a trigger prevent authenticated clients from reassigning ownership or changing the owner membership's status, role or existence. Trusted server provisioning remains the only write path for creating ownership.
+
 ### 4.4 School selection
 
 A school ID submitted by a browser or mobile client is untrusted input.
@@ -199,6 +201,8 @@ As of 2026-10-31 the migrations below are applied to and verified **live** again
 - `20261018000010_phase5_data_exchange.sql` — adds **no tables**: a bulk enrolment is the same `learners` + `learner_class_placements` inserts the single-student flow performs, so the existing RLS, composite foreign keys and uniqueness constraints apply unchanged and no new data path exists (D-032). It adds three administrator-only permissions (`learner.import`, `learner.export`, `report.export`) and `record_data_export(text, integer)`, a `SECURITY DEFINER` function appending an export event to `audit_events` with `auth.uid()` as the actor. `audit_events` grants no insert policy to ordinary users, which is why the audit row is written by the database: the caller can neither omit nor forge the actor, and a caller with no active membership resolves a NULL `school_id`, violates the NOT NULL constraint and therefore **cannot record an export at all**. **Applied to `school-management-dev` on 2026-10-31; verified locally (`tests/database/dataexchange.test.ts`, 11 checks). No live import/export suite exists yet.**
 
 **Applied (2026-10-31).** `20261018000009` and `20261018000010` were applied in that order after `20261017000008`, using the linked Supabase CLI. The assessments/results slice is verified live by `tests/live/15-results.mjs` (47/47). The import/export slice has unit and PGlite coverage but no live suite yet. Repeat-run commands are in `docs/PRODUCTION_READINESS.md` section 6; the 2026-10-18 session report remains a historical snapshot.
+
+`20261129000010_school_owner.sql` adds `schools.owner_user_id`, the `school_owner` role and `ownership.manage`, backfills an owner from the earliest active administrator, and adds RLS helper functions plus a trigger protecting owner identity and membership (D-037). It is verified by the local PGlite suite `tests/database/school-owner.test.ts` and is **pending application to non-production Supabase**. Do not describe the owner controls as live-verified until that migration is applied and exercised against a non-production project.
 
 Full live verification results: `docs/PHASE0_RISK_REGISTER.md` 10.4.
 

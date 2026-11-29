@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import { PASSWORD_MAX_LENGTH } from "@/lib/portal/requests";
 
 import {
+  canAssignStaffRole,
+  canManageStaffMembership,
   EMAIL_MAX_LENGTH,
   INVITATION_INVALID_MESSAGE,
+  isStaffRole,
   parseStaffInvitationAcceptInput,
   parseStaffInvitationRevokeInput,
   parseStaffInvitationTokenInput,
@@ -98,15 +101,17 @@ describe("parseStaffInviteInput", () => {
     expect(result.value.qualification).toBeNull();
   });
 
-  it("rejects a role outside the school staff set", () => {
-    const result = parseStaffInviteInput({
-      email: "ama@example.com",
-      role: "platform_owner",
-    });
-    expect(result).toEqual({
-      ok: false,
-      message: "Choose a valid staff role.",
-    });
+  it("rejects a role outside the invitable staff set", () => {
+    for (const role of ["platform_owner", "school_owner"]) {
+      const result = parseStaffInviteInput({
+        email: "ama@example.com",
+        role,
+      });
+      expect(result).toEqual({
+        ok: false,
+        message: "Choose a valid staff role.",
+      });
+    }
   });
 
   it("rejects an invalid email", () => {
@@ -131,6 +136,64 @@ describe("parseStaffInviteInput", () => {
   it("asks for both fields when one is missing", () => {
     const result = parseStaffInviteInput({ role: "teacher" });
     expect(result.ok).toBe(false);
+  });
+});
+
+describe("staff role management rules", () => {
+  const memberManager = {
+    callerRole: "school_administrator",
+    canManageMembers: true,
+    canManageOwnership: false,
+  };
+  const owner = {
+    callerRole: "school_owner",
+    canManageMembers: true,
+    canManageOwnership: true,
+  };
+
+  it("recognises the owner as a staff role but not an invitable role", () => {
+    expect(isStaffRole("school_owner")).toBe(true);
+    expect(parseStaffInviteInput({ email: "a@example.com", role: "school_owner" }).ok).toBe(false);
+  });
+
+  it("allows only owners to invite administrators", () => {
+    expect(canAssignStaffRole(memberManager, "teacher")).toBe(true);
+    expect(canAssignStaffRole(memberManager, "school_administrator")).toBe(false);
+    expect(canAssignStaffRole(owner, "school_administrator")).toBe(true);
+    expect(canAssignStaffRole(owner, "school_owner")).toBe(false);
+  });
+
+  it("protects the owner account from status and role management", () => {
+    const target = {
+      ...owner,
+      targetRole: "school_owner",
+      isTargetSchoolOwnerAccount: true,
+    };
+    expect(canManageStaffMembership(target)).toBe(false);
+  });
+
+  it("lets administrators manage teachers and owners manage administrators", () => {
+    expect(
+      canManageStaffMembership({
+        ...memberManager,
+        targetRole: "teacher",
+        isTargetSchoolOwnerAccount: false,
+      }),
+    ).toBe(true);
+    expect(
+      canManageStaffMembership({
+        ...memberManager,
+        targetRole: "school_administrator",
+        isTargetSchoolOwnerAccount: false,
+      }),
+    ).toBe(false);
+    expect(
+      canManageStaffMembership({
+        ...owner,
+        targetRole: "school_administrator",
+        isTargetSchoolOwnerAccount: false,
+      }),
+    ).toBe(true);
   });
 });
 

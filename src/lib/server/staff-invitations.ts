@@ -430,6 +430,21 @@ export async function acceptStaffInvitation(
   return { ok: true, email: claimed.email, role: claimed.role };
 }
 
+/** Reads one invitation's role, bounded to a school, for authorization checks. */
+export async function getStaffInvitationRole(
+  client: AdminClient,
+  params: { readonly schoolId: string; readonly invitationId: string },
+): Promise<string | null> {
+  const { data, error } = await client
+    .from("staff_invitations")
+    .select("role")
+    .eq("id", params.invitationId)
+    .eq("school_id", params.schoolId)
+    .maybeSingle<{ role: string }>();
+
+  return error || !data ? null : data.role;
+}
+
 /**
  * Revokes a live invitation, invalidating the shared link immediately. Scoped
  * by school, and only accepted-or-revoked rows are excluded, so a caller can
