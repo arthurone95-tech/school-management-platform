@@ -26,6 +26,8 @@ export function SidebarLoader() {
           canViewResults: !!data.canViewResults,
           canViewData: !!data.canViewData,
           canViewAcademics: !!data.canViewAcademics,
+          canViewNotices: !!data.canViewNotices,
+          canManageNotices: !!data.canManageNotices,
           canReadAudit: !!data.canReadAudit,
         });
       })

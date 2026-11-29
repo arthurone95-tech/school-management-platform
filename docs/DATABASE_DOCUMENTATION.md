@@ -49,6 +49,8 @@ Not every entity must be implemented in the first release. Follow the approved r
 
 Implemented so far: **schools**, **school memberships**, **academic years**, **terms**, **classes**, **subjects**, **class enrollments** (placements), **staff assignments**, **learner records**, **attendance sessions and records**, **grade bands**, **assessments and results**, the learner portal account/credential stores, **role permissions** and **audit events** (migrations `20261011000001`–`20261015000004`, plus `20261016000005` for academic years, terms, subjects and staff assignments, `20261017000006`–`0008` for attendance, and `20261018000009`–`00010` for assessments, results and data exchange — D-028 to D-032; the last two are **applied and recorded (2026-10-31)**).
 
+The Notice Board adds **notices** and **notice audience classes** in migration `20261129000002`. A notice belongs to one school and stores its category, title, description, optional image/PDF attachment, publication date, status and audience. Category constraints keep News free of event fields and priority escalation, allow optional dates/venue on Announcements, and require dates and a venue on Events. Selected-class audiences are stored as school-scoped rows with composite foreign keys back to the notice and the class. `notice.manage` is administrator-only; `notice.read` is granted to administrators and teachers. Students receive no staff permission and are matched through their verified learner identity and current class placement.
+
 ## 4. Tenant Ownership and Isolation
 
 ### 4.1 Ownership requirements
@@ -117,6 +119,8 @@ Use elevated database access only in trusted server-side environments. Validate 
 Database functions that read or modify sensitive data must have deliberate execution permissions and a reviewed security model.
 
 Where a function uses elevated privileges, validate inputs, restrict execution grants, and ensure it cannot be used to bypass school isolation.
+
+`public.can_read_notice(uuid)` is a `SECURITY DEFINER` visibility helper used by the notices select policy. It accepts only a notice id, derives identity from `auth.uid()`, checks publication status and date, and applies audience rules using the caller's school membership or active learner placement. Execution is granted only to `authenticated`; audience rows remain directly readable only by administrators, so the helper does not widen access to selected-class metadata.
 
 ## 6. Data Integrity
 

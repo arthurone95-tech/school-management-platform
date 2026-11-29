@@ -183,11 +183,12 @@ describe("global permission catalogue", () => {
     );
 
     // D-021 started the teacher at zero permissions and the platform failed
-    // closed. Two later decisions deliberately grant only what a teacher-facing
-    // workflow needs: D-030 attendance on the classes they are assigned to, and
-    // D-031 marking work on those same classes. Each is class-scoped in the
-    // database, not by these permissions. Nothing administrator-only may creep
-    // in, which is the substance of this assertion.
+    // closed. Later decisions deliberately grant only what teacher-facing
+    // workflows need: D-030 attendance on assigned classes, D-031 marking work
+    // on those same classes, and Notice Board reading. Class-level audience and
+    // assignment checks are enforced in the database, not by these permissions.
+    // Nothing administrator-only may creep in, which is the substance of this
+    // assertion.
     const granted = result.rows.map((row) => row.permission);
     expect(granted).toEqual([
       "assessment.manage",
@@ -196,6 +197,7 @@ describe("global permission catalogue", () => {
       "attendance.read",
       "attendance.record",
       "grade.read",
+      "notice.read",
       "result.record",
     ]);
 
@@ -223,6 +225,8 @@ describe("global permission catalogue", () => {
       "academic.manage",
       "assignment.read",
       "assignment.manage",
+      // Notice Board management is administrator-only
+      "notice.manage",
     ]) {
       expect(granted).not.toContain(adminOnly);
     }

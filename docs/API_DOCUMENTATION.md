@@ -832,6 +832,55 @@ Document actual implemented behavior. Do not describe planned endpoints as opera
 - **Authentication:** a prerenderable shell with the session-dependent part behind `<Suspense>`; an anonymous visitor is redirected to `/sign-in`, and a caller without `member.manage` sees an informational state.
 - **Authorization:** a user-experience gate only; the detail endpoint and RLS remain the enforcement boundary. School administrators are excluded by the same server query used by 14.32 and 14.52.
 
+### 14.54 `GET /api/staff/notices` — read the staff Notice Board (implemented 2026-11-29)
+
+- **Purpose:** lists News, Announcements or Events for the caller's school. `?category=news|announcement|event` is required.
+- **Authentication:** Supabase session required. No session → `401`.
+- **Required permission:** `notice.read` in the caller's own school. Missing permission → `403`.
+- **Visibility boundary:** administrators (`notice.manage`) receive every status and audience; teachers receive only `published` notices whose `published_on` is not in the future and whose audience matches them. Selected-class notices match only classes in the teacher's active `staff_assignments`. Drafts and archived notices are never returned to teachers.
+- **Response schema (200):** `{ "ok": true, "notices": [ { "id": uuid, "category": string, "title": string, "description": string, "attachmentUrl": string | null, "attachmentName": string | null, "attachmentContentType": string | null, "publishedOn": string, "status": string, "audience": string, "classIds": uuid[], "classNames": string[], "startsOn": string | null, "endsOn": string | null, "venue": string | null, "rsvpRequired": boolean, "priority": string, "createdAt": string } ] }`. Audience class details are returned only to administrators.
+- **Errors:** `400` invalid or missing category; `403`; `401`; `500` read failure.
+
+### 14.55 `POST /api/staff/notices` — create a notice (implemented 2026-11-29)
+
+- **Required permission:** `notice.manage` in the caller's own school. Teachers and students cannot create notices.
+- **Request schema (JSON):** `{ "category": "news"|"announcement"|"event", "title": string, "description": string, "publishedOn": "YYYY-MM-DD", "status": "draft"|"published"|"archived", "audience": "everyone"|"teachers"|"students"|"classes", "classIds": uuid[], "startsOn": string|null, "endsOn": string|null, "venue": string|null, "rsvpRequired": boolean, "priority": "normal"|"important"|"urgent", "attachmentUrl": string|null, "attachmentName": string|null, "attachmentContentType": string|null }`.
+- **Category rules:** News rejects dates, venue, RSVP and non-normal priority. Announcements allow optional dates and venue and reject RSVP. Events require dates and a venue, allow optional RSVP and priority. `classIds` must be non-empty only when `audience` is `classes`.
+- **Response schema (201):** `{ "ok": true, "notice": { ... } }`.
+- **Errors:** `400` invalid body, category rule or audience; `403`; `401`.
+- **Authorization boundary:** the school id comes from the caller's active membership via `resolveSchoolAccess`; no school id is accepted from the client. Insert and audience-row writes run through RLS.
+
+### 14.56 `POST /api/staff/notices/update` — edit, publish, archive or delete a notice (implemented 2026-11-29)
+
+- **Required permission:** `notice.manage`.
+- **Request schema (JSON):** the full create body plus `{ "id": uuid }`; or `{ "action": "delete", "id": uuid }`.
+- **Response schema (200):** `{ "ok": true, "notice": { ... } }` for an edit, or `{ "ok": true }` for a delete.
+- **Errors:** `400` invalid body or missing id; `404` the notice does not exist in the caller's school or a delete failed; `403`; `401`.
+- **Authorization boundary:** every update and delete is scoped by both notice id and the school id derived from the session. Audience class rows are added or removed incrementally rather than by trusting a client-supplied class list for unrelated notices.
+
+### 14.57 `POST /api/staff/notices/upload` — upload a notice attachment (implemented 2026-11-29)
+
+- **Required permission:** `notice.manage`.
+- **Request schema (JSON):** `{ "dataUrl": "data:<image/png|image/jpeg|image/webp|application/pdf>;base64,...", "name"?: string }`.
+- **Validation:** non-empty data, at most 2 MB, allowed type and matching magic bytes. The object is stored under `<schoolId>/notice/<uuid>.<ext>` in the existing `school-assets` bucket, so it inherits the bucket's school-path policy.
+- **Response schema (201):** `{ "ok": true, "url": string, "name": string, "contentType": string }`.
+- **Errors:** `400` invalid or unsupported file; `403`; `401`; `500` storage failure.
+
+### 14.58 `GET /api/portal/notices` — read the student Notice Board (implemented 2026-11-29)
+
+- **Authentication:** Supabase session required. No session → `401`.
+- **Identity boundary:** the learner is resolved from `auth.uid()` and must have `portal_access_state = 'active'`. No learner id or school id is accepted from the request. A missing or inactive account returns `404` or `403` respectively.
+- **Request:** `?category=news|announcement|event` is required.
+- **Visibility boundary:** RLS returns only `published` notices whose `published_on` is not in the future and whose audience is Everyone, Students, or Selected classes matching the learner's current `learner_class_placements`. Teachers-only, drafts, archived items and future publications are never returned.
+- **Response schema (200):** `{ "ok": true, "notices": [ ... ] }`; audience class ids and names are omitted.
+- **Errors:** `400` invalid category; `403`; `404`; `401`; `500` read failure.
+
+### 14.59 `GET /dashboard/notice-board` and `GET /portal/notice-board` — Notice Board pages (implemented 2026-11-29)
+
+- **Staff page:** one sidebar entry replaces the former Events entry. Administrators see create/edit/delete and status controls; teachers see a read-only card list. Both open a full-detail dialog.
+- **Student page:** a read-only card list in the student portal shell, with one Notice Board navigation entry and no management controls.
+- **Error states:** loading, empty, network/server error and success messages are shown in the client workspace. Page gates are UX only; the API and RLS remain the enforcement boundary.
+
 ## 15. Implementation Gate
 
 Implement only the operations required for the selected end-to-end workflow.

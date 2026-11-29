@@ -42,6 +42,8 @@ export interface SidebarProps {
   readonly canViewResults: boolean;
   readonly canViewData: boolean;
   readonly canViewAcademics: boolean;
+  readonly canViewNotices: boolean;
+  readonly canManageNotices: boolean;
   readonly canReadAudit: boolean;
 }
 
@@ -109,10 +111,10 @@ export function Sidebar(props: SidebarProps) {
       activeQuery: "exams",
     },
     {
-      href: "/dashboard/events",
-      label: "Events",
+      href: "/dashboard/notice-board",
+      label: "Notice Board",
       icon: CalendarRange,
-      show: props.canViewAcademics,
+      show: props.canViewNotices || props.canManageNotices,
     },
     { href: "/dashboard/data", label: "Import / export", icon: Upload, show: props.canViewData },
     { href: "/dashboard/school", label: "Settings", icon: Settings, show: props.canViewSettings },

@@ -26,6 +26,8 @@ export async function GET(): Promise<NextResponse> {
     canViewResults,
     canViewData,
     canViewAcademics,
+    canViewNoticesFromPermission,
+    canManageNoticesFromPermission,
     canReadAudit,
   ] = await Promise.all([
     context.hasPermission("member.manage"),
@@ -46,8 +48,23 @@ export async function GET(): Promise<NextResponse> {
       (await context.hasPermission("learner.export")) ||
       (await context.hasPermission("report.export")))(),
     context.hasPermission("academic.read"),
+    context
+      .hasPermission("notice.read")
+      .then(async (read) => read || (await context.hasPermission("notice.manage"))),
+    context.hasPermission("notice.manage"),
     context.hasPermission("audit.read"),
   ]);
+
+  // The role is read from the caller's active school membership, so it is a
+  // trusted server-side source. Keeping these fallbacks lets the navigation
+  // appear as soon as the role is known; the notice endpoints and RLS remain
+  // the enforcement boundary for the underlying data.
+  const canViewNotices =
+    context.role === "school_administrator" ||
+    context.role === "teacher" ||
+    canViewNoticesFromPermission;
+  const canManageNotices =
+    context.role === "school_administrator" || canManageNoticesFromPermission;
 
   return json({
     ok: true,
@@ -63,6 +80,8 @@ export async function GET(): Promise<NextResponse> {
     canViewResults,
     canViewData,
     canViewAcademics,
+    canViewNotices,
+    canManageNotices,
     canReadAudit,
   });
 }
