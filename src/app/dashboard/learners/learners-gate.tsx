@@ -31,7 +31,6 @@ export async function LearnersGate() {
     canChangePlacement,
     canManageClasses,
     canReadHistory,
-    canPortalManage,
   ] = await Promise.all([
     context.hasPermission("learner.read"),
     context.hasPermission("learner.create"),
@@ -39,7 +38,6 @@ export async function LearnersGate() {
     context.hasPermission("learner.placement.manage"),
     context.hasPermission("class.manage"),
     context.hasPermission("assessment.read"),
-    context.hasPermission("learner.portal.manage"),
   ]);
 
   return (
@@ -53,7 +51,6 @@ export async function LearnersGate() {
       canChangePlacement={canChangePlacement}
       canManageClasses={canManageClasses}
       canReadHistory={canReadHistory}
-      canPortalManage={canPortalManage}
     />
   );
 }

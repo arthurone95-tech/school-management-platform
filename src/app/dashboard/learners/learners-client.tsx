@@ -74,13 +74,7 @@ type PrintTarget =
   | { readonly kind: "profile"; readonly key: number }
   | null;
 
-interface IssuedCredential {
-  readonly purpose: "activation" | "reset";
-  readonly code: string;
-  readonly expiresAt: string;
-}
-
-const GENDER_OPTIONS = [
+export const GENDER_OPTIONS = [
   { value: "", label: "Select…" },
   ...GENDERS.map((gender) => ({
     value: gender,
@@ -101,7 +95,7 @@ const EMPTY_FORM = {
   classId: "",
 };
 
-const NETWORK_MESSAGE =
+export const NETWORK_MESSAGE =
   "Could not reach the server. Check your connection and try again.";
 
 async function fetchClasses(): Promise<ClassesState> {
@@ -178,7 +172,7 @@ async function fetchLearners(
   };
 }
 
-async function fetchDetail(
+export async function fetchDetail(
   learnerId: string,
 ): Promise<
   | { readonly ok: true; readonly learner: LearnerDetail }
@@ -208,7 +202,7 @@ async function fetchDetail(
   return { ok: true, learner: payload.learner };
 }
 
-function fullName(learner: LearnerSummary): string {
+export function fullName(learner: LearnerSummary): string {
   return `${learner.firstName} ${learner.lastName}`.trim();
 }
 
@@ -226,7 +220,7 @@ function ProfileLine({
   );
 }
 
-function LearnerPrintableProfile({
+export function LearnerPrintableProfile({
   detail,
   schoolName,
 }: {
@@ -505,7 +499,6 @@ export function LearnersClient({
   canChangePlacement,
   canManageClasses,
   canReadHistory,
-  canPortalManage,
 }: {
   readonly email: string;
   readonly role: string;
@@ -516,7 +509,6 @@ export function LearnersClient({
   readonly canChangePlacement: boolean;
   readonly canManageClasses: boolean;
   readonly canReadHistory: boolean;
-  readonly canPortalManage: boolean;
 }) {
   const router = useRouter();
 
@@ -544,11 +536,6 @@ export function LearnersClient({
   // One inline editor at a time, for one student.
   const [editor, setEditor] = useState<RowEditor | null>(null);
 
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [profileLearner, setProfileLearner] = useState<LearnerSummary | null>(null);
-  const [profileDetail, setProfileDetail] = useState<LearnerDetail | null>(null);
-  const [profileLoading, setProfileLoading] = useState(false);
-  const [profileError, setProfileError] = useState<string | null>(null);
 
   const [confirmDeactivate, setConfirmDeactivate] = useState<LearnerSummary | null>(null);
 
@@ -565,9 +552,6 @@ export function LearnersClient({
   const [rowError, setRowError] = useState<string | null>(null);
   const [rowNotice, setRowNotice] = useState<string | null>(null);
   const [printTarget, setPrintTarget] = useState<PrintTarget>(null);
-  const [printDetail, setPrintDetail] = useState<LearnerDetail | null>(null);
-  const [credential, setCredential] = useState<IssuedCredential | null>(null);
-  const [credentialError, setCredentialError] = useState<string | null>(null);
   const [historyLearnerId, setHistoryLearnerId] = useState<string | null>(null);
   const [historyState, setHistoryState] = useState<HistoryState>({
     kind: "loading",
@@ -736,8 +720,6 @@ export function LearnersClient({
     setRowNotice(null);
     setRowError(null);
     setConfirmingId(null);
-    setCredential(null);
-    setCredentialError(null);
     setEditor({ learnerId: learner.id, mode });
     setDetailState({ kind: "loading" });
 
@@ -763,84 +745,8 @@ export function LearnersClient({
     });
   }
 
-  function openProfile(learner: LearnerSummary) {
-    setProfileLearner(learner);
-    setProfileOpen(true);
-    setProfileLoading(true);
-    setProfileDetail(null);
-    setProfileError(null);
-    setDetailState({ kind: "loading" });
-    setCredential(null);
-    setCredentialError(null);
-    void (async () => {
-      const result = await fetchDetail(learner.id);
-      if (result.ok) {
-        setProfileDetail(result.learner);
-        setDetailState({ kind: "ready", detail: result.learner });
-      } else {
-        setProfileError(result.message);
-        setDetailState({ kind: "error", message: result.message });
-      }
-      setProfileLoading(false);
-    })();
-  }
-
-  function closeProfile() {
-    setProfileOpen(false);
-    setProfileLearner(null);
-    setProfileDetail(null);
-    setProfileError(null);
-  }
-
   function openDetails(learner: LearnerSummary) {
     void loadDetailFor(learner, "details");
-  }
-
-  async function issueCredential(purpose: "activation" | "reset") {
-    if (detailState.kind !== "ready") {
-      return;
-    }
-    setCredential(null);
-    setCredentialError(null);
-    setRowBusyId(detailState.detail.id);
-    try {
-      const response = await fetch("/api/admin/portal-credentials", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          learnerId: detailState.detail.id,
-          purpose,
-        }),
-      });
-      const payload = (await response.json().catch(() => ({}))) as {
-        readonly ok?: boolean;
-        readonly error?: string;
-        readonly code?: string;
-        readonly expiresAt?: string;
-        readonly purpose?: "activation" | "reset";
-      };
-      if (
-        !response.ok ||
-        payload.ok !== true ||
-        typeof payload.code !== "string" ||
-        typeof payload.expiresAt !== "string" ||
-        !payload.purpose
-      ) {
-        setCredentialError(
-          payload.error ?? "The credential could not be issued.",
-        );
-        return;
-      }
-      setCredential({
-        purpose: payload.purpose,
-        code: payload.code,
-        expiresAt: payload.expiresAt,
-      });
-    } catch {
-      setCredentialError(NETWORK_MESSAGE);
-    } finally {
-      setRowBusyId(null);
-    }
   }
 
   function openClassChange(learner: LearnerSummary) {
@@ -1268,13 +1174,12 @@ export function LearnersClient({
                         {!editing ? (
                           <div className="record__actions">
                             {canRead ? (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => openProfile(learner)}
+                              <Link
+                                href={`/dashboard/learners/profile#${learner.id}`}
+                                className="btn btn--secondary btn--sm"
                               >
                                 View Profile
-                              </Button>
+                              </Link>
                             ) : null}
                             {menuItems.length > 0 ? (
                               <ActionMenu items={menuItems} />
@@ -1381,70 +1286,6 @@ export function LearnersClient({
           onCancel={() => setConfirmDeactivate(null)}
         />
 
-        <Modal
-          open={profileOpen}
-          onClose={closeProfile}
-          title={profileDetail ? fullName(profileDetail) : profileLearner ? fullName(profileLearner) : "Student profile"}
-          placement="right"
-        >
-          {profileLoading ? (
-            <p className="muted" role="status">Loading student...</p>
-          ) : profileError ? (
-            <Alert variant="error">{profileError}</Alert>
-          ) : profileDetail ? (
-            <div className="stack stack--sm">
-              <ProfileLine label="Registration number" value={profileDetail.registrationNumber} />
-              <ProfileLine label="Internal student ID" value={profileDetail.id} />
-              <ProfileLine label="Sign-in username" value={profileDetail.username} />
-              <ProfileLine label="Student email" value={profileDetail.studentEmail ?? "Not recorded"} />
-              <ProfileLine label="Gender" value={profileDetail.gender} />
-              <ProfileLine label="Date of birth" value={formatCalendarDate(profileDetail.dateOfBirth)} />
-              <ProfileLine label="Residential address" value={profileDetail.residentialAddress} />
-              <ProfileLine label="Guardian phone" value={profileDetail.guardianPhone} />
-              <ProfileLine label="Guardian email" value={profileDetail.guardianEmail ?? "Not recorded"} />
-              <ProfileLine label="Health / medical status" value={profileDetail.healthStatus ?? "Not recorded"} />
-              <ProfileLine label="Current class" value={profileDetail.className ?? "None"} />
-              <ProfileLine label="Enrolment status" value={profileDetail.status === "active" ? "Enrolled" : "Inactive"} />
-              <ProfileLine label="Registered" value={formatDateTime(profileDetail.createdAt)} />
-              <ProfileLine label="Portal access" value={portalStateLabel(profileDetail.portalAccessState)} />
-              <ProfileLine label="Last sign-in" value={formatDateTime(profileDetail.lastSignInAt)} />
-              {canPortalManage ? (
-                <div className="stack stack--sm">
-                  <p className="muted">A code is shown once. Share it directly with the student.</p>
-                  <div className="cluster">
-                    <Button variant="secondary" size="sm" loading={rowBusyId === profileDetail.id} onClick={() => void issueCredential("activation")}>
-                      Issue activation code
-                    </Button>
-                    <Button variant="secondary" size="sm" loading={rowBusyId === profileDetail.id} onClick={() => void issueCredential("reset")}>
-                      Issue reset code
-                    </Button>
-                  </div>
-                  {credential ? (
-                    <Alert variant="success">
-                      {credential.purpose === "activation" ? "Activation" : "Reset"} code:{" "}
-                      <strong className="mono">{credential.code}</strong>. Expires {formatDateTime(credential.expiresAt)}.
-                    </Alert>
-                  ) : null}
-                  {credentialError ? <Alert variant="error">{credentialError}</Alert> : null}
-                </div>
-              ) : null}
-              <div className="cluster">
-                <Button variant="secondary" size="sm" onClick={() => { setPrintDetail(profileDetail); requestPrint("profile"); }}>
-                  Print profile
-                </Button>
-                {canCorrect ? (
-                  <Button variant="secondary" size="sm" onClick={() => { closeProfile(); openDetails(profileDetail!); }}>
-                    Edit
-                  </Button>
-                ) : null}
-                <Button variant="ghost" size="sm" onClick={closeProfile}>
-                  Close
-                </Button>
-              </div>
-            </div>
-          ) : null}
-        </Modal>
-
         <Modal open={editor?.mode === "details"} onClose={closeEditor} title={detailState.kind === "ready" ? `Edit - ${fullName(detailState.detail)}` : "Edit student"} size="lg">
           {detailState.kind === "loading" ? (
             <p className="muted" role="status">Loading student...</p>
@@ -1520,9 +1361,6 @@ export function LearnersClient({
             </div>
           </form>
         </Modal>
-        {printTarget?.kind === "profile" && printDetail ? (
-          <LearnerPrintableProfile detail={printDetail} schoolName={schoolName} />
-        ) : null}
     </div>
   );
 }
