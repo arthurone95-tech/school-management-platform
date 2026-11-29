@@ -195,6 +195,26 @@ read read-only through the Management API —
 
 — and compared with the files in `supabase/migrations/`.
 
+For the current Management API workflow, `tests/live/apply-pending-migrations.mjs`
+compares that ledger with the local files, prints the pending versions on a dry
+run, and applies/records only the missing ones in filename order with `--apply`:
+
+```sh
+node tests/live/apply-pending-migrations.mjs           # dry run
+node tests/live/apply-pending-migrations.mjs --apply   # one-shot apply
+```
+
+It requires `SUPABASE_MGMT_TOKEN` and `SUPABASE_MGMT_PROJECT_REF` in the
+environment, or in a local `.env.mgmt.local` file (already ignored by
+`.gitignore`). Put only these two lines in that local file:
+
+```text
+SUPABASE_MGMT_TOKEN=<token>
+SUPABASE_MGMT_PROJECT_REF=<project-ref>
+```
+
+The script never prints either value and never adds the file to Git.
+
 Never edit a deployed database by hand, and never push to a production project
 without the approval described in `AUTOMATION_WORKFLOW.md` 4.
 
