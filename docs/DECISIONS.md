@@ -531,7 +531,7 @@ Evaluate costs, credentials, reliability, security, and alternatives before intr
 
 ### D-037: School owner role and ownership protection
 
-- **Status:** Confirmed and implemented in code; live Supabase migration application remains outstanding.
+- **Status:** Confirmed and implemented; migration applied to the non-production Supabase project on 2026-11-29. Live API and browser verification remain outstanding.
 - **Date:** 2026-11-29
 - **Context:** `school_administrator` was the highest school-scoped role, but ownership was not recorded and an administrator could revoke or suspend any other administrator, including the account that created the school. The platform needs a durable, school-scoped owner boundary without introducing a cross-school platform owner.
 - **Decision:**
@@ -545,7 +545,7 @@ Evaluate costs, credentials, reliability, security, and alternatives before intr
 - **Reasoning:** The owner boundary is a tenant-level security control, not an interface preference. Keeping ownership inside the existing school membership model preserves strict school isolation and avoids the unapproved platform-owner concept.
 - **Alternatives:** Keeping the creator as an ordinary `school_administrator` was rejected because it leaves ownership unmaterialised and revocable. Adding a global `platform_owner` role was rejected because it is outside the approved school-scoped model. Making ownership invitable was rejected because it would create an unprotected privilege transfer path.
 - **Consequences:** Existing schools are backfilled deterministically from an active administrator row. A school without an active administrator receives no owner until an operator repairs it through a trusted migration or provisioning path. No last-administrator guard is introduced for ordinary administrators (D-029 remains unchanged).
-- **Dependencies:** Migration `20261129000010_school_owner.sql`; `src/lib/staff/requests.ts`, `src/lib/server/school-access.ts`, owner administration APIs and owner UI. Database behavior is verified with local PGlite tests; deployment to the non-production Supabase project is a separate operational step.
+- **Dependencies:** Migration `20261129000010_school_owner.sql`; `src/lib/staff/requests.ts`, `src/lib/server/school-access.ts`, owner administration APIs and owner UI. Database behavior is verified with local PGlite tests and the migration is applied to the non-production Supabase project; live API and browser verification remain separate operational steps.
 
 ## 5. Decisions Required Before Relevant Features
 

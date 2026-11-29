@@ -166,7 +166,8 @@
 - **Status changes:** `src/lib/server/staff-members.ts` and `/api/staff/members/status` update only `school_members.status`; no school, learner, staff, attendance, assessment or report-card record is deleted or altered by those flows.
 - **Owner UI:** added an owner-only, server-gated **Ownership & Administrators** section to `/dashboard/school` with a read-only owner summary and owner-only administrator invitation/revocation. Owner details come from `GET /api/staff/ownership`, which requires `ownership.manage` and accepts no school identifier.
 - **Tests:** added/updated role parsing tests and `tests/database/school-owner.test.ts` (8 PGlite checks covering permission inheritance, session-based owner resolution, protected owner membership, protected `owner_user_id`, cross-school isolation, teacher-only admin changes and status-only revocation). Updated `tests/database/harness.ts` to set a JWT role claim for each simulated client role and `tests/database/dataexchange.test.ts` for the owner's inherited export permissions.
-- **Documentation:** recorded D-037 in `docs/DECISIONS.md`; updated API, database, roles and security-audit documents. The owner migration is documented as locally verified but not yet applied to a real Supabase project.
+- **Documentation:** recorded D-037 in `docs/DECISIONS.md`; updated API, database, roles and security-audit documents and created `School Owner vs. School Administrator.md` as the consolidated feature report.
+- **Migration application:** on 2026-11-29, `node tests/live/apply-pending-migrations.mjs --apply` used `.env.mgmt.local` to apply and record eight pending migrations (`20261129000003`–`20261129000010`) in the non-production Supabase project. A read-only ledger query confirmed all eight versions, `schools.owner_user_id`, 33 owner permissions including `ownership.manage`, and both ownership-protection triggers. A second dry run reported no pending migrations.
 
 ## Final Quality Gates
 
@@ -175,5 +176,6 @@
 - `npm test`: PASS, 33 files / 477 tests.
 - `npm run build`: PASS, including `/api/staff/ownership` and `/dashboard/school`.
 - `git diff --check`: PASS (line-ending notices only; no whitespace errors).
-- Not verified: live Supabase application of migration `20261129000010_school_owner.sql`, authenticated browser visual/responsive inspection, and live API calls against a deployed owner account. These remain outstanding operational checks, not claimed as complete.
-- User action required before production: apply and exercise the owner migration plus the changed provisioning routes in a non-production Supabase project, then review/merge the separately committed files.
+- Migration application: PASS — `node tests/live/apply-pending-migrations.mjs --apply` applied and recorded eight migrations; post-apply read-only query confirmed ledger versions, owner column, owner permissions and protection triggers; dry run reports no pending migrations.
+- Not verified: authenticated browser visual/responsive inspection and live API calls against a deployed owner account. These remain outstanding operational checks, not claimed as complete.
+- User action required before production: exercise the changed provisioning, ownership and administrator-management routes with authenticated accounts in the non-production project, then review/merge the separately committed files.

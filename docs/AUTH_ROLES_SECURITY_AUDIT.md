@@ -285,7 +285,7 @@ All files in `supabase/migrations/` (31 files, through `20261129000009_custom_fr
 
 ## 8. Key Findings / Gaps
 
-1. **School-owner model implemented (D-037).** Migration `20261129000010_school_owner.sql` adds `schools.owner_user_id`, the `school_owner` membership role, `ownership.manage`, deterministic backfill, RLS helpers and a trigger that protects the owner membership and ownership id. Live Supabase verification remains outstanding.
+1. **School-owner model implemented (D-037).** Migration `20261129000010_school_owner.sql` adds `schools.owner_user_id`, the `school_owner` membership role, `ownership.manage`, deterministic backfill, RLS helpers and a trigger that protects the owner membership and ownership id. It was applied to the non-production Supabase project on 2026-11-29 and the schema/permission/trigger state was confirmed by read-only query; authenticated route behaviour remains unverified.
 2. **Creator protection implemented; last-admin guard remains.** Owner memberships cannot be revoked, suspended, deleted, downgraded or reassigned by an administrator. An ordinary administrator with `member.manage` can still suspend/revoke other administrators unless they are the owner; no last-administrator guard exists (D-029).
 3. **`/api/admin/create-school` is now secret-gated.** It requires the server-only provisioning secret, accepts caller-supplied credentials, has no hard-coded password and never returns the password. Deployed-route verification remains outstanding.
 4. **Public self-service signup creates the school owner.** `/api/signup` is unauthenticated, sets `email_confirm: true`, and creates an active `school_owner` plus `owner_user_id`. Abuse risk remains; rate limiting/CAPTCHA/verification is not visible in the route.
