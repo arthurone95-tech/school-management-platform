@@ -8,7 +8,6 @@ import { listAssessments } from "@/lib/server/academics";
 import {
   listAttendanceClasses,
   listClassSubjects,
-  listSessions,
 } from "@/lib/server/attendance";
 import { getAssessmentMode } from "@/lib/server/assessment-mode";
 import { loadDashboardOverview } from "@/lib/server/dashboard-overview";
@@ -20,7 +19,6 @@ import {
   TeacherDashboard,
   type TeacherAssessmentSummary,
   type TeacherDashboardData,
-  type TeacherSessionSummary,
   type TeacherSubjectSummary,
 } from "./teacher-dashboard";
 
@@ -29,19 +27,19 @@ type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 /**
  * Loads only what a teacher is allowed to see.
  *
- * All four helpers run on the caller's own session client. Class and subject
+ * All three helpers run on the caller's own session client. Class and subject
  * discovery goes through the gated `accessible_classes` / `class_subjects`
  * functions because a teacher deliberately has no `class.read` or `subject.read`
- * (D-030); assessments and registers are additionally limited by RLS through
- * `can_access_class`. Nothing here reads the whole-school counts used by the
- * administrator home screen, and no learner personal data is fetched.
+ * (D-030); assessments are additionally limited by RLS through
+ * `can_access_class`. Attendance is loaded by its own sidebar tab, not here.
+ * Nothing here reads the whole-school counts used by the administrator home
+ * screen, and no learner personal data is fetched.
  */
 async function loadTeacherData(
   supabase: ServerClient,
   schoolId: string,
 ): Promise<TeacherDashboardData> {
-  const today = utcToday();
-  const [classes, assessments, sessions, mode] = await Promise.all([
+  const [classes, assessments, mode] = await Promise.all([
     listAttendanceClasses(supabase, schoolId),
     listAssessments({
       supabase,
@@ -49,14 +47,6 @@ async function loadTeacherData(
       classId: null,
       includeInactive: false,
       framework: "custom",
-    }),
-    listSessions({
-      supabase,
-      schoolId,
-      sessionDate: today,
-      classId: null,
-      canCorrectAnyDate: false,
-      today,
     }),
     getAssessmentMode(supabase, schoolId),
   ]);
@@ -97,21 +87,9 @@ async function loadTeacherData(
       isActive: assessment.isActive,
     }));
 
-  const sessionSummaries: TeacherSessionSummary[] = (sessions ?? []).map(
-    (session) => ({
-      id: session.id,
-      className: session.className,
-      subjectName: session.subjectName,
-      sessionDate: session.sessionDate,
-      recordedCount: session.recordedCount,
-      isCorrectable: session.isCorrectable,
-    }),
-  );
-
   const incomplete =
     classes === null ||
     assessments === null ||
-    sessions === null ||
     mode === null ||
     subjectLists.some((list) => list === null);
 
@@ -121,7 +99,6 @@ async function loadTeacherData(
       a.name.localeCompare(b.name),
     ),
     assessments: assessmentSummaries,
-    sessions: sessionSummaries,
     assessmentMode: mode,
     // A teacher has no `academic.read`, so the academic-year table is not a
     // permitted source for a term label here. The screen uses a neutral

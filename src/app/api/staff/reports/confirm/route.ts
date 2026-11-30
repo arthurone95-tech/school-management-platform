@@ -18,46 +18,8 @@ function readNumber(value: unknown): number | null | undefined {
   return undefined;
 }
 
-/** Returns the latest confirmed sign-off snapshot for a learner's report card. */
-export async function GET(request: Request): Promise<NextResponse> {
-  const supabase = await createSupabaseServerClient();
-
-  const access = await resolveSchoolAccess(supabase, "assessment.read");
-  if (!access.ok) {
-    return json({ ok: false, error: access.message }, access.status);
-  }
-
-  const learnerId = new URL(request.url).searchParams.get("learnerId");
-  if (!isUuid(learnerId)) {
-    return json({ ok: false, error: "Invalid learner." }, 400);
-  }
-
-  const { data, error } = await supabase
-    .from("report_cards")
-    .select(
-      "id, status, headmaster_remark, headmaster_signature_url, sign_off_mode, signatory_name, signatory_title, signature_asset_url, confirmed_at",
-    )
-    .eq("school_id", access.schoolId)
-    .eq("learner_id", learnerId.trim())
-    .eq("status", "confirmed")
-    .order("confirmed_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (error) {
-    return json({ ok: false, error: "The report card could not be loaded." }, 500);
-  }
-
-  return json({ ok: true, reportCard: data ?? null });
-}
-
 export async function POST(request: Request): Promise<NextResponse> {
   const supabase = await createSupabaseServerClient();
-
-  const access = await resolveSchoolAccess(supabase, "report.read");
-  if (!access.ok) {
-    return json({ ok: false, error: access.message }, access.status);
-  }
 
   let body: unknown;
   try {
@@ -74,11 +36,62 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const learnerId = record["learnerId"];
   const termId = record["termId"];
-  if (!isUuid(learnerId) || !isUuid(termId)) {
-    return json({ ok: false, error: "Invalid learner or term." }, 400);
+  if (!isUuid(learnerId)) {
+    return json({ ok: false, error: "Invalid learner." }, 400);
   }
 
   const status = record["status"];
+  const loadOnly =
+    status === undefined &&
+    record["headmasterRemark"] === undefined &&
+    record["headmasterSignatureUrl"] === undefined &&
+    record["feeArrears"] === undefined &&
+    record["nextTermFee"] === undefined &&
+    record["totalBalance"] === undefined;
+
+  const access = await resolveSchoolAccess(
+    supabase,
+    loadOnly ? "assessment.read" : "report.read",
+  );
+  if (!access.ok) {
+    return json({ ok: false, error: access.message }, access.status);
+  }
+
+  const { data: learner } = await supabase
+    .from("learners")
+    .select("id")
+    .eq("id", learnerId.trim())
+    .eq("school_id", access.schoolId)
+    .maybeSingle<{ id: string }>();
+
+  if (!learner) {
+    return json({ ok: false, error: "The learner could not be found." }, 404);
+  }
+
+  if (loadOnly) {
+    const { data, error } = await supabase
+      .from("report_cards")
+      .select(
+        "id, status, headmaster_remark, headmaster_signature_url, sign_off_mode, signatory_name, signatory_title, signature_asset_url, confirmed_at, framework, framework_snapshot",
+      )
+      .eq("school_id", access.schoolId)
+      .eq("learner_id", learnerId.trim())
+      .eq("status", "confirmed")
+      .order("confirmed_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      return json({ ok: false, error: "The report card could not be loaded." }, 500);
+    }
+
+    return json({ ok: true, reportCard: data ?? null });
+  }
+
+  if (!isUuid(termId)) {
+    return json({ ok: false, error: "Invalid term." }, 400);
+  }
+
   if (status !== undefined && status !== "draft" && status !== "confirmed") {
     return json({ ok: false, error: "Invalid report status." }, 400);
   }
@@ -98,17 +111,6 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const confirmed = status === "confirmed";
 
-  const { data: learner } = await supabase
-    .from("learners")
-    .select("id")
-    .eq("id", learnerId.trim())
-    .eq("school_id", access.schoolId)
-    .maybeSingle<{ id: string }>();
-
-  if (!learner) {
-    return json({ ok: false, error: "The learner could not be found." }, 404);
-  }
-
   const { data: school } = await supabase
     .from("schools")
     .select(
@@ -120,6 +122,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       headmaster_name: string | null;
       headmaster_title: string | null;
       headmaster_signature_url: string | null;
+      assessment_mode: string | null;
     }>();
 
   const storedSignatureUrl = school?.headmaster_signature_url ?? null;

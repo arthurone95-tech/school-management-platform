@@ -183,17 +183,35 @@ export function AttendanceClient({
       params.set("classId", nextClassId);
     }
     const query = params.toString();
-    const result = await getJson<{
-      classes: AttendanceClassOption[];
-      subjects: AttendanceSubjectOption[];
-    }>(`/api/staff/attendance/options${query ? `?${query}` : ""}`, "classes");
-    if (!result.ok) {
-      setError(result.message);
+    let response: Response;
+    try {
+      response = await fetch(
+        `/api/staff/attendance/options${query ? `?${query}` : ""}`,
+        { headers: { Accept: "application/json" } },
+      );
+    } catch {
+      setError(NETWORK_MESSAGE);
+      return;
+    }
+    // This endpoint returns two fields, so read the payload directly instead of
+    // using getJson (which extracts a single named field).
+    const payload = (await response.json().catch(() => ({}))) as {
+      readonly ok?: boolean;
+      readonly error?: string;
+      readonly classes?: AttendanceClassOption[];
+      readonly subjects?: AttendanceSubjectOption[];
+    };
+    if (!response.ok || payload.ok !== true) {
+      setError(
+        typeof payload.error === "string"
+          ? payload.error
+          : "The data could not be loaded.",
+      );
       return;
     }
     setError(null);
-    setClasses(result.value.classes);
-    setSubjects(result.value.subjects);
+    setClasses(Array.isArray(payload.classes) ? payload.classes : []);
+    setSubjects(Array.isArray(payload.subjects) ? payload.subjects : []);
   }, []);
 
   const loadSessions = useCallback(async (date: string) => {
@@ -436,7 +454,7 @@ export function AttendanceClient({
                       onChange={(event) => setSubjectId(event.target.value)}
                       options={[
                         { value: "", label: "Whole class" },
-                        ...subjects.map((subject) => ({
+                        ...(subjects ?? []).map((subject) => ({
                           value: subject.id,
                           label: subject.name,
                         })),
@@ -550,8 +568,8 @@ export function AttendanceClient({
                 <CardBody className="stack stack--sm">
                   <Alert variant="info">
                     A teacher may correct today&rsquo;s register. Earlier dates
-                    need an administrator with report permission. Corrections are
-                    written to the school&rsquo;s audit trail.
+                    need an administrator with report permission. Corrections
+                    are written to the school&rsquo;s audit trail.
                   </Alert>
                   {register.roster.length === 0 ? (
                     <Alert variant="info">
@@ -566,90 +584,98 @@ export function AttendanceClient({
                         type="search"
                         placeholder="Name or registration number"
                         value={rosterSearch}
-                        onChange={(event) => setRosterSearch(event.target.value)}
+                        onChange={(event) =>
+                          setRosterSearch(event.target.value)
+                        }
                       />
                       <ul className="record-list">
                         {register.roster
-                          .filter((learner) =>
-                            rosterSearch.trim() === "" ||
-                            learner.fullName
-                              .toLowerCase()
-                              .includes(rosterSearch.toLowerCase()) ||
-                            learner.registrationNumber
-                              .toLowerCase()
-                              .includes(rosterSearch.toLowerCase()),
+                          .filter(
+                            (learner) =>
+                              rosterSearch.trim() === "" ||
+                              learner.fullName
+                                .toLowerCase()
+                                .includes(rosterSearch.toLowerCase()) ||
+                              learner.registrationNumber
+                                .toLowerCase()
+                                .includes(rosterSearch.toLowerCase()),
                           )
                           .map((learner) => {
-                          const current =
-                            marks[learner.learnerId]?.status ?? "present";
-                          return (
-                            <li key={learner.learnerId} className="record">
-                              <div className="record__main">
-                                <p className="record__title">
-                                  {learner.fullName}
-                                </p>
-                                <p className="record__meta">
-                                  {learner.registrationNumber}
-                                </p>
-                                <fieldset className="stack--sm fieldset--plain">
-                                  <legend className="visually-hidden">
-                                    Attendance for {learner.fullName}
-                                  </legend>
-                                  <div className="cluster">
-                                    {ATTENDANCE_STATUSES.map((status) => {
-                                      const inputId = `attendance-${learner.learnerId}-${status}`;
-                                      return (
-                                        <span key={status} className="cluster">
-                                          <input
-                                            id={inputId}
-                                            type="radio"
-                                            name={`attendance-${learner.learnerId}`}
-                                            value={status}
-                                            checked={current === status}
-                                            disabled={
-                                              !register.session.isCorrectable
-                                            }
-                                            onChange={() =>
-                                              setStatus(
-                                                learner.learnerId,
-                                                status,
-                                              )
-                                            }
-                                          />
-                                          <label htmlFor={inputId}>
-                                            {ATTENDANCE_STATUS_LABELS[status]}
-                                          </label>
-                                        </span>
-                                      );
-                                    })}
+                            const current =
+                              marks[learner.learnerId]?.status ?? "present";
+                            return (
+                              <li key={learner.learnerId} className="record">
+                                <div className="record__main">
+                                  <p className="record__title">
+                                    {learner.fullName}
+                                  </p>
+                                  <p className="record__meta">
+                                    {learner.registrationNumber}
+                                  </p>
+                                  <fieldset className="stack--sm fieldset--plain">
+                                    <legend className="visually-hidden">
+                                      Attendance for {learner.fullName}
+                                    </legend>
+                                    <div className="cluster">
+                                      {ATTENDANCE_STATUSES.map((status) => {
+                                        const inputId = `attendance-${learner.learnerId}-${status}`;
+                                        return (
+                                          <span
+                                            key={status}
+                                            className="cluster"
+                                          >
+                                            <input
+                                              id={inputId}
+                                              type="radio"
+                                              name={`attendance-${learner.learnerId}`}
+                                              value={status}
+                                              checked={current === status}
+                                              disabled={
+                                                !register.session.isCorrectable
+                                              }
+                                              onChange={() =>
+                                                setStatus(
+                                                  learner.learnerId,
+                                                  status,
+                                                )
+                                              }
+                                            />
+                                            <label htmlFor={inputId}>
+                                              {ATTENDANCE_STATUS_LABELS[status]}
+                                            </label>
+                                          </span>
+                                        );
+                                      })}
+                                    </div>
+                                  </fieldset>
+                                  <div className="field">
+                                    <label
+                                      className="field__label"
+                                      htmlFor={`attendance-note-${learner.learnerId}`}
+                                    >
+                                      Note
+                                    </label>
+                                    <input
+                                      id={`attendance-note-${learner.learnerId}`}
+                                      className="field__input"
+                                      type="text"
+                                      maxLength={200}
+                                      disabled={!register.session.isCorrectable}
+                                      value={
+                                        marks[learner.learnerId]?.note ?? ""
+                                      }
+                                      onChange={(event) =>
+                                        setNote(
+                                          learner.learnerId,
+                                          event.target.value,
+                                        )
+                                      }
+                                    />
                                   </div>
-                                </fieldset>
-                                <div className="field">
-                                  <label
-                                    className="field__label"
-                                    htmlFor={`attendance-note-${learner.learnerId}`}
-                                  >
-                                    Note
-                                  </label>
-                                  <input
-                                    id={`attendance-note-${learner.learnerId}`}
-                                    className="field__input"
-                                    type="text"
-                                    maxLength={200}
-                                    disabled={!register.session.isCorrectable}
-                                    value={marks[learner.learnerId]?.note ?? ""}
-                                    onChange={(event) =>
-                                      setNote(
-                                        learner.learnerId,
-                                        event.target.value,
-                                      )
-                                    }
-                                  />
                                 </div>
-                              </div>
-                            </li>
-                          );
-                        })}
+                              </li>
+                            );
+                          })}
                       </ul>
                       <div className="form-grid__actions">
                         <Button
@@ -822,19 +848,22 @@ export function AttendanceClient({
                           counts either way (docs/UI_UX_DOCUMENTATION.md 11). */}
                       <ul className="record-list">
                         {report.learners
-                          .filter((learner) =>
-                            reportLearnerSearch.trim() === "" ||
-                            learner.fullName
-                              .toLowerCase()
-                              .includes(reportLearnerSearch.toLowerCase()) ||
-                            learner.registrationNumber
-                              .toLowerCase()
-                              .includes(reportLearnerSearch.toLowerCase()),
+                          .filter(
+                            (learner) =>
+                              reportLearnerSearch.trim() === "" ||
+                              learner.fullName
+                                .toLowerCase()
+                                .includes(reportLearnerSearch.toLowerCase()) ||
+                              learner.registrationNumber
+                                .toLowerCase()
+                                .includes(reportLearnerSearch.toLowerCase()),
                           )
                           .map((learner) => (
                             <li key={learner.learnerId} className="record">
                               <div className="record__main">
-                                <p className="record__title">{learner.fullName}</p>
+                                <p className="record__title">
+                                  {learner.fullName}
+                                </p>
                                 <p className="record__meta mono">
                                   {learner.registrationNumber}
                                 </p>
@@ -852,7 +881,9 @@ export function AttendanceClient({
                                   size="sm"
                                   variant="secondary"
                                   onClick={() =>
-                                    setSelectedReportLearnerId(learner.learnerId)
+                                    setSelectedReportLearnerId(
+                                      learner.learnerId,
+                                    )
                                   }
                                 >
                                   View learner
@@ -888,7 +919,8 @@ export function AttendanceClient({
               <ul className="cluster">
                 {ATTENDANCE_STATUSES.map((status) => (
                   <li key={status} className="badge">
-                    {ATTENDANCE_STATUS_LABELS[status]}: {selectedReportLearner[status]}
+                    {ATTENDANCE_STATUS_LABELS[status]}:{" "}
+                    {selectedReportLearner[status]}
                   </li>
                 ))}
               </ul>

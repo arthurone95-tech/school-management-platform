@@ -417,6 +417,7 @@ export interface ClassUpdateInput {
   readonly classId: string;
   readonly name?: string;
   readonly isActive?: boolean;
+  readonly gesLevel?: string | null;
 }
 
 /** `undefined` means "leave unchanged"; an explicit `null` clears an optional value. */
@@ -504,11 +505,30 @@ export function parseClassUpdateInput(
     isActive = raw;
   }
 
-  if (name === undefined && isActive === undefined) {
-    return { ok: false, message: "Provide a new name or a new status." };
+  let gesLevel: string | null | undefined;
+  if ("gesLevel" in body) {
+    const raw = body.gesLevel;
+    if (raw === null) {
+      gesLevel = null;
+    } else if (typeof raw === "string") {
+      const allowed = [
+        "creche","nursery1","nursery2","kg1","kg2","basic1","basic2","basic3",
+        "basic4","basic5","basic6","jhs1","jhs2","jhs3",
+      ];
+      if (!allowed.includes(raw)) {
+        return { ok: false, message: "Invalid GES level." };
+      }
+      gesLevel = raw;
+    } else {
+      return { ok: false, message: "Invalid request body." };
+    }
   }
 
-  return { ok: true, value: { classId: classId.value, name, isActive } };
+  if (name === undefined && isActive === undefined && gesLevel === undefined) {
+    return { ok: false, message: "Provide a new name, status, or GES level." };
+  }
+
+  return { ok: true, value: { classId: classId.value, name, isActive, gesLevel } };
 }
 
 /**

@@ -1,0 +1,219 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+
+import { Alert } from "@/components/ui/alert";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+
+interface HomeLearner {
+  readonly name: string;
+  readonly className: string | null;
+  readonly classTeacherName: string | null;
+}
+
+interface HomeReport {
+  readonly termId: string;
+  readonly termName: string;
+  readonly average: number | null;
+  readonly position: number | null;
+}
+
+interface NoticeRow {
+  readonly id: string;
+  readonly title: string;
+  readonly message: string;
+}
+
+interface EventRow {
+  readonly id: string;
+  readonly title: string;
+  readonly starts_on: string;
+  readonly ends_on: string;
+}
+
+interface SlotRow {
+  readonly id: string;
+  readonly subject_name: string;
+  readonly exam_date: string;
+  readonly start_time: string;
+  readonly end_time: string;
+  readonly room_name: string | null;
+}
+
+interface HomeData {
+  readonly learner: HomeLearner;
+  readonly latestReport: HomeReport | null;
+}
+
+export function PortalHomeClient() {
+  const [home, setHome] = useState<HomeData | null>(null);
+  const [notices, setNotices] = useState<NoticeRow[]>([]);
+  const [events, setEvents] = useState<EventRow[]>([]);
+  const [slots, setSlots] = useState<SlotRow[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [homeRes, noticesRes, eventsRes, timetableRes] = await Promise.all([
+          fetch("/api/portal/home"),
+          fetch("/api/portal/notices?category=GENERAL"),
+          fetch("/api/portal/events"),
+          fetch("/api/portal/exam-timetable"),
+        ]);
+        const homeData = (await homeRes.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+          learner?: HomeLearner;
+          latestReport?: HomeReport | null;
+        };
+        const noticesData = (await noticesRes.json().catch(() => ({}))) as {
+          notices?: NoticeRow[];
+        };
+        const eventsData = (await eventsRes.json().catch(() => ({}))) as {
+          events?: EventRow[];
+        };
+        const timetableData = (await timetableRes.json().catch(() => ({}))) as {
+          slots?: SlotRow[];
+        };
+        if (cancelled) return;
+        if (!homeRes.ok || !homeData.ok || !homeData.learner) {
+          setError(homeData.error ?? "Your account could not be loaded.");
+          return;
+        }
+        setHome({
+          learner: homeData.learner,
+          latestReport: homeData.latestReport ?? null,
+        });
+        setNotices(Array.isArray(noticesData.notices) ? noticesData.notices : []);
+        setEvents(Array.isArray(eventsData.events) ? eventsData.events : []);
+        setSlots(Array.isArray(timetableData.slots) ? timetableData.slots : []);
+      } catch {
+        if (!cancelled) setError("We could not reach the server.");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (error) {
+    return (
+      <div className="dashboard-shell stack">
+        <Alert variant="error">{error}</Alert>
+      </div>
+    );
+  }
+
+  if (!home) {
+    return (
+      <div className="dashboard-shell stack" aria-busy="true">
+        <p className="muted" role="status">Loading your home…</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="dashboard-shell stack">
+      <Card>
+        <CardHeader title={`Welcome, ${home.learner.name}`} />
+        <CardBody className="stack stack--sm">
+          <p className="muted">Class: {home.learner.className ?? "Not assigned"}</p>
+          <p className="muted">
+            Class teacher: {home.learner.classTeacherName ?? "Not assigned"}
+          </p>
+          {home.latestReport ? (
+            <p className="muted">
+              Latest confirmed term: {home.latestReport.termName} — average{" "}
+              {home.latestReport.average ?? "—"}, position{" "}
+              {home.latestReport.position ?? "—"}
+            </p>
+          ) : (
+            <p className="muted">No confirmed report card yet.</p>
+          )}
+          <Link href="/portal/results" className="btn btn--primary btn--sm">
+            View my results
+          </Link>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title="Recent notices" />
+        <CardBody>
+          {notices.length === 0 ? (
+            <p className="muted">No notices.</p>
+          ) : (
+            <ul className="record-list">
+              {notices.map((notice) => (
+                <li key={notice.id} className="record">
+                  <div className="record__main">
+                    <p className="record__title">{notice.title}</p>
+                    <p className="muted">{notice.message}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title="Upcoming events" />
+        <CardBody>
+          {events.length === 0 ? (
+            <p className="muted">No upcoming events.</p>
+          ) : (
+            <ul className="record-list">
+              {events.map((event) => (
+                <li key={event.id} className="record">
+                  <div className="record__main">
+                    <p className="record__title">{event.title}</p>
+                    <p className="muted">
+                      {event.starts_on} – {event.ends_on}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title="My exam timetable" />
+        <CardBody>
+          {slots.length === 0 ? (
+            <p className="muted">No exam slots.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Subject</th>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Room</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {slots.map((slot) => (
+                    <tr key={slot.id}>
+                      <td>{slot.subject_name}</td>
+                      <td>{slot.exam_date}</td>
+                      <td>
+                        {slot.start_time} – {slot.end_time}
+                      </td>
+                      <td>{slot.room_name ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardBody>
+      </Card>
+    </div>
+  );
+}

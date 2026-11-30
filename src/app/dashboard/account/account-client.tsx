@@ -29,11 +29,9 @@ function initials(member: StaffMemberSummary): string {
 export function AccountClient({
   schoolName,
   email,
-  role,
 }: {
   readonly schoolName: string | null;
   readonly email: string;
-  readonly role: string;
 }) {
   const [member, setMember] = useState<StaffMemberSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,7 +74,32 @@ export function AccountClient({
   }
 
   useEffect(() => {
-    void load();
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch("/api/staff/account", {
+          headers: { Accept: "application/json" },
+        });
+        const body = (await response.json().catch(() => ({}))) as {
+          readonly ok?: boolean;
+          readonly error?: string;
+          readonly member?: StaffMemberSummary;
+        };
+        if (cancelled) return;
+        if (response.ok && body.ok === true && body.member) {
+          setMember(body.member);
+        } else {
+          setError(body.error ?? "Your account could not be loaded.");
+        }
+      } catch {
+        if (!cancelled) setError(NETWORK_MESSAGE);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function openEdit() {

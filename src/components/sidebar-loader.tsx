@@ -22,7 +22,6 @@ export function SidebarLoader() {
           canManageClasses: !!data.canManageClasses,
           canViewSettings: !!data.canViewSettings,
           canViewAttendance: !!data.canViewAttendance,
-          enableAttendance: !!data.enableAttendance,
           canViewResults: !!data.canViewResults,
           canViewData: !!data.canViewData,
           canViewAcademics: !!data.canViewAcademics,
@@ -42,7 +41,9 @@ export function SidebarLoader() {
   if (!props) {
     // Reserve the sidebar's width while the staff context loads so the page
     // content does not jump sideways. The placeholder is decorative only.
-    return <aside className="sidebar sidebar--placeholder" aria-hidden="true" />;
+    return (
+      <aside className="sidebar sidebar--placeholder" aria-hidden="true" />
+    );
   }
   return <Sidebar {...props} />;
 }

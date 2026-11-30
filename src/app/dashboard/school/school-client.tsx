@@ -22,8 +22,7 @@ const NETWORK_MESSAGE =
   "We could not reach the server. Check your connection and try again.";
 
 type PostResult =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly message: string };
+  { readonly ok: true } | { readonly ok: false; readonly message: string };
 
 /** Posts JSON and normalises the API's `{ ok, error }` envelope. */
 async function postJson(url: string, body: unknown): Promise<PostResult> {
@@ -106,7 +105,6 @@ export function SchoolClient({
   const [websiteDraft, setWebsiteDraft] = useState("");
   const [logoUrlDraft, setLogoUrlDraft] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
-  const [enableAttendanceDraft, setEnableAttendanceDraft] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [classes, setClasses] = useState<ClassSummary[] | null>(null);
@@ -120,7 +118,6 @@ export function SchoolClient({
     setOfficialEmailDraft(school.officialEmail ?? "");
     setWebsiteDraft(school.website ?? "");
     setLogoUrlDraft(school.logoUrl ?? null);
-    setEnableAttendanceDraft(school.enableAttendance ?? true);
   }
 
   useEffect(() => {
@@ -188,7 +185,6 @@ export function SchoolClient({
       officialEmail: officialEmailDraft,
       website: websiteDraft,
       logoUrl: logoUrlDraft,
-      enableAttendance: enableAttendanceDraft,
     });
     if (!parsed.ok) {
       setProfileError(parsed.message);
@@ -250,7 +246,6 @@ export function SchoolClient({
       officialEmail: officialEmailDraft,
       website: websiteDraft,
       logoUrl: data.publicUrl,
-      enableAttendance: enableAttendanceDraft,
       headmasterSignatureUrl: profile.headmasterSignatureUrl,
     });
 
@@ -307,9 +302,7 @@ export function SchoolClient({
                       className="school-logo"
                     />
                   ) : (
-                    <div className="school-logo-placeholder">
-                      No logo
-                    </div>
+                    <div className="school-logo-placeholder">No logo</div>
                   )}
                   <label className="btn btn--secondary btn--sm">
                     {uploadingLogo ? "Uploading..." : "Upload logo"}
@@ -350,7 +343,9 @@ export function SchoolClient({
                   label="Physical address"
                   name="physicalAddress"
                   value={physicalAddressDraft}
-                  onChange={(event) => setPhysicalAddressDraft(event.target.value)}
+                  onChange={(event) =>
+                    setPhysicalAddressDraft(event.target.value)
+                  }
                 />
                 <TextField
                   label="Primary phone"
@@ -362,14 +357,18 @@ export function SchoolClient({
                   label="Secondary phone"
                   name="secondaryPhone"
                   value={secondaryPhoneDraft}
-                  onChange={(event) => setSecondaryPhoneDraft(event.target.value)}
+                  onChange={(event) =>
+                    setSecondaryPhoneDraft(event.target.value)
+                  }
                 />
                 <TextField
                   label="Official email"
                   name="officialEmail"
                   type="email"
                   value={officialEmailDraft}
-                  onChange={(event) => setOfficialEmailDraft(event.target.value)}
+                  onChange={(event) =>
+                    setOfficialEmailDraft(event.target.value)
+                  }
                 />
                 <TextField
                   label="Website"
@@ -377,22 +376,6 @@ export function SchoolClient({
                   value={websiteDraft}
                   onChange={(event) => setWebsiteDraft(event.target.value)}
                 />
-                <div className="stack stack--sm">
-                  <label className="cluster" style={{ alignItems: "center" }}>
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      aria-checked={enableAttendanceDraft}
-                      checked={enableAttendanceDraft}
-                      onChange={(event) =>
-                        setEnableAttendanceDraft(event.target.checked)
-                      }
-                      disabled={!canManageSchool || savingProfile}
-                    />
-                    <span>Enable Daily Attendance Module</span>
-                  </label>
-                </div>
-
                 <p className="record__meta">
                   School code: <strong>{profile.code}</strong>
                 </p>
@@ -419,9 +402,15 @@ export function SchoolClient({
             ) : (
               <div
                 className="cluster cluster--wide"
-                style={{ alignItems: "center", justifyContent: "space-between" }}
+                style={{
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}
               >
-                <div className="cluster cluster--wide" style={{ alignItems: "center" }}>
+                <div
+                  className="cluster cluster--wide"
+                  style={{ alignItems: "center" }}
+                >
                   {logoPreview ? (
                     <img
                       src={logoPreview}
@@ -491,9 +480,7 @@ export function SchoolClient({
                 Loading academic levels…
               </p>
             ) : classes.length === 0 ? (
-              <p className="muted">
-                No academic levels have been created yet.
-              </p>
+              <p className="muted">No academic levels have been created yet.</p>
             ) : (
               <ul className="record-list">
                 {classes.map((klass) => (

@@ -20,7 +20,6 @@ export interface SchoolProfile {
   readonly officialEmail: string | null;
   readonly website: string | null;
   readonly logoUrl: string | null;
-  readonly enableAttendance: boolean;
   readonly headmasterSignatureUrl: string | null;
   readonly signOffMode: SignOffMode;
   readonly headmasterName: string | null;

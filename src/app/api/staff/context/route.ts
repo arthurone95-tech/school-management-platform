@@ -50,7 +50,9 @@ export async function GET(): Promise<NextResponse> {
     context.hasPermission("academic.read"),
     context
       .hasPermission("notice.read")
-      .then(async (read) => read || (await context.hasPermission("notice.manage"))),
+      .then(
+        async (read) => read || (await context.hasPermission("notice.manage")),
+      ),
     context.hasPermission("notice.manage"),
     context.hasPermission("audit.read"),
   ]);
@@ -69,7 +71,6 @@ export async function GET(): Promise<NextResponse> {
   return json({
     ok: true,
     schoolName: context.schoolName,
-    enableAttendance: context.enableAttendance,
     role: context.role,
     email: context.email,
     canManageMembers,

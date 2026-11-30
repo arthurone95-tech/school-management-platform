@@ -21,6 +21,40 @@ export function AssessmentModeToggle({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [provisioning, setProvisioning] = useState(false);
+  const [provisionNotice, setProvisionNotice] = useState<string | null>(null);
+  const [classes, setClasses] = useState<Array<{ id: string; name: string; gesLevel: string | null }>>([]);
+  const [levelSavingId, setLevelSavingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (mode !== "ges_standard") return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/staff/classes", {
+          headers: { Accept: "application/json" },
+        });
+        const payload = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          classes?: Array<{ id: string; name: string; gesLevel?: string | null }>;
+        };
+        if (!cancelled && res.ok && payload.ok && payload.classes) {
+          setClasses(
+            payload.classes.map((klass) => ({
+              id: klass.id,
+              name: klass.name,
+              gesLevel: klass.gesLevel ?? null,
+            })),
+          );
+        }
+      } catch {
+        // Leave the list empty; the provision button still works.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [mode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -59,7 +93,39 @@ export function AssessmentModeToggle({
     };
   }, []);
 
+  async function provisionGesClasses() {
+    setProvisioning(true);
+    setProvisionNotice(null);
+    try {
+      const res = await fetch("/api/staff/school/provision-ges-classes", {
+        method: "POST",
+      });
+      const payload = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        inserted?: number;
+        error?: string;
+      };
+      if (res.ok && payload.ok) {
+        setProvisionNotice(
+          `Added ${payload.inserted ?? 0} missing GES classes.`,
+        );
+      } else {
+        setError(payload.error ?? "The GES classes could not be added.");
+      }
+    } catch {
+      setError("The GES classes could not be added.");
+    } finally {
+      setProvisioning(false);
+    }
+  }
+
   async function switchMode(next: Mode) {
+    if (next === "ges_standard") {
+      const confirmed = window.confirm(
+        "This adds the standard classes your school does not have yet. Existing classes are not changed.",
+      );
+      if (!confirmed) return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -75,6 +141,9 @@ export function AssessmentModeToggle({
       };
       if (res.ok && payload.ok && payload.mode) {
         setMode(payload.mode);
+        if (payload.mode === "ges_standard") {
+          await provisionGesClasses();
+        }
       } else {
         setError(payload.error ?? "The assessment mode could not be saved.");
       }
@@ -133,7 +202,98 @@ export function AssessmentModeToggle({
                 : "Custom mode: your school defines its own subjects, grade boundaries and report card layout."}
             </p>
 
-            {mode === "ges_standard" ? <GesFrameworkReference /> : null}
+            {mode === "ges_standard" ? (
+              <>
+                {provisionNotice ? (
+                  <Alert variant="success">{provisionNotice}</Alert>
+                ) : null}
+                <div className="cluster cluster--end">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={provisioning}
+                    onClick={() => void provisionGesClasses()}
+                  >
+                    {provisioning ? "Adding…" : "Add missing GES classes"}
+                  </Button>
+                </div>
+                {classes.some((klass) => !klass.gesLevel) ? (
+                  <Card>
+                    <CardHeader
+                      title="Assign GES levels to existing classes"
+                      description="Classes created before GES was enabled have no level. Set one so their subjects and report cards use the correct template."
+                    />
+                    <CardBody className="stack stack--sm">
+                      {classes
+                        .filter((klass) => !klass.gesLevel)
+                        .map((klass) => (
+                          <div key={klass.id} className="cluster">
+                            <span>{klass.name}</span>
+                            <select
+                              value=""
+                              disabled={levelSavingId === klass.id}
+                              onChange={async (event) => {
+                                const level = event.target.value;
+                                if (!level) return;
+                                setLevelSavingId(klass.id);
+                                try {
+                                  const res = await fetch(
+                                    "/api/staff/classes/update",
+                                    {
+                                      method: "POST",
+                                      headers: {
+                                        "Content-Type": "application/json",
+                                      },
+                                      body: JSON.stringify({
+                                        classId: klass.id,
+                                        gesLevel: level,
+                                      }),
+                                    },
+                                  );
+                                  if (res.ok) {
+                                    setClasses((prev) =>
+                                      prev.map((item) =>
+                                        item.id === klass.id
+                                          ? { ...item, gesLevel: level }
+                                          : item,
+                                      ),
+                                    );
+                                  }
+                                } finally {
+                                  setLevelSavingId(null);
+                                }
+                              }}
+                            >
+                              <option value="">Choose level…</option>
+                              {[
+                                "creche",
+                                "nursery1",
+                                "nursery2",
+                                "kg1",
+                                "kg2",
+                                "basic1",
+                                "basic2",
+                                "basic3",
+                                "basic4",
+                                "basic5",
+                                "basic6",
+                                "jhs1",
+                                "jhs2",
+                                "jhs3",
+                              ].map((level) => (
+                                <option key={level} value={level}>
+                                  {level}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ))}
+                    </CardBody>
+                  </Card>
+                ) : null}
+                <GesFrameworkReference />
+              </>
+            ) : null}
 
             {mode === "custom" && canConfigure ? (
               <div className="cluster cluster--end">

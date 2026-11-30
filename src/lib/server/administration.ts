@@ -58,7 +58,10 @@ function classify(error: unknown): "duplicate" | "invalid" | "other" {
  * is applied. Preserve a configured signature as a drawn signature; otherwise
  * use the stamp so the settings form always has a valid active mode.
  */
-function readSignOffMode(value: unknown, signatureUrl: string | null): SignOffMode {
+function readSignOffMode(
+  value: unknown,
+  signatureUrl: string | null,
+): SignOffMode {
   if (value === "stamp" || value === "draw") return value;
   return signatureUrl ? "draw" : "stamp";
 }
@@ -70,7 +73,7 @@ export async function getSchoolProfile(
   const { data, error } = await supabase
     .from("schools")
     .select(
-      "id, name, code, status, physical_address, primary_phone, secondary_phone, official_email, website, logo_url, enable_attendance, headmaster_signature_url, sign_off_mode, headmaster_name, headmaster_title",
+      "id, name, code, status, physical_address, primary_phone, secondary_phone, official_email, website, logo_url, headmaster_signature_url, sign_off_mode, headmaster_name, headmaster_title",
     )
     .eq("id", schoolId)
     .maybeSingle();
@@ -89,8 +92,8 @@ export async function getSchoolProfile(
     officialEmail: (data.official_email as string | null) ?? null,
     website: (data.website as string | null) ?? null,
     logoUrl: (data.logo_url as string | null) ?? null,
-    enableAttendance: (data.enable_attendance as boolean | null) ?? true,
-    headmasterSignatureUrl: (data.headmaster_signature_url as string | null) ?? null,
+    headmasterSignatureUrl:
+      (data.headmaster_signature_url as string | null) ?? null,
     signOffMode: readSignOffMode(
       data.sign_off_mode,
       (data.headmaster_signature_url as string | null) ?? null,
@@ -118,7 +121,6 @@ export async function updateSchoolProfile(options: {
   readonly officialEmail?: string | null;
   readonly website?: string | null;
   readonly logoUrl?: string | null;
-  readonly enableAttendance?: boolean;
   readonly headmasterSignatureUrl?: string | null;
   readonly signOffMode?: SignOffMode;
   readonly headmasterName?: string | null;
@@ -134,7 +136,6 @@ export async function updateSchoolProfile(options: {
     officialEmail,
     website,
     logoUrl,
-    enableAttendance,
     headmasterSignatureUrl,
     signOffMode,
     headmasterName,
@@ -150,9 +151,6 @@ export async function updateSchoolProfile(options: {
     website,
     logo_url: logoUrl,
   };
-  if (enableAttendance !== undefined) {
-    patch.enable_attendance = enableAttendance;
-  }
   if (headmasterSignatureUrl !== undefined) {
     patch.headmaster_signature_url = headmasterSignatureUrl;
   }
@@ -171,7 +169,7 @@ export async function updateSchoolProfile(options: {
     .update(patch)
     .eq("id", schoolId)
     .select(
-      "id, name, code, status, physical_address, primary_phone, secondary_phone, official_email, website, logo_url, enable_attendance, headmaster_signature_url, sign_off_mode, headmaster_name, headmaster_title",
+      "id, name, code, status, physical_address, primary_phone, secondary_phone, official_email, website, logo_url, headmaster_signature_url, sign_off_mode, headmaster_name, headmaster_title",
     )
     .maybeSingle();
 
@@ -203,14 +201,14 @@ export async function updateSchoolProfile(options: {
       officialEmail: (data.official_email as string | null) ?? null,
       website: (data.website as string | null) ?? null,
       logoUrl: (data.logo_url as string | null) ?? null,
-      enableAttendance: (data.enable_attendance as boolean | null) ?? true,
-      headmasterSignatureUrl: (data.headmaster_signature_url as string | null) ?? null,
-    signOffMode: readSignOffMode(
-      data.sign_off_mode,
-      (data.headmaster_signature_url as string | null) ?? null,
-    ),
-    headmasterName: (data.headmaster_name as string | null) ?? null,
-    headmasterTitle: (data.headmaster_title as string | null) ?? null,
+      headmasterSignatureUrl:
+        (data.headmaster_signature_url as string | null) ?? null,
+      signOffMode: readSignOffMode(
+        data.sign_off_mode,
+        (data.headmaster_signature_url as string | null) ?? null,
+      ),
+      headmasterName: (data.headmaster_name as string | null) ?? null,
+      headmasterTitle: (data.headmaster_title as string | null) ?? null,
     },
   };
 }
@@ -343,6 +341,37 @@ export async function createAcademicYear(input: {
       message: failureMessage(reason, "Academic year"),
     };
   }
+
+  const year = (data as AcademicYearRow).id;
+  const startYear = new Date(input.startsOn).getUTCFullYear();
+  const termDefs = [
+    {
+      name: "Term 1",
+      startsOn: `${startYear}-09-01`,
+      endsOn: `${startYear}-12-18`,
+    },
+    {
+      name: "Term 2",
+      startsOn: `${startYear + 1}-01-05`,
+      endsOn: `${startYear + 1}-03-27`,
+    },
+    {
+      name: "Term 3",
+      startsOn: `${startYear + 1}-04-13`,
+      endsOn: `${startYear + 1}-07-24`,
+    },
+  ];
+  for (const def of termDefs) {
+    await createTerm({
+      supabase: input.supabase,
+      schoolId: input.schoolId,
+      academicYearId: year,
+      name: def.name,
+      startsOn: def.startsOn,
+      endsOn: def.endsOn,
+    });
+  }
+
   return {
     ok: true,
     academicYear: toAcademicYear({ ...(data as AcademicYearRow), terms: [] }),
@@ -467,7 +496,9 @@ export async function createTerm(input: {
       exam_start: input.examStart ?? null,
       exam_end: input.examEnd ?? null,
     })
-    .select("id, name, starts_on, ends_on, is_current, status, vacation_start, vacation_end, exam_start, exam_end")
+    .select(
+      "id, name, starts_on, ends_on, is_current, status, vacation_start, vacation_end, exam_start, exam_end",
+    )
     .maybeSingle();
 
   if (error || !data) {
@@ -537,7 +568,8 @@ export async function updateTerm(input: {
     if (input.status === "ACTIVE") patch.is_current = true;
     if (input.status === "CLOSED") patch.is_current = false;
   }
-  if (input.vacationStart !== undefined) patch.vacation_start = input.vacationStart;
+  if (input.vacationStart !== undefined)
+    patch.vacation_start = input.vacationStart;
   if (input.vacationEnd !== undefined) patch.vacation_end = input.vacationEnd;
   if (input.examStart !== undefined) patch.exam_start = input.examStart;
   if (input.examEnd !== undefined) patch.exam_end = input.examEnd;
@@ -547,7 +579,9 @@ export async function updateTerm(input: {
     .update(patch)
     .eq("id", termId)
     .eq("school_id", schoolId)
-    .select("id, name, starts_on, ends_on, is_current, status, vacation_start, vacation_end, exam_start, exam_end")
+    .select(
+      "id, name, starts_on, ends_on, is_current, status, vacation_start, vacation_end, exam_start, exam_end",
+    )
     .maybeSingle();
 
   if (error) {
@@ -660,7 +694,9 @@ interface AssessmentComponentRow {
   readonly updated_at: string;
 }
 
-function toAssessmentComponent(row: AssessmentComponentRow): AssessmentComponentSummary {
+function toAssessmentComponent(
+  row: AssessmentComponentRow,
+): AssessmentComponentSummary {
   return {
     id: row.id,
     schoolId: row.school_id,
@@ -714,9 +750,16 @@ export async function createAssessmentComponent(input: {
 
   if (error || !data) {
     const reason = classify(error);
-    return { ok: false, reason, message: failureMessage(reason, "Assessment Component") };
+    return {
+      ok: false,
+      reason,
+      message: failureMessage(reason, "Assessment Component"),
+    };
   }
-  return { ok: true, component: toAssessmentComponent(data as AssessmentComponentRow) };
+  return {
+    ok: true,
+    component: toAssessmentComponent(data as AssessmentComponentRow),
+  };
 }
 
 export async function updateAssessmentComponent(input: {
@@ -730,7 +773,8 @@ export async function updateAssessmentComponent(input: {
 }): Promise<AssessmentComponentResult> {
   const patch: Record<string, unknown> = {};
   if (input.name !== undefined) patch.name = input.name;
-  if (input.defaultWeight !== undefined) patch.default_weight = input.defaultWeight;
+  if (input.defaultWeight !== undefined)
+    patch.default_weight = input.defaultWeight;
   if (input.description !== undefined) patch.description = input.description;
   if (input.isActive !== undefined) patch.is_active = input.isActive;
 
@@ -744,12 +788,23 @@ export async function updateAssessmentComponent(input: {
 
   if (error) {
     const reason = classify(error);
-    return { ok: false, reason, message: failureMessage(reason, "Assessment Component") };
+    return {
+      ok: false,
+      reason,
+      message: failureMessage(reason, "Assessment Component"),
+    };
   }
   if (!data) {
-    return { ok: false, reason: "not_found", message: "Assessment component not found." };
+    return {
+      ok: false,
+      reason: "not_found",
+      message: "Assessment component not found.",
+    };
   }
-  return { ok: true, component: toAssessmentComponent(data as AssessmentComponentRow) };
+  return {
+    ok: true,
+    component: toAssessmentComponent(data as AssessmentComponentRow),
+  };
 }
 
 export async function deleteAssessmentComponent(input: {
@@ -767,12 +822,23 @@ export async function deleteAssessmentComponent(input: {
 
   if (error) {
     const reason = classify(error);
-    return { ok: false, reason, message: failureMessage(reason, "Assessment Component") };
+    return {
+      ok: false,
+      reason,
+      message: failureMessage(reason, "Assessment Component"),
+    };
   }
   if (!data) {
-    return { ok: false, reason: "not_found", message: "Assessment component not found." };
+    return {
+      ok: false,
+      reason: "not_found",
+      message: "Assessment component not found.",
+    };
   }
-  return { ok: true, component: toAssessmentComponent(data as AssessmentComponentRow) };
+  return {
+    ok: true,
+    component: toAssessmentComponent(data as AssessmentComponentRow),
+  };
 }
 
 /** Assessment component view types. */
@@ -841,7 +907,8 @@ export async function updateSubject(input: {
   if (input.name !== undefined) patch.name = input.name;
   if (input.code !== undefined) patch.code = input.code;
   if (input.isActive !== undefined) patch.is_active = input.isActive;
-  if (input.isCompulsory !== undefined) patch.is_compulsory = input.isCompulsory;
+  if (input.isCompulsory !== undefined)
+    patch.is_compulsory = input.isCompulsory;
 
   const { data, error } = await input.supabase
     .from("subjects")

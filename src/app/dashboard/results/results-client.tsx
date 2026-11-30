@@ -445,10 +445,35 @@ export function ResultsClient({
           ),
         ),
       ),
-      getJson<unknown>(
-        `/api/staff/reports/confirm?learnerId=${encodeURIComponent(learnerId)}`,
-        "reportCard",
-      ),
+      (async (): Promise<{ ok: true; value: unknown } | ApiFailure> => {
+        try {
+          const response = await fetch("/api/staff/reports/confirm", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ learnerId }),
+          });
+          const payload = (await response.json().catch(() => ({}))) as {
+            readonly ok?: boolean;
+            readonly error?: string;
+            readonly reportCard?: unknown;
+          };
+          if (!response.ok || payload.ok !== true) {
+            return {
+              ok: false,
+              message:
+                typeof payload.error === "string"
+                  ? payload.error
+                  : "The data could not be loaded.",
+            };
+          }
+          if (payload.reportCard === undefined) {
+            return { ok: false, message: "The data could not be loaded." };
+          }
+          return { ok: true, value: payload.reportCard };
+        } catch {
+          return { ok: false, message: NETWORK_MESSAGE };
+        }
+      })(),
     ]);
 
     const failed = sheets.find((result) => !result.ok);

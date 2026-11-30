@@ -8,7 +8,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StatCard, StatGrid } from "@/components/ui/stat";
 import {
   BookOpen,
-  CalendarCheck,
   ClipboardCheck,
   ClipboardList,
   GraduationCap,
@@ -38,20 +37,10 @@ export interface TeacherAssessmentSummary {
   readonly isActive: boolean;
 }
 
-export interface TeacherSessionSummary {
-  readonly id: string;
-  readonly className: string;
-  readonly subjectName: string | null;
-  readonly sessionDate: string;
-  readonly recordedCount: number;
-  readonly isCorrectable: boolean;
-}
-
 export interface TeacherDashboardData {
   readonly classes: readonly TeacherClassSummary[];
   readonly subjects: readonly TeacherSubjectSummary[];
   readonly assessments: readonly TeacherAssessmentSummary[];
-  readonly sessions: readonly TeacherSessionSummary[];
   readonly assessmentMode: "custom" | "ges_standard" | null;
   readonly activeTerm: string | null;
   readonly loadError: string | null;
@@ -62,9 +51,9 @@ export interface TeacherDashboardData {
  *
  * Every figure comes from helpers that run on the signed-in teacher's own
  * session: classes and subjects through the gated `accessible_classes` and
- * `class_subjects` functions, assessments through `can_access_class`, and
- * registers through the attendance session policy. A teacher never receives a
- * school-wide figure here, and no learner personal data is shown.
+ * `class_subjects` functions, and assessments through `can_access_class`.
+ * Attendance lives in its own sidebar tab, not on this screen. A teacher never
+ * receives a school-wide figure here, and no learner personal data is shown.
  */
 export function TeacherDashboard({
   schoolName,
@@ -79,8 +68,8 @@ export function TeacherDashboard({
     0,
   );
   const description = data.activeTerm
-    ? `Your classes, assessments and attendance — ${data.activeTerm}.`
-    : "Your classes, assessments and attendance for today.";
+    ? `Your classes and assessments — ${data.activeTerm}.`
+    : "Your classes and assessments for today.";
 
   return (
     <div className="stack">
@@ -91,29 +80,19 @@ export function TeacherDashboard({
 
       {data.loadError ? (
         <Alert variant="error" role={null}>
-          Some dashboard information could not be loaded. Refresh the page to try
-          again.
+          Some dashboard information could not be loaded. Refresh the page to
+          try again.
         </Alert>
       ) : null}
 
       <StatGrid>
-        <StatCard
-          label="My classes"
-          value={data.classes.length}
-          href="/dashboard/attendance"
-        />
+        <StatCard label="My classes" value={data.classes.length} />
         <StatCard label="My subjects" value={data.subjects.length} />
         <StatCard
           label="Marks to enter"
           value={isGes ? "GES" : pendingMarks}
           hint={isGes ? "use the GES score sheet" : "across recent assessments"}
           href="/dashboard/results"
-        />
-        <StatCard
-          label="Registers today"
-          value={data.sessions.length}
-          hint="recorded"
-          href="/dashboard/attendance"
         />
       </StatGrid>
 
@@ -185,7 +164,10 @@ export function TeacherDashboard({
               title="Your school uses the GES framework"
               description="Open the GES score sheet to enter and review marks for your classes."
               actions={
-                <Link className="btn btn--secondary btn--sm" href="/dashboard/results">
+                <Link
+                  className="btn btn--secondary btn--sm"
+                  href="/dashboard/results"
+                >
                   Open score sheet
                 </Link>
               }
@@ -196,7 +178,10 @@ export function TeacherDashboard({
               title="No recent assessments"
               description="When assessments are created for your classes, they will appear here."
               actions={
-                <Link className="btn btn--secondary btn--sm" href="/dashboard/results">
+                <Link
+                  className="btn btn--secondary btn--sm"
+                  href="/dashboard/results"
+                >
                   View assessments
                 </Link>
               }
@@ -231,54 +216,7 @@ export function TeacherDashboard({
         </CardBody>
       </Card>
 
-      <Card>
-        <CardHeader title="Today's registers" />
-        <CardBody>
-          {data.sessions.length === 0 ? (
-            <EmptyState
-              icon={<CalendarCheck size={20} />}
-              title="No registers recorded today"
-              description="Open the attendance page to create a register for one of your classes."
-              actions={
-                <Link className="btn btn--secondary btn--sm" href="/dashboard/attendance">
-                  Take attendance
-                </Link>
-              }
-            />
-          ) : (
-            <ul className="record-list">
-              {data.sessions.map((session) => (
-                <li key={session.id} className="record">
-                  <div className="record__main">
-                    <span className="record__title">{session.className}</span>
-                    <div className="record__meta">
-                      {session.subjectName ? <span>{session.subjectName}</span> : null}
-                      <span>· {session.recordedCount} learners marked</span>
-                    </div>
-                  </div>
-                  <div className="record__actions">
-                    <Badge
-                      variant={
-                        session.isCorrectable && session.recordedCount > 0
-                          ? "success"
-                          : "pending"
-                      }
-                    >
-                      {session.recordedCount > 0 ? "Recorded" : "Not started"}
-                    </Badge>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardBody>
-      </Card>
-
       <div className="quick-actions">
-        <Link href="/dashboard/attendance" className="quick-action">
-          <CalendarCheck className="quick-action__icon" />
-          <span className="quick-action__label">Take attendance</span>
-        </Link>
         <Link href="/dashboard/results" className="quick-action">
           <ClipboardCheck className="quick-action__icon" />
           <span className="quick-action__label">Enter marks</span>

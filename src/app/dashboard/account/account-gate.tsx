@@ -21,7 +21,6 @@ export async function AccountGate() {
     <AccountClient
       schoolName={context.schoolName}
       email={context.email}
-      role={context.role}
     />
   );
 }

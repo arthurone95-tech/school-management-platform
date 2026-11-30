@@ -9,6 +9,7 @@ export interface ClassSummary {
   readonly id: string;
   readonly name: string;
   readonly isActive: boolean;
+  readonly gesLevel?: string | null;
 }
 
 export interface LearnerSummary {

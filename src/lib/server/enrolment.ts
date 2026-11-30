@@ -129,7 +129,7 @@ export async function listClasses(
 ): Promise<ClassSummary[] | null> {
   let query = supabase
     .from("classes")
-    .select("id, name, is_active")
+    .select("id, name, is_active, ges_level")
     .eq("school_id", schoolId)
     .order("name", { ascending: true });
 
@@ -147,6 +147,7 @@ export async function listClasses(
     id: row.id as string,
     name: row.name as string,
     isActive: row.is_active as boolean,
+    gesLevel: (row.ges_level as string | null) ?? null,
   }));
 }
 
@@ -744,10 +745,16 @@ interface RawClass {
   id: string;
   name: string;
   is_active: boolean;
+  ges_level?: string | null;
 }
 
 function toClassSummary(row: RawClass): ClassSummary {
-  return { id: row.id, name: row.name, isActive: row.is_active };
+  return {
+    id: row.id,
+    name: row.name,
+    isActive: row.is_active,
+    gesLevel: row.ges_level ?? null,
+  };
 }
 
 /** Loads one learner of the school in the shared summary shape. */
@@ -823,7 +830,7 @@ export async function createClass(params: {
   const { data, error } = await supabase
     .from("classes")
     .insert({ school_id: schoolId, name })
-    .select("id, name, is_active")
+    .select("id, name, is_active, ges_level")
     .single<RawClass>();
 
   if (error || !data) {
@@ -854,8 +861,9 @@ export async function updateClass(params: {
   readonly classId: string;
   readonly name?: string;
   readonly isActive?: boolean;
+  readonly gesLevel?: string | null;
 }): Promise<ClassUpdateResult> {
-  const { supabase, schoolId, classId, name, isActive } = params;
+  const { supabase, schoolId, classId, name, isActive, gesLevel } = params;
 
   const classes = await listClasses(supabase, schoolId, {
     includeInactive: true,
@@ -875,6 +883,7 @@ export async function updateClass(params: {
 
   const nextName = name ?? current.name;
   const nextActive = isActive ?? current.isActive;
+  const nextLevel = gesLevel === undefined ? current.gesLevel : gesLevel;
 
   if (name !== undefined) {
     const taken = classes.some(
@@ -893,16 +902,23 @@ export async function updateClass(params: {
 
   // Nothing actually changes: report success without a write, so no empty
   // audit event is appended by the `classes` trigger.
-  if (nextName === current.name && nextActive === current.isActive) {
+  if (
+    nextName === current.name &&
+    nextActive === current.isActive &&
+    nextLevel === current.gesLevel
+  ) {
     return { ok: true, klass: current };
   }
 
-  const patch: { name?: string; is_active?: boolean } = {};
+  const patch: { name?: string; is_active?: boolean; ges_level?: string | null } = {};
   if (name !== undefined) {
     patch.name = nextName;
   }
   if (isActive !== undefined) {
     patch.is_active = nextActive;
+  }
+  if (gesLevel !== undefined) {
+    patch.ges_level = nextLevel;
   }
 
   const { data, error } = await supabase
@@ -910,7 +926,7 @@ export async function updateClass(params: {
     .update(patch)
     .eq("id", classId)
     .eq("school_id", schoolId)
-    .select("id, name, is_active")
+    .select("id, name, is_active, ges_level")
     .maybeSingle<RawClass>();
 
   if (error) {

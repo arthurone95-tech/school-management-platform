@@ -15,7 +15,9 @@ import {
 } from "@/lib/school/ges-calculator";
 import {
   getAssessableSubjectsForClass,
+  getAssessableSubjectsForLevel,
   isEarlyYearsClass,
+  isEarlyYearsLevel,
 } from "@/lib/school/subjects";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -28,6 +30,7 @@ interface ClassRow {
   readonly class_id: string;
   readonly class_name: string;
   readonly is_active: boolean;
+  readonly ges_level: string | null;
 }
 
 interface TermRow {
@@ -85,6 +88,7 @@ export async function listGesClasses(
       id: row.class_id,
       name: row.class_name,
       isActive: row.is_active,
+      gesLevel: row.ges_level,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -228,8 +232,12 @@ export async function getGesSheet(input: {
   }
   const roster = rosterData as RosterRow[];
 
-  const subjectNames = getAssessableSubjectsForClass(klass.name);
-  const earlyYears = isEarlyYearsClass(klass.name);
+  const subjectNames = klass.gesLevel
+    ? getAssessableSubjectsForLevel(klass.gesLevel)
+    : getAssessableSubjectsForClass(klass.name);
+  const earlyYears = klass.gesLevel
+    ? isEarlyYearsLevel(klass.gesLevel)
+    : isEarlyYearsClass(klass.name);
 
   if (earlyYears) {
     const { data: assessmentData, error: assessmentError } = await supabase
@@ -508,9 +516,13 @@ export async function submitGesScores(input: {
       message: failureMessage("not_found", "Term"),
     };
   }
-  const earlyYears = isEarlyYearsClass(klass.name);
+  const earlyYears = klass.gesLevel
+    ? isEarlyYearsLevel(klass.gesLevel)
+    : isEarlyYearsClass(klass.name);
 
-  const official = getAssessableSubjectsForClass(klass.name);
+  const official = klass.gesLevel
+    ? getAssessableSubjectsForLevel(klass.gesLevel)
+    : getAssessableSubjectsForClass(klass.name);
   const officialByKey = new Map(
     official.map((name) => [subjectKey(name), name] as const),
   );
@@ -554,7 +566,9 @@ export async function submitGesScores(input: {
   }
 
   if (earlyYears) {
-    const official = getAssessableSubjectsForClass(klass.name);
+    const official = klass.gesLevel
+      ? getAssessableSubjectsForLevel(klass.gesLevel)
+      : getAssessableSubjectsForClass(klass.name);
     const officialByKey = new Map(
       official.map((name) => [subjectKey(name), name] as const),
     );

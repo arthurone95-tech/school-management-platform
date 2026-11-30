@@ -51,6 +51,9 @@ export async function POST(request: Request): Promise<NextResponse> {
     ...(parsed.value.isActive !== undefined
       ? { isActive: parsed.value.isActive }
       : {}),
+    ...(parsed.value.gesLevel !== undefined
+      ? { gesLevel: parsed.value.gesLevel }
+      : {}),
   });
 
   if (!result.ok) {

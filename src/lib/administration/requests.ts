@@ -105,13 +105,32 @@ function validateTermWindow(
   termStart?: string,
   termEnd?: string,
 ): ParseResult<void> {
-  if (start !== null && start !== undefined && end !== null && end !== undefined && end < start) {
-    return { ok: false, message: `The ${label} end date must be on or after its start date.` };
+  if (
+    start !== null &&
+    start !== undefined &&
+    end !== null &&
+    end !== undefined &&
+    end < start
+  ) {
+    return {
+      ok: false,
+      message: `The ${label} end date must be on or after its start date.`,
+    };
   }
-  if (start !== null && start !== undefined && termStart !== undefined && start < termStart) {
+  if (
+    start !== null &&
+    start !== undefined &&
+    termStart !== undefined &&
+    start < termStart
+  ) {
     return { ok: false, message: `The ${label} cannot start before the term.` };
   }
-  if (end !== null && end !== undefined && termEnd !== undefined && end > termEnd) {
+  if (
+    end !== null &&
+    end !== undefined &&
+    termEnd !== undefined &&
+    end > termEnd
+  ) {
     return { ok: false, message: `The ${label} cannot end after the term.` };
   }
   return { ok: true, value: undefined };
@@ -121,9 +140,7 @@ function validateTermWindow(
 // School profile (area 1)
 // ---------------------------------------------------------------------------
 
-export function parseSchoolProfileUpdateInput(
-  body: unknown,
-): ParseResult<{
+export function parseSchoolProfileUpdateInput(body: unknown): ParseResult<{
   name: string;
   physicalAddress: string | null;
   primaryPhone: string | null;
@@ -131,7 +148,6 @@ export function parseSchoolProfileUpdateInput(
   officialEmail: string | null;
   website: string | null;
   logoUrl: string | null;
-  enableAttendance?: boolean;
   headmasterSignatureUrl?: string | null;
   signOffMode?: SignOffMode;
   headmasterName?: string | null;
@@ -163,17 +179,11 @@ export function parseSchoolProfileUpdateInput(
   }
 
   const officialEmail = optionalText("officialEmail", 120);
-  if (officialEmail !== null && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(officialEmail)) {
+  if (
+    officialEmail !== null &&
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(officialEmail)
+  ) {
     return { ok: false, message: "Enter a valid official email address." };
-  }
-
-  let enableAttendance: boolean | undefined;
-  if (has(body as Record<string, unknown>, "enableAttendance")) {
-    const raw = (body as Record<string, unknown>)["enableAttendance"];
-    if (typeof raw !== "boolean") {
-      return { ok: false, message: "Invalid attendance toggle." };
-    }
-    enableAttendance = raw;
   }
 
   let headmasterSignatureUrl: string | null | undefined;
@@ -198,7 +208,10 @@ export function parseSchoolProfileUpdateInput(
   let signOffMode: SignOffMode | undefined;
   if (has(body as Record<string, unknown>, "signOffMode")) {
     const rawMode = (body as Record<string, unknown>)["signOffMode"];
-    if (typeof rawMode !== "string" || !SIGNOFF_MODES.includes(rawMode as SignOffMode)) {
+    if (
+      typeof rawMode !== "string" ||
+      !SIGNOFF_MODES.includes(rawMode as SignOffMode)
+    ) {
       return { ok: false, message: "Choose a valid sign-off mode." };
     }
     signOffMode = rawMode as SignOffMode;
@@ -224,7 +237,6 @@ export function parseSchoolProfileUpdateInput(
       officialEmail,
       website: optionalText("website", 120),
       logoUrl: optionalText("logoUrl", 500),
-      enableAttendance,
       ...(headmasterSignatureUrl !== undefined
         ? { headmasterSignatureUrl }
         : {}),
@@ -234,7 +246,10 @@ export function parseSchoolProfileUpdateInput(
     },
   };
 
-  function readOptionalTextField(key: string, max: number): string | null | undefined {
+  function readOptionalTextField(
+    key: string,
+    max: number,
+  ): string | null | undefined {
     if (!has(body as Record<string, unknown>, key)) {
       return undefined;
     }
@@ -454,9 +469,17 @@ export function parseTermCreateInput(
     };
   }
 
-  const vacationStart = readOptionalIsoDate(body, "vacationStart", "vacation start date");
+  const vacationStart = readOptionalIsoDate(
+    body,
+    "vacationStart",
+    "vacation start date",
+  );
   if (!vacationStart.ok) return vacationStart;
-  const vacationEnd = readOptionalIsoDate(body, "vacationEnd", "vacation end date");
+  const vacationEnd = readOptionalIsoDate(
+    body,
+    "vacationEnd",
+    "vacation end date",
+  );
   if (!vacationEnd.ok) return vacationEnd;
   const examStart = readOptionalIsoDate(body, "examStart", "exam start date");
   if (!examStart.ok) return examStart;
@@ -487,8 +510,12 @@ export function parseTermCreateInput(
       name,
       startsOn,
       endsOn,
-      ...(vacationStart.value !== undefined ? { vacationStart: vacationStart.value } : {}),
-      ...(vacationEnd.value !== undefined ? { vacationEnd: vacationEnd.value } : {}),
+      ...(vacationStart.value !== undefined
+        ? { vacationStart: vacationStart.value }
+        : {}),
+      ...(vacationEnd.value !== undefined
+        ? { vacationEnd: vacationEnd.value }
+        : {}),
       ...(examStart.value !== undefined ? { examStart: examStart.value } : {}),
       ...(examEnd.value !== undefined ? { examEnd: examEnd.value } : {}),
     },
@@ -567,16 +594,25 @@ export function parseTermUpdateInput(
     value.isCurrent = raw;
   }
 
-  const vacationStart = readOptionalIsoDate(body, "vacationStart", "vacation start date");
+  const vacationStart = readOptionalIsoDate(
+    body,
+    "vacationStart",
+    "vacation start date",
+  );
   if (!vacationStart.ok) return vacationStart;
-  const vacationEnd = readOptionalIsoDate(body, "vacationEnd", "vacation end date");
+  const vacationEnd = readOptionalIsoDate(
+    body,
+    "vacationEnd",
+    "vacation end date",
+  );
   if (!vacationEnd.ok) return vacationEnd;
   const examStart = readOptionalIsoDate(body, "examStart", "exam start date");
   if (!examStart.ok) return examStart;
   const examEnd = readOptionalIsoDate(body, "examEnd", "exam end date");
   if (!examEnd.ok) return examEnd;
 
-  if (vacationStart.value !== undefined) value.vacationStart = vacationStart.value;
+  if (vacationStart.value !== undefined)
+    value.vacationStart = vacationStart.value;
   if (vacationEnd.value !== undefined) value.vacationEnd = vacationEnd.value;
   if (examStart.value !== undefined) value.examStart = examStart.value;
   if (examEnd.value !== undefined) value.examEnd = examEnd.value;
@@ -894,9 +930,7 @@ function readNullableId(
 // Academic events
 // ---------------------------------------------------------------------------
 
-export function parseAcademicEventCreateInput(
-  body: unknown,
-): ParseResult<{
+export function parseAcademicEventCreateInput(body: unknown): ParseResult<{
   termId: string | null;
   title: string;
   description: string | null;
@@ -922,7 +956,10 @@ export function parseAcademicEventCreateInput(
   const titleRaw = readString(body, "title");
   const title = titleRaw === null ? null : titleRaw.trim();
   if (title === null || title.length < 1 || title.length > 120) {
-    return { ok: false, message: "Enter an event title of 1 to 120 characters." };
+    return {
+      ok: false,
+      message: "Enter an event title of 1 to 120 characters.",
+    };
   }
 
   function optText(key: string, max: number): string | null {
@@ -937,9 +974,15 @@ export function parseAcademicEventCreateInput(
 
   const eventType = readString(body, "eventType") ?? "GENERAL";
   if (
-    !["GENERAL", "HOLIDAY", "EXAM", "MEETING", "SPORTS", "CULTURAL", "OTHER"].includes(
-      eventType,
-    )
+    ![
+      "GENERAL",
+      "HOLIDAY",
+      "EXAM",
+      "MEETING",
+      "SPORTS",
+      "CULTURAL",
+      "OTHER",
+    ].includes(eventType)
   ) {
     return { ok: false, message: "Invalid event type." };
   }
@@ -966,9 +1009,7 @@ export function parseAcademicEventCreateInput(
 // Exam schedules
 // ---------------------------------------------------------------------------
 
-export function parseExamScheduleCreateInput(
-  body: unknown,
-): ParseResult<{
+export function parseExamScheduleCreateInput(body: unknown): ParseResult<{
   termId: string;
   name: string;
   startsOn: string;
@@ -986,7 +1027,10 @@ export function parseExamScheduleCreateInput(
   const nameRaw = readString(body, "name");
   const name = nameRaw === null ? null : nameRaw.trim();
   if (name === null || name.length < 1 || name.length > 120) {
-    return { ok: false, message: "Enter an exam schedule name of 1 to 120 characters." };
+    return {
+      ok: false,
+      message: "Enter an exam schedule name of 1 to 120 characters.",
+    };
   }
 
   const startsOn = readString(body, "startsOn");
@@ -1011,9 +1055,7 @@ export function parseExamScheduleCreateInput(
 // Exam timetable slots
 // ---------------------------------------------------------------------------
 
-export function parseExamTimetableSlotCreateInput(
-  body: unknown,
-): ParseResult<{
+export function parseExamTimetableSlotCreateInput(body: unknown): ParseResult<{
   examScheduleId: string;
   subjectId: string;
   classId: string;
@@ -1028,7 +1070,10 @@ export function parseExamTimetableSlotCreateInput(
   }
 
   const examScheduleIdRaw = readString(body, "examScheduleId");
-  if (examScheduleIdRaw === null || !UUID_PATTERN.test(examScheduleIdRaw.trim())) {
+  if (
+    examScheduleIdRaw === null ||
+    !UUID_PATTERN.test(examScheduleIdRaw.trim())
+  ) {
     return { ok: false, message: "Choose an exam schedule." };
   }
 
@@ -1073,10 +1118,15 @@ export function parseExamTimetableSlotCreateInput(
   const supervisorId =
     supervisorIdRaw === null || supervisorIdRaw === undefined
       ? null
-      : typeof supervisorIdRaw === "string" && UUID_PATTERN.test(supervisorIdRaw.trim())
+      : typeof supervisorIdRaw === "string" &&
+          UUID_PATTERN.test(supervisorIdRaw.trim())
         ? supervisorIdRaw.trim()
         : null;
-  if (supervisorIdRaw !== null && supervisorIdRaw !== undefined && supervisorId === null) {
+  if (
+    supervisorIdRaw !== null &&
+    supervisorIdRaw !== undefined &&
+    supervisorId === null
+  ) {
     return { ok: false, message: "Invalid supervisor." };
   }
 
@@ -1161,10 +1211,7 @@ export function parseExamTimetableSlotUpdateInput(
     const raw = body["supervisorId"];
     if (raw === null || raw === undefined || raw === "") {
       value.supervisorId = null;
-    } else if (
-      typeof raw === "string" &&
-      UUID_PATTERN.test(raw.trim())
-    ) {
+    } else if (typeof raw === "string" && UUID_PATTERN.test(raw.trim())) {
       value.supervisorId = raw.trim();
     } else {
       return { ok: false, message: "Invalid supervisor." };
@@ -1178,7 +1225,10 @@ export function parseExamTimetableSlotUpdateInput(
     } else if (raw.trim().length <= 80) {
       value.roomName = raw.trim();
     } else {
-      return { ok: false, message: "A room name can be at most 80 characters." };
+      return {
+        ok: false,
+        message: "A room name can be at most 80 characters.",
+      };
     }
   }
 

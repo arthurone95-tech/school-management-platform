@@ -31,6 +31,7 @@ export async function AssessmentGate() {
     canManageGrading,
     canReadClasses,
     canManageClasses,
+    canManageSchool,
   ] = await Promise.all([
     context.hasPermission("subject.read"),
     context.hasPermission("subject.manage"),
@@ -38,6 +39,7 @@ export async function AssessmentGate() {
     context.hasPermission("grade.manage"),
     context.hasPermission("class.read"),
     context.hasPermission("class.manage"),
+    context.hasPermission("school.manage"),
   ]);
 
   return (
@@ -48,6 +50,7 @@ export async function AssessmentGate() {
       canManageGrading={canManageGrading}
       canReadClasses={canReadClasses}
       canManageClasses={canManageClasses}
+      canManageSchool={canManageSchool}
     />
   );
 }

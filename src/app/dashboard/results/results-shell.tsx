@@ -8,10 +8,9 @@ import { ResultsClient } from "./results-client";
 /**
  * Chooses the results experience for the school's active assessment framework.
  *
- * The two modes are intentionally separate screens. A GES school gets the
- * official 50 + 50 subject sheet and terminal report card; a custom school gets
- * the existing assessment/grade-band workspace. The APIs enforce the same
- * separation, so this is presentation routing rather than the authorization
+ * Both modes now share the same entry sheet and terminal report card. The API
+ * selects the correct calculator and storage shape from the school's active
+ * framework, so this is presentation routing rather than the authorization
  * boundary.
  */
 export function ResultsShell({
@@ -35,11 +34,14 @@ export function ResultsShell({
   readonly canReadReport: boolean;
   readonly canExportReport: boolean;
 }) {
-  if (assessmentMode === "ges_standard") {
+  if (assessmentMode === "ges_standard" || assessmentMode === "custom") {
     return (
       <GesResults
+        assessmentMode={assessmentMode}
         schoolName={schoolName}
         canReadAssessments={canReadAssessments}
+        canReadReport={canReadReport}
+        canExportReport={canExportReport}
       />
     );
   }

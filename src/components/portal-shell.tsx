@@ -3,18 +3,60 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen, ClipboardList, Menu, User, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+
+import { SidebarAccount } from "@/components/sidebar-account";
+
+interface PortalAccountSummary {
+  readonly name: string;
+  readonly email: string;
+}
 
 /**
- * Minimal student-portal shell. Authentication pages keep their own centred
- * layout; signed-in portal pages share one navigation entry for the Notice
- * Board alongside the learner's home and account.
+ * Student-portal shell. Authentication pages keep their own centred layout;
+ * signed-in portal pages share navigation for the Notice Board alongside the
+ * learner's home and account, plus the common account footer.
  */
 export function PortalShell({ children }: { readonly children: ReactNode }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [account, setAccount] = useState<PortalAccountSummary | null>(null);
   const isAuthPage =
     pathname === "/portal/sign-in" || pathname === "/portal/activate";
+
+  useEffect(() => {
+    if (isAuthPage) return;
+    let cancelled = false;
+    fetch("/api/portal/account", { headers: { Accept: "application/json" } })
+      .then((response) => response.json())
+      .then(
+        (data: {
+          ok?: boolean;
+          learner?: {
+            firstName?: string;
+            lastName?: string;
+            studentEmail?: string | null;
+            username?: string;
+          };
+        }) => {
+          if (cancelled || !data?.ok || !data.learner) return;
+          const name = [data.learner.firstName, data.learner.lastName]
+            .filter(Boolean)
+            .join(" ")
+            .trim();
+          setAccount({
+            name,
+            email: data.learner.studentEmail ?? data.learner.username ?? "",
+          });
+        },
+      )
+      .catch(() => {
+        // Keep the generic label when the account cannot be loaded.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthPage]);
 
   if (isAuthPage) {
     return <>{children}</>;
@@ -72,6 +114,16 @@ export function PortalShell({ children }: { readonly children: ReactNode }) {
             );
           })}
         </nav>
+        <div className="sidebar__footer">
+          <SidebarAccount
+            name={account?.name ?? "Student"}
+            email={account?.email ?? ""}
+            roleLabel="Student"
+            accountHref="/portal/account"
+            signOutHref="/api/staff/sign-out"
+            signInHref="/portal/sign-in"
+          />
+        </div>
       </aside>
       <div className="app-main">{children}</div>
     </div>

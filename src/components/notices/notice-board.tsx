@@ -8,10 +8,11 @@ import {
   type ReactNode,
 } from "react";
 
+import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Modal } from "@/components/ui/modal";
@@ -350,6 +351,69 @@ export function NoticeBoard({
     }
   }
 
+  async function changeNoticeStatus(notice: NoticeItem, status: NoticeStatus) {
+    if (!canManage || notice.status === status) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/staff/notices/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestBody({ ...formFromNotice(notice), status })),
+      });
+      const body = (await response.json().catch(() => ({}))) as {
+        readonly ok?: boolean;
+        readonly error?: string;
+      };
+      if (!response.ok || body.ok !== true) {
+        setError(body.error ?? "The notice status could not be changed.");
+        return;
+      }
+      setDetail(null);
+      setSuccess(status === "published" ? "Notice published." : "Notice archived.");
+      setRefreshTick((value) => value + 1);
+    } catch {
+      setError(NETWORK_MESSAGE);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function noticeActions(notice: NoticeItem): ActionMenuItem[] {
+    const items: ActionMenuItem[] = [
+      { label: "View details", onSelect: () => setDetail(notice) },
+    ];
+    if (!canManage) return items;
+    items.push(
+      {
+        label: "Edit",
+        disabled: saving,
+        onSelect: () => {
+          setForm(formFromNotice(notice));
+          setFormError(null);
+        },
+      },
+      notice.status === "published"
+        ? {
+            label: "Archive",
+            disabled: saving,
+            onSelect: () => void changeNoticeStatus(notice, "archived"),
+          }
+        : {
+            label: "Publish",
+            disabled: saving,
+            onSelect: () => void changeNoticeStatus(notice, "published"),
+          },
+      {
+        label: "Delete",
+        tone: "danger",
+        disabled: saving,
+        onSelect: () => setDeleting(notice),
+      },
+    );
+    return items;
+  }
+
   async function uploadAttachment(file: File) {
     if (!form) return;
     setUploading(true);
@@ -469,92 +533,84 @@ export function NoticeBoard({
             }
           />
         ) : (
-          <div className="notice-grid">
-            {currentlyShown.map((notice) => (
-              <Card key={notice.id} className={`notice-card notice-card--${notice.category}`}>
-                {notice.attachmentContentType?.startsWith("image/") && notice.attachmentUrl ? (
-                  <img
-                    className="notice-card__image"
-                    src={notice.attachmentUrl}
-                    alt=""
-                  />
-                ) : null}
-                <CardHeader
-                  title={notice.title}
-                  description={formatCalendarDate(notice.publishedOn)}
-                  actions={
-                    <>
-                      {canManage ? (
-                        <Badge variant={STATUS_VARIANTS[notice.status]}>
-                          {STATUS_LABELS[notice.status]}
-                        </Badge>
-                      ) : null}
-                      {notice.priority !== "normal" ? (
-                        <Badge variant={notice.priority === "urgent" ? "danger" : "warning"}>
-                          {PRIORITY_LABELS[notice.priority]}
-                        </Badge>
-                      ) : null}
-                    </>
-                  }
-                />
-                <CardBody>
-                  <p className="notice-card__description">{notice.description}</p>
-                  <dl className="notice-card__meta">
-                    <div>
-                      <dt>Audience</dt>
-                      <dd>{audienceLabel(notice, classes)}</dd>
+          <div className="notice-list">
+            {currentlyShown.map((notice) => {
+              const hasImage = Boolean(
+                notice.attachmentUrl &&
+                  notice.attachmentContentType?.startsWith("image/"),
+              );
+              const audience = audienceLabel(notice, classes);
+              const dateRange = `${formatCalendarDate(notice.startsOn, "—")} – ${formatCalendarDate(notice.endsOn, "—")}`;
+              return (
+                <Card
+                  key={notice.id}
+                  className={`notice-row notice-row--${notice.category}${
+                    hasImage ? " notice-row--with-image" : ""
+                  }`}
+                >
+                  <div className="notice-row__layout">
+                    {hasImage ? (
+                      <img
+                        className="notice-row__image"
+                        src={notice.attachmentUrl ?? ""}
+                        alt=""
+                      />
+                    ) : null}
+                    <div className="notice-row__main">
+                      <div className="notice-row__heading">
+                        <h2 className="notice-row__title">{notice.title}</h2>
+                        <time className="notice-row__date" dateTime={notice.publishedOn}>
+                          {formatCalendarDate(notice.publishedOn)}
+                        </time>
+                        {canManage ? (
+                          <Badge variant={STATUS_VARIANTS[notice.status]}>
+                            {STATUS_LABELS[notice.status]}
+                          </Badge>
+                        ) : null}
+                        {notice.priority !== "normal" ? (
+                          <Badge
+                            variant={notice.priority === "urgent" ? "danger" : "warning"}
+                          >
+                            {PRIORITY_LABELS[notice.priority]}
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <p className="notice-row__description">{notice.description}</p>
+                      <dl className="notice-row__meta">
+                        <div>
+                          <dt>Audience</dt>
+                          <dd title={audience}>{audience}</dd>
+                        </div>
+                        {notice.startsOn || notice.endsOn ? (
+                          <div>
+                            <dt>Dates</dt>
+                            <dd title={dateRange}>{dateRange}</dd>
+                          </div>
+                        ) : null}
+                        {notice.venue ? (
+                          <div>
+                            <dt>Venue</dt>
+                            <dd title={notice.venue}>{notice.venue}</dd>
+                          </div>
+                        ) : null}
+                        {notice.rsvpRequired ? (
+                          <div>
+                            <dt>RSVP</dt>
+                            <dd>Required</dd>
+                          </div>
+                        ) : null}
+                      </dl>
                     </div>
-                    {(notice.startsOn || notice.endsOn) && (
-                      <div>
-                        <dt>Dates</dt>
-                        <dd>
-                          {formatCalendarDate(notice.startsOn, "—")} –{" "}
-                          {formatCalendarDate(notice.endsOn, "—")}
-                        </dd>
-                      </div>
-                    )}
-                    {notice.venue ? (
-                      <div>
-                        <dt>Venue</dt>
-                        <dd>{notice.venue}</dd>
-                      </div>
-                    ) : null}
-                    {notice.rsvpRequired ? (
-                      <div>
-                        <dt>RSVP</dt>
-                        <dd>Required</dd>
-                      </div>
-                    ) : null}
-                  </dl>
-                  <div className="cluster cluster--tight">
-                    <Button variant="secondary" size="sm" onClick={() => setDetail(notice)}>
-                      View details
-                    </Button>
-                    {canManage ? (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setForm(formFromNotice(notice));
-                            setFormError(null);
-                          }}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setDeleting(notice)}
-                        >
-                          Delete
-                        </Button>
-                      </>
-                    ) : null}
+                    <div className="notice-row__actions">
+                      <ActionMenu
+                        label={`Actions for ${notice.title}`}
+                        items={noticeActions(notice)}
+                      />
+                    </div>
                   </div>
-                </CardBody>
-              </Card>
-            ))}
+                </Card>
+              );
+            })}
           </div>
         )}
       </div>

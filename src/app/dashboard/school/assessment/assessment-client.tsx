@@ -99,6 +99,7 @@ export function AssessmentClient({
   canManageGrading,
   canReadClasses,
   canManageClasses,
+  canManageSchool,
 }: {
   readonly canReadSubjects: boolean;
   readonly canManageSubjects: boolean;
@@ -106,6 +107,7 @@ export function AssessmentClient({
   readonly canManageGrading: boolean;
   readonly canReadClasses: boolean;
   readonly canManageClasses: boolean;
+  readonly canManageSchool: boolean;
 }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [modeError, setModeError] = useState<string | null>(null);
@@ -857,7 +859,7 @@ export function AssessmentClient({
             <Card>
               <CardHeader
                 title="Assessment components"
-                description="Components configured for the school. Existing weights are shown for reference only; changing weighting rules requires an approved grading decision."
+                description="Components configured for the school. Edit weights in the guided draft and activate a version to make them effective."
                 actions={
                   <Button
                     variant="secondary"

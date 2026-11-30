@@ -599,7 +599,8 @@ a {
   flex-direction: column;
   width: 240px;
   height: 100vh;
-  overflow-y: auto;
+  /* Only the navigation region scrolls; header and footer stay in place. */
+  overflow: hidden;
   background: var(--surface);
   border-right: 1px solid var(--border);
   transition: width 0.15s ease;
@@ -616,6 +617,7 @@ body.sidebar-collapsed .sidebar,
 
 .sidebar__top {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem;
@@ -668,6 +670,9 @@ body.sidebar-collapsed .sidebar,
   gap: 0.25rem;
   padding: 0.75rem;
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .sidebar__link {
@@ -744,15 +749,18 @@ body.sidebar-collapsed .sidebar,
 }
 
 .sidebar__footer {
-  padding: 0.75rem;
+  flex: 0 0 auto;
+  padding: 0.5rem 0.75rem;
   border-top: 1px solid var(--border);
 }
 
 .sidebar__soon {
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
   gap: 0.25rem;
-  padding: 0.5rem 0.75rem;
+  /* Now rendered inside the scrollable nav, so the nav padding applies. */
+  padding: 0;
 }
 
 .sidebar__section-label {
@@ -2201,9 +2209,9 @@ body.sidebar-collapsed .modal-backdrop--right {
 .sidebar__account-button {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: 0.5rem;
   width: 100%;
-  padding: 0.5rem;
+  padding: 0.375rem 0.5rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -2221,12 +2229,12 @@ body.sidebar-collapsed .modal-backdrop--right {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 2rem;
-  height: 2rem;
+  width: 1.75rem;
+  height: 1.75rem;
   border-radius: 999px;
   background: var(--primary);
   color: var(--primary-foreground, #fff);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
@@ -2269,11 +2277,14 @@ body.sidebar-collapsed .modal-backdrop--right {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  max-height: calc(100vh - 1rem);
+  overflow-y: auto;
   padding: 0.5rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-md, 0.5rem);
   background: var(--surface);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  z-index: 1000;
 }
 
 .sidebar__account-menu-header {
@@ -2393,38 +2404,71 @@ body.sidebar-collapsed .sidebar__account-caret {
   border-color: #047857;
 }
 
-.notice-grid {
+.notice-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-  gap: 1rem;
+  gap: 0.625rem;
 }
 
-.notice-card {
-  overflow: hidden;
-  border-top: 3px solid var(--notice-accent, var(--primary));
+.notice-row {
+  border-left: 4px solid var(--notice-accent, var(--primary));
 }
 
-.notice-card--news {
+.notice-row--news {
   --notice-accent: #1d4ed8;
 }
 
-.notice-card--announcement {
+.notice-row--announcement {
   --notice-accent: #b45309;
 }
 
-.notice-card--event {
+.notice-row--event {
   --notice-accent: #047857;
 }
 
-.notice-card__image {
+.notice-row__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.875rem 1rem;
+}
+
+.notice-row--with-image .notice-row__layout {
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+}
+
+.notice-row__image {
   display: block;
-  width: 100%;
-  height: 10rem;
+  width: 6.5rem;
+  height: 6.5rem;
+  border-radius: var(--radius-sm, 0.5rem);
   object-fit: cover;
   background: var(--surface-muted);
 }
 
-.notice-card__description,
+.notice-row__main {
+  min-width: 0;
+}
+
+.notice-row__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.5rem;
+}
+
+.notice-row__title {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.notice-row__date {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+.notice-row__description,
 .notice-detail__description {
   margin: 0;
   font-size: 0.9375rem;
@@ -2433,34 +2477,46 @@ body.sidebar-collapsed .sidebar__account-caret {
   white-space: pre-wrap;
 }
 
-.notice-card__description {
+.notice-row__description {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
 }
 
-.notice-card__meta {
-  display: grid;
-  gap: 0.375rem;
-  margin: 0.875rem 0;
+.notice-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.875rem;
+  margin: 0.375rem 0 0;
 }
 
-.notice-card__meta div {
-  display: grid;
-  grid-template-columns: minmax(5.5rem, auto) minmax(0, 1fr);
-  gap: 0.5rem;
+.notice-row__meta div {
+  display: flex;
+  min-width: 0;
+  gap: 0.3rem;
   font-size: 0.8125rem;
 }
 
-.notice-card__meta dt {
+.notice-row__meta dt {
   font-weight: 600;
   color: var(--muted-foreground);
+  white-space: nowrap;
 }
 
-.notice-card__meta dd {
+.notice-row__meta dd {
+  min-width: 0;
+  max-width: 22rem;
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notice-row__actions {
+  align-self: center;
 }
 
 .form-grid {
@@ -2502,7 +2558,31 @@ body.sidebar-collapsed .sidebar__account-caret {
 }
 
 @media (max-width: 48rem) {
-  .notice-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .notice-row__layout {
+    gap: 0.625rem;
+    padding: 0.75rem;
+  }
+
+  .notice-row--with-image .notice-row__layout {
+    grid-template-columns: 4.75rem minmax(0, 1fr) auto;
+  }
+
+  .notice-row__image {
+    width: 4.75rem;
+    height: 4.75rem;
+  }
+
+  .notice-row__meta dd {
+    max-width: 14rem;
+  }
+}
+
+@media (max-width: 30rem) {
+  .notice-row__description {
+    -webkit-line-clamp: 1;
+  }
+
+  .notice-row__meta div:nth-child(n + 3) {
+    display: none;
   }
 }

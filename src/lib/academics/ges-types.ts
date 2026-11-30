@@ -13,6 +13,7 @@ export interface GesClassOption {
   readonly id: string;
   readonly name: string;
   readonly isActive: boolean;
+  readonly gesLevel?: string | null;
 }
 
 export interface GesTermOption {
@@ -67,6 +68,8 @@ export interface GesSheet {
   readonly subjects: readonly string[];
   readonly learners: readonly GesLearnerResult[];
   readonly isEditable: boolean;
+  /** Optional per-column score ceilings; GES defaults to 50. */
+  readonly scoreMaxima?: Readonly<Record<string, number>>;
 }
 
 export interface GesOptionsResponse {

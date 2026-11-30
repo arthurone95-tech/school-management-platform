@@ -1,20 +1,20 @@
 # School Management Platform — Immediate Launch Tasks (AGENT_NOW.md)
 
 **Target:** Prepare system for live school onboarding, testing, and terminal report generation.  
-**Focus:** Core attendance toggles, terminal report workflow, headmaster sign-off, report card printing, fee summaries, and basic profile health fields.
+**Focus:** Attendance available to every school, terminal report workflow, headmaster sign-off, report card printing, fee summaries, and basic profile health fields.
 
 ---
 
 ## Task Breakdown
 
-### 1. Attendance Module Toggle (School Settings)
-- **Database / API:**
-  - Add `enable_attendance` boolean (default `true`) to `schools` settings.
-  - Expose in `/api/staff/school/update` and school context resolution.
-- **Frontend UI:**
-  - Add toggle switch in School Settings: "Enable Daily Attendance Module".
-  - When toggled OFF, hide attendance from sidebar navigation and disable attendance routes for that school.
-  - When toggled ON, enable daily class attendance registers.
+### 1. Attendance Available to Every School (toggle removed)
+- Attendance is no longer an optional module controlled by a school setting. The
+  "Enable Daily Attendance Module" switch, its school-profile field, and the
+  route/sidebar gates that read `enable_attendance` have been removed.
+- Teachers always have an Attendance tab in the sidebar. It opens the dedicated
+  `/dashboard/attendance` page, where the register workflow runs.
+- The unused `schools.enable_attendance` column has been left in the database;
+  removing it would be a separate, reviewed migration.
 
 ### 2. Terminal Report Card & Headmaster Sign-off Workflow
 - **Teacher Workflow:**

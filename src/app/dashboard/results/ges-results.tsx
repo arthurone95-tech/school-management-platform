@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { SelectField, TextField } from "@/components/ui/form";
 import { TerminalReportCard } from "@/components/reports/TerminalReportCard";
+import type { TermReport } from "@/lib/server/term-report";
 import type {
   GesClassOption,
   GesLearnerResult,
@@ -80,17 +81,19 @@ async function readResponse<T>(
 }
 
 async function loadOptions(
+  mode: "ges_standard" | "custom",
   classId: string,
   termId: string,
 ): Promise<OptionsPayload | ApiFailure> {
   const params = new URLSearchParams();
   if (classId) params.set("classId", classId);
   if (termId) params.set("termId", termId);
+  const endpoint = mode === "custom" ? "/api/staff/results/custom" : "/api/staff/results/ges";
 
   let response: Response;
   try {
     response = await fetch(
-      `/api/staff/results/ges${params.size > 0 ? `?${params.toString()}` : ""}`,
+      `${endpoint}${params.size > 0 ? `?${params.toString()}` : ""}`,
       { headers: { Accept: "application/json" } },
     );
   } catch {
@@ -99,10 +102,15 @@ async function loadOptions(
   return readResponse<OptionsPayload>(response);
 }
 
-async function saveScores(body: unknown): Promise<SavePayload | ApiFailure> {
+async function saveScores(
+  mode: "ges_standard" | "custom",
+  body: unknown,
+): Promise<SavePayload | ApiFailure> {
   let response: Response;
   try {
-    response = await fetch("/api/staff/results/ges", {
+    response = await fetch(
+      mode === "custom" ? "/api/staff/results/custom" : "/api/staff/results/ges",
+      {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -140,13 +148,47 @@ function draftFor(learner: GesLearnerResult): ScoreDraft {
   return draft;
 }
 
+async function saveReportDetails(body: unknown): Promise<{ ok: true } | ApiFailure> {
+  let response: Response;
+  try {
+    response = await fetch("/api/staff/results/ges/report", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return { ok: false, error: NETWORK_MESSAGE };
+  }
+  const payload = (await response.json().catch(() => ({}))) as {
+    readonly ok?: boolean;
+    readonly error?: string;
+  };
+  if (!response.ok || payload.ok !== true) {
+    return {
+      ok: false,
+      error:
+        typeof payload.error === "string"
+          ? payload.error
+          : "The report details could not be saved.",
+    };
+  }
+  return { ok: true };
+}
+
 export function GesResults({
+  assessmentMode,
   schoolName,
   canReadAssessments,
+  canReadReport = false,
+  canExportReport = false,
 }: {
+  readonly assessmentMode: "ges_standard" | "custom";
   readonly schoolName: string | null;
   readonly canReadAssessments: boolean;
+  readonly canReadReport?: boolean;
+  readonly canExportReport?: boolean;
 }) {
+  const isCustom = assessmentMode === "custom";
   const [classes, setClasses] = useState<readonly GesClassOption[]>([]);
   const [terms, setTerms] = useState<readonly GesTermOption[]>([]);
   const [classId, setClassId] = useState("");
@@ -163,17 +205,105 @@ export function GesResults({
   const [reportLearnerId, setReportLearnerId] = useState("");
   const [reportSignOff, setReportSignOff] =
     useState<ReportCardSignOffSnapshot | null>(null);
+  const [reportDetails, setReportDetails] = useState({
+    conduct: "",
+    attitude: "",
+    interest: "",
+    teacherRemarks: "",
+    promotionDecision: "",
+    nextTermBegins: "",
+    attendancePresent: "",
+    attendanceTotal: "",
+    feeArrears: "",
+    nextTermFee: "",
+    totalBalance: "",
+  });
+  const [reportDetailsSaving, setReportDetailsSaving] = useState(false);
+  const [reportDetailsError, setReportDetailsError] = useState<string | null>(null);
+  const [reportDetailsNotice, setReportDetailsNotice] = useState<string | null>(null);
+  const [reportCards, setReportCards] = useState<Array<Record<string, unknown>>>([]);
+  const [rcLoading, setRcLoading] = useState(false);
+  const [rcClassId, setRcClassId] = useState("");
+  const [rcTermId, setRcTermId] = useState("");
+  const [rcStatus, setRcStatus] = useState("");
+  const [rcSearch, setRcSearch] = useState("");
+  const [rcViewLearnerId, setRcViewLearnerId] = useState("");
+  const [rcViewTermId, setRcViewTermId] = useState("");
+  const [rcReport, setRcReport] = useState<TermReport | null>(null);
   const [draft, setDraft] = useState<ScoreDraft>({});
   const [rubricDraft, setRubricDraft] = useState<Record<string, GesRubric | null>>({});
   const [draftError, setDraftError] = useState<string | null>(null);
 
   const initialisedTerm = useRef(false);
 
+  const loadReportCards = useCallback(async () => {
+    if (!canReadReport) return;
+    setRcLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (rcClassId) params.set("classId", rcClassId);
+      if (rcTermId) params.set("termId", rcTermId);
+      if (rcStatus) params.set("status", rcStatus);
+      if (rcSearch) params.set("search", rcSearch);
+      const response = await fetch(`/api/staff/reports/cards?${params.toString()}`, {
+        headers: { Accept: "application/json" },
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        reportCards?: Array<Record<string, unknown>>;
+      };
+      if (response.ok && payload.ok && payload.reportCards) {
+        setReportCards(payload.reportCards);
+      } else {
+        setReportCards([]);
+      }
+    } catch {
+      setReportCards([]);
+    } finally {
+      setRcLoading(false);
+    }
+  }, [canReadReport, rcClassId, rcTermId, rcStatus, rcSearch]);
+
+  useEffect(() => {
+    if (!canReadReport) return;
+    void (async () => {
+      await loadReportCards();
+    })();
+  }, [canReadReport, loadReportCards]);
+
+  useEffect(() => {
+    if (!rcViewLearnerId || !rcViewTermId) {
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch("/api/staff/reports/card", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ learnerId: rcViewLearnerId, termId: rcViewTermId }),
+        });
+        const payload = (await response.json().catch(() => ({}))) as {
+          ok?: boolean;
+          report?: TermReport;
+        };
+        if (!cancelled && response.ok && payload.ok && payload.report) {
+          setRcReport(payload.report);
+        }
+      } catch {
+        // ignore
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [rcViewLearnerId, rcViewTermId]);
+
   const load = useCallback(async () => {
     if (!canReadAssessments) {
       return;
     }
-    const result = await loadOptions(classId, termId);
+    const result = await loadOptions(assessmentMode, classId, termId);
     setLoading(false);
 
     if (!result.ok) {
@@ -219,10 +349,11 @@ export function GesResults({
     }
     void (async () => {
       try {
-        const response = await fetch(
-          `/api/staff/reports/confirm?learnerId=${encodeURIComponent(reportLearnerId)}`,
-          { headers: { Accept: "application/json" } },
-        );
+        const response = await fetch("/api/staff/reports/confirm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ learnerId: reportLearnerId }),
+        });
         const payload = (await response.json().catch(() => ({}))) as Record<
           string,
           unknown
@@ -241,6 +372,78 @@ export function GesResults({
       cancelled = true;
     };
   }, [reportLearnerId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!reportLearnerId || !termId) {
+      return () => {
+        cancelled = true;
+      };
+    }
+    (async () => {
+      try {
+        const response = await fetch(
+          `/api/staff/results/ges/report?learnerId=${encodeURIComponent(
+            reportLearnerId,
+          )}&termId=${encodeURIComponent(termId)}`,
+          { headers: { Accept: "application/json" } },
+        );
+        const payload = (await response.json().catch(() => ({}))) as {
+          ok?: boolean;
+          details?: {
+            conduct?: string | null;
+            attitude?: string | null;
+            interest?: string | null;
+            teacher_remarks?: string | null;
+            promotion_decision?: string | null;
+            next_term_begins?: string | null;
+            attendance_present_override?: number | null;
+            attendance_total_override?: number | null;
+            fee_arrears?: number | null;
+            next_term_fee?: number | null;
+            total_balance?: number | null;
+          } | null;
+        };
+        if (cancelled || !response.ok || payload.ok !== true) return;
+        const d = payload.details;
+        setReportDetails({
+          conduct: d?.conduct ?? "",
+          attitude: d?.attitude ?? "",
+          interest: d?.interest ?? "",
+          teacherRemarks: d?.teacher_remarks ?? "",
+          promotionDecision: d?.promotion_decision ?? "",
+          nextTermBegins: d?.next_term_begins ?? "",
+          attendancePresent:
+            d?.attendance_present_override === null ||
+            d?.attendance_present_override === undefined
+              ? ""
+              : String(d.attendance_present_override),
+          attendanceTotal:
+            d?.attendance_total_override === null ||
+            d?.attendance_total_override === undefined
+              ? ""
+              : String(d.attendance_total_override),
+          feeArrears:
+            d?.fee_arrears === null || d?.fee_arrears === undefined
+              ? ""
+              : String(d.fee_arrears),
+          nextTermFee:
+            d?.next_term_fee === null || d?.next_term_fee === undefined
+              ? ""
+              : String(d.next_term_fee),
+          totalBalance:
+            d?.total_balance === null || d?.total_balance === undefined
+              ? ""
+              : String(d.total_balance),
+        });
+      } catch {
+        // Leave defaults.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [reportLearnerId, termId]);
 
   const visibleLearners = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -345,7 +548,9 @@ export function GesResults({
     const invalid = scores.find((score) => score.error !== null);
     if (invalid) {
       setDraftError(
-        `Check the ${invalid.subjectName} score. Class and exam scores must be between 0 and 50.`,
+        isCustom
+          ? `Check the ${invalid.subjectName} score. It must be between 0 and its component maximum.`
+          : `Check the ${invalid.subjectName} score. Class and exam scores must be between 0 and 50.`,
       );
       return;
     }
@@ -355,7 +560,7 @@ export function GesResults({
     setError(null);
     setNotice(null);
 
-    const result = await saveScores({
+    const result = await saveScores(assessmentMode, {
       classId: sheet.classId,
       termId: sheet.termId,
       learnerId: selectedLearner.learnerId,
@@ -392,7 +597,7 @@ export function GesResults({
     setError(null);
     setNotice(null);
 
-    const result = await saveScores({
+    const result = await saveScores(assessmentMode, {
       classId: sheet.classId,
       termId: sheet.termId,
       learnerId: selectedLearner.learnerId,
@@ -463,7 +668,7 @@ export function GesResults({
       <Card>
         <CardHeader
           title="Choose a class and term"
-          description="GES results are stored separately for each term so a past terminal report is not rewritten."
+          description="Results are stored separately for each term so a past terminal report is not rewritten."
         />
         <CardBody>
           <div className="form-grid">
@@ -647,18 +852,28 @@ export function GesResults({
                           classScore: "",
                           examScore: "",
                         };
-                        const classResult = readComponent(
-                          entry.classScore,
-                          GES_CLASS_SCORE_MAX,
-                        );
+                        const maxScore =
+                          sheet.scoreMaxima?.[subject.subjectName] ??
+                          GES_CLASS_SCORE_MAX;
+                        const classResult = readComponent(entry.classScore, maxScore);
                         const examResult = readComponent(
                           entry.examScore,
                           GES_EXAM_SCORE_MAX,
                         );
-                        const calculated = calculateGesResult(
-                          classResult.value,
-                          examResult.value,
-                        );
+                        const weightMatch = subject.subjectName.match(/(\d+(?:\.\d+)?)%\s*$/);
+                        const weight = weightMatch ? Number(weightMatch[1]) : 0;
+                        const contribution =
+                          classResult.value === null
+                            ? null
+                            : Math.round(((classResult.value ?? 0) / maxScore) * weight * 10) / 10;
+                        const calculated = isCustom
+                          ? {
+                              totalScore: contribution,
+                              grade: subject.grade,
+                              proficiency: null,
+                              remark: null,
+                            }
+                          : calculateGesResult(classResult.value, examResult.value);
                         return (
                           <tr key={subject.subjectName}>
                             <th scope="row">{subject.subjectName}</th>
@@ -688,35 +903,37 @@ export function GesResults({
                                 </span>
                               ) : null}
                             </td>
-                            <td>
-                              <input
-                                className="field__input ges-score-input"
-                                type="number"
-                                inputMode="decimal"
-                                min={0}
-                                max={GES_EXAM_SCORE_MAX}
-                                step="0.01"
-                                value={entry.examScore}
-                                onChange={(event) =>
-                                  updateDraft(
-                                    subject.subjectName,
-                                    "examScore",
-                                    event.target.value,
-                                  )
-                                }
-                                aria-label={`${subject.subjectName} exam score`}
-                                aria-invalid={examResult.error ? true : undefined}
-                                disabled={!sheet.isEditable || saving}
-                              />
-                              {examResult.error ? (
-                                <span className="field__error">
-                                  {examResult.error}
-                                </span>
-                              ) : null}
-                            </td>
+                            {isCustom ? null : (
+                              <td>
+                                <input
+                                  className="field__input ges-score-input"
+                                  type="number"
+                                  inputMode="decimal"
+                                  min={0}
+                                  max={GES_EXAM_SCORE_MAX}
+                                  step="0.01"
+                                  value={entry.examScore}
+                                  onChange={(event) =>
+                                    updateDraft(
+                                      subject.subjectName,
+                                      "examScore",
+                                      event.target.value,
+                                    )
+                                  }
+                                  aria-label={`${subject.subjectName} exam score`}
+                                  aria-invalid={examResult.error ? true : undefined}
+                                  disabled={!sheet.isEditable || saving}
+                                />
+                                {examResult.error ? (
+                                  <span className="field__error">
+                                    {examResult.error}
+                                  </span>
+                                ) : null}
+                              </td>
+                            )}
                             <td>{calculated.totalScore ?? "–"}</td>
                             <td>{calculated.grade ?? "–"}</td>
-                            <td>{calculated.proficiency ?? "–"}</td>
+                            {isCustom ? null : <td>{calculated.proficiency ?? "–"}</td>}
                             <td>{formatGesPosition(subject.position)}</td>
                           </tr>
                         );
@@ -825,6 +1042,62 @@ export function GesResults({
           ) : null}
 
           {reportLearner ? (
+            <>
+            <Card>
+              <CardHeader title="Report details" description="Conduct, attendance, remarks and promotion for this learner." />
+              <CardBody className="stack stack--sm">
+                {reportDetailsError ? <Alert variant="error">{reportDetailsError}</Alert> : null}
+                {reportDetailsNotice ? <Alert variant="success">{reportDetailsNotice}</Alert> : null}
+                <div className="form-grid">
+                  <TextField label="Conduct" value={reportDetails.conduct} onChange={(e) => setReportDetails((p) => ({ ...p, conduct: e.target.value }))} />
+                  <TextField label="Attitude" value={reportDetails.attitude} onChange={(e) => setReportDetails((p) => ({ ...p, attitude: e.target.value }))} />
+                  <TextField label="Interest" value={reportDetails.interest} onChange={(e) => setReportDetails((p) => ({ ...p, interest: e.target.value }))} />
+                  <TextField label="Class teacher remarks" value={reportDetails.teacherRemarks} onChange={(e) => setReportDetails((p) => ({ ...p, teacherRemarks: e.target.value }))} />
+                  <select value={reportDetails.promotionDecision} onChange={(e) => setReportDetails((p) => ({ ...p, promotionDecision: e.target.value }))}>
+                    <option value="">No decision</option>
+                    <option value="promote">Promote</option>
+                    <option value="repeat">Repeat</option>
+                    <option value="graduate">Graduate</option>
+                  </select>
+                  <TextField label="Next term begins" type="date" value={reportDetails.nextTermBegins} onChange={(e) => setReportDetails((p) => ({ ...p, nextTermBegins: e.target.value }))} />
+                  <TextField label="Attendance present (override)" type="number" value={reportDetails.attendancePresent} onChange={(e) => setReportDetails((p) => ({ ...p, attendancePresent: e.target.value }))} />
+                  <TextField label="Attendance total (override)" type="number" value={reportDetails.attendanceTotal} onChange={(e) => setReportDetails((p) => ({ ...p, attendanceTotal: e.target.value }))} />
+                  <TextField label="Fee arrears" type="number" value={reportDetails.feeArrears} onChange={(e) => setReportDetails((p) => ({ ...p, feeArrears: e.target.value }))} />
+                  <TextField label="Next term fee" type="number" value={reportDetails.nextTermFee} onChange={(e) => setReportDetails((p) => ({ ...p, nextTermFee: e.target.value }))} />
+                  <TextField label="Total balance" type="number" value={reportDetails.totalBalance} onChange={(e) => setReportDetails((p) => ({ ...p, totalBalance: e.target.value }))} />
+                </div>
+                <div className="cluster">
+                  <Button loading={reportDetailsSaving} onClick={async () => {
+                    setReportDetailsSaving(true);
+                    setReportDetailsError(null);
+                    setReportDetailsNotice(null);
+                    const result = await saveReportDetails({
+                      learnerId: reportLearnerId,
+                      termId,
+                      conduct: reportDetails.conduct || null,
+                      attitude: reportDetails.attitude || null,
+                      interest: reportDetails.interest || null,
+                      teacherRemarks: reportDetails.teacherRemarks || null,
+                      promotionDecision: reportDetails.promotionDecision || null,
+                      nextTermBegins: reportDetails.nextTermBegins || null,
+                      attendancePresentOverride: reportDetails.attendancePresent === "" ? null : Number(reportDetails.attendancePresent),
+                      attendanceTotalOverride: reportDetails.attendanceTotal === "" ? null : Number(reportDetails.attendanceTotal),
+                      feeArrears: reportDetails.feeArrears === "" ? null : Number(reportDetails.feeArrears),
+                      nextTermFee: reportDetails.nextTermFee === "" ? null : Number(reportDetails.nextTermFee),
+                      totalBalance: reportDetails.totalBalance === "" ? null : Number(reportDetails.totalBalance),
+                    });
+                    setReportDetailsSaving(false);
+                    if (result.ok) {
+                      setReportDetailsNotice("Report details saved.");
+                    } else {
+                      setReportDetailsError(result.error);
+                    }
+                  }}>
+                    Save report details
+                  </Button>
+                </div>
+              </CardBody>
+            </Card>
             <Card>
               <CardHeader
                 title={`Terminal report card — ${reportLearner.fullName}`}
@@ -858,8 +1131,11 @@ export function GesResults({
                   term={sheet.termName}
                   academicYear={sheet.academicYearName}
                   createdAt={new Date().toISOString()}
-                  subjects={reportSubjects}
-                  bills={{}}
+                  subjects={reportSubjects}                   bills={{
+                     arrears: reportDetails.feeArrears === "" ? null : Number(reportDetails.feeArrears),
+                     nextTermFee: reportDetails.nextTermFee === "" ? null : Number(reportDetails.nextTermFee),
+                     total: reportDetails.totalBalance === "" ? null : Number(reportDetails.totalBalance),
+                   }}
                   earlyYears={sheet.earlyYears}
                   reportStatus={reportSignOff?.status}
                   headmasterSignatureUrl={
@@ -875,9 +1151,81 @@ export function GesResults({
                 />
               </CardBody>
             </Card>
-          ) : null}
+          </>
+           ) : null}
         </>
       ) : null}
+    {canReadReport ? (
+      <Card>
+        <CardHeader title="Report cards" description="Administrator view of school report cards." />
+        <CardBody className="stack stack--sm">
+          <div className="cluster">
+            <SelectField label="Class" value={rcClassId} onChange={(e) => setRcClassId(e.target.value)} options={[{ value: "", label: "All classes" }, ...classes.map((c) => ({ value: c.id, label: c.name }))]} />
+            <SelectField label="Term" value={rcTermId} onChange={(e) => setRcTermId(e.target.value)} options={[{ value: "", label: "All terms" }, ...terms.map((t) => ({ value: t.id, label: t.name }))]} />
+            <SelectField label="Status" value={rcStatus} onChange={(e) => setRcStatus(e.target.value)} options={[{ value: "", label: "All" }, { value: "draft", label: "Draft" }, { value: "confirmed", label: "Confirmed" }]} />
+            <TextField label="Search learner" value={rcSearch} onChange={(e) => setRcSearch(e.target.value)} />
+            <Button size="sm" onClick={() => void loadReportCards()} loading={rcLoading}>Refresh</Button>
+            <Button size="sm" variant="secondary" onClick={async () => {
+              if (!rcTermId) return;
+              await fetch("/api/staff/promotions/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ termId: rcTermId }) });
+              await loadReportCards();
+            }}>Apply promotions</Button>
+          </div>
+          {rcLoading ? <p className="muted">Loading…</p> : null}
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr><th>Learner</th><th>Class</th><th>Term</th><th>Status</th><th></th></tr>
+              </thead>
+              <tbody>
+                {reportCards.map((card) => (
+                  <tr key={String(card.id)}>
+                    <td>{String(card.learnerName)}</td>
+                    <td>{String(card.className)}</td>
+                    <td>{String(card.termName)}</td>
+                    <td>{String(card.status)}</td>
+                    <td>
+                      <Button size="sm" variant="secondary" onClick={() => { setRcViewLearnerId(String(card.learnerId)); setRcViewTermId(String(card.termId)); }}>View</Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {rcViewLearnerId && rcReport ? (
+            <div className="modal-backdrop" onClick={() => { setRcViewLearnerId(""); setRcViewTermId(""); }}>
+              <div className="modal" onClick={(e) => e.stopPropagation()}>
+                <TerminalReportCard
+                  schoolName={schoolName ?? "School"}
+                  studentName={rcReport.learnerName}
+                  className={rcReport.className}
+                  positionInClass={rcReport.positionInClass}
+                  nextTermBegins={rcReport.nextTermBegins}
+                  term={rcReport.term}
+                  academicYear={rcReport.academicYear}
+                  createdAt={new Date().toISOString()}
+                  subjects={rcReport.subjects}
+                  attendance={rcReport.attendance}
+                  totalDays={rcReport.totalDays}
+                  conduct={rcReport.conduct}
+                  attitude={rcReport.attitude}
+                  interest={rcReport.interest}
+                  teacherRemarks={rcReport.teacherRemarks}
+                  headTeacherRemarks={rcReport.headTeacherRemarks}
+                  reportStatus={rcReport.reportStatus}
+                  bills={rcReport.bills}
+                  earlyYears={rcReport.earlyYears}
+                />
+                <div className="cluster">
+                  <Button size="sm" onClick={() => window.print()}>Print</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setRcViewLearnerId(""); setRcViewTermId(""); }}>Close</Button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </CardBody>
+      </Card>
+    ) : null}
     </div>
   );
 }

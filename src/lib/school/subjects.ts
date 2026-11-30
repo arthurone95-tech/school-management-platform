@@ -158,6 +158,52 @@ export function getAssessableSubjectsForClass(className: string): string[] {
     .map((entry) => entry.name);
 }
 
+export function getAssessableSubjectsForLevel(level: string): string[] {
+  return getSubjectsForLevel(level)
+    .filter((entry) => !isHeading(entry))
+    .map((entry) => entry.name);
+}
+
+export function isEarlyYearsLevel(level: string): boolean {
+  return (
+    level === "creche" ||
+    level.startsWith("nursery") ||
+    level.startsWith("kg")
+  );
+}
+
+/**
+ * Returns the standard GES subjects for a class level key (Phase 1a).
+ * Used when `classes.ges_level` is set; falls back to name matching otherwise.
+ */
+export function getSubjectsForLevel(level: string): SubjectEntry[] {
+  switch (level) {
+    case "creche":
+      return toEntries(CRECHE);
+    case "nursery1":
+    case "nursery2":
+      return toEntries(NURSERY);
+    case "kg1":
+      return toEntries(KG_1);
+    case "kg2":
+      return toEntries(KG_2);
+    case "basic1":
+    case "basic2":
+    case "basic3":
+      return toEntries(BASIC);
+    case "basic4":
+    case "basic5":
+    case "basic6":
+      return toEntries(BASIC);
+    case "jhs1":
+    case "jhs2":
+    case "jhs3":
+      return toEntries(JHS);
+    default:
+      return toEntries(BASIC);
+  }
+}
+
 /**
  * Returns the standard subjects for a class name. Accepts display names
  * ("Basic 4", "JHS 2", "Crèche") and stored keys ("basic4", "jhs2", "creche").
