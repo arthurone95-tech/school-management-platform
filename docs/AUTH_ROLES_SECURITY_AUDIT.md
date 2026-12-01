@@ -153,16 +153,16 @@ All files in `supabase/migrations/` (31 files, through `20261129000009_custom_fr
 
 ### `/signup` UI (`src/app/signup/page.tsx`, `signup-form.tsx`)
 
-- Public page with form for school name, school code, admin email, admin password.
-- Client validation: school name >=2 chars; school code regex `/^[A-HJ-NP-RT-Y0-9]{4,10}$/`; email >=6 chars; password >=6 chars.
-- Submits to `POST /api/signup`; on success redirects to `/sign-in` (optionally with school code).
+- Public page with form for school name, admin email and admin password. The server generates the immutable school code (D-038).
+- Client validation: school name >=2 chars; email >=6 chars; password >=6 chars. No school-code input or format rule is shown to the owner.
+- Submits to `POST /api/signup`; on success redirects to `/sign-in` without placing the code in the URL. The generated code is shown in School settings after sign-in.
 
 ### `POST /api/signup` (`src/app/api/signup/route.ts`)
 
 - **No caller authentication/secret required** (public self-service signup endpoint).
-- Validates body server-side (name 2–120, school code regex, email length >=6, password length >=6).
+- Validates body server-side (name 2–120, email length >=6, password length >=6). A client-supplied `schoolCode` is ignored (D-038).
 - Uses service-role admin client.
-- Creates school row (`schools.insert` name/code).
+- Generates a unique school code server-side and creates the school row (`schools.insert` name/code).
 - Creates Supabase Auth user with `email_confirm: true`, `app_metadata: { provisioned_by: "school-platform", school_id: school.id }`.
 - Creates `school_members` row: `role: "school_owner"`, `status: "active"`, and records `schools.owner_user_id` for the same user (D-037).
 - Seeds default grade bands (F/D/C/B/A/A+). Grade-band failure returns 201 with warning but still success.
@@ -230,8 +230,8 @@ All files in `supabase/migrations/` (31 files, through `20261129000009_custom_fr
 
 ### Portal sign-in
 
-- **UI:** `src/app/portal/sign-in/sign-in-form.tsx` collects school code, username, password; posts to `/api/portal/sign-in`; uniform error handling.
-- **API:** `src/app/api/portal/sign-in/route.ts` validates with `parseSignInInput`; rate-limits by IP and `(schoolCode:username)`; resolves account via `resolvePortalAccount` using admin client; returns uniform `SIGN_IN_FAILURE_MESSAGE` on invalid/missing account; signs in through Supabase `signInWithPassword` using resolved internal identifier (not user-supplied email).
+- **UI:** `src/app/portal/sign-in/sign-in-form.tsx` collects school code, username and password; the code is pre-filled from a validated `?school=CODE` link or the remembered HttpOnly cookie (D-038); uniform error handling.
+- **API:** `src/app/api/portal/sign-in/route.ts` validates with `parseSignInInput`; rate-limits by IP and `(schoolCode:username)`; resolves account via `resolvePortalAccount` using admin client; returns uniform `SIGN_IN_FAILURE_MESSAGE` on invalid/missing account; signs in through Supabase `signInWithPassword` using resolved internal identifier (not user-supplied email); stores only the verified school code in a long-lived HttpOnly cookie on success.
 - **Account resolution:** `src/lib/server/portal-accounts.ts` looks up active school by code, then learner by school+username, requires `auth_user_id` and `portal_access_state === 'active'`. Derives internal identifier from learner ID (`buildInternalAccountIdentifier`), never exposes it.
 
 ### Portal activation/reset credentials

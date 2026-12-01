@@ -1,0 +1,1581 @@
+{
+  "level": "B2",
+  "subjects": [
+    {
+      "subject": "Creative Arts",
+      "source_file": "CREATIVE-ARTS-B1-B3.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "VISUAL ARTS",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Thinking and Exploring Ideas",
+              "content_standards": [
+                {
+                  "code": "B2.1.1.1",
+                  "description": "Demonstrate understanding of how to generate own ideas for artistic expressions about the people, based on their history and culture, the environment and topical local/national/global issues"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Planning, Making and Composing",
+              "content_standards": [
+                {
+                  "code": "B2.1.2.2",
+                  "description": "Demonstrate understanding of how to organise own ideas through experimenting with available media and techniques for creating/composing artworks, based on the history and culture as well as the environment and the topical local/national/global issues of other communities."
+                },
+                {
+                  "code": "B2.1.2.3",
+                  "description": "Demonstrate understanding of how to create expressive artworks based on own ideas by applying knowledge of media and methods of production to reflect other cultures in Africa as well as the visual artists, their culture, the environment and emerging topical issues"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Displaying and Sharing",
+              "content_standards": [
+                {
+                  "code": "B2.1.3.4",
+                  "description": "Demonstrate understanding of how to plan a display/ presentation of a portfolio of own artworks by identifying, and preparing a venue, selecting and grouping artworks and inviting target audience for the planned display/ performance."
+                },
+                {
+                  "code": "B2.1.3.5",
+                  "description": "Demonstrate understanding of how to display/present a portfolio of art works that share own knowledge, concepts, ideas and experiences with audience through display/presentation; and using senses/manual/digital applications where necessary, to record for reporting on the events."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Appreciating and Appraising",
+              "content_standards": [
+                {
+                  "code": "B2.1.4.6",
+                  "description": "Demonstrate understanding of how to analyse, appreciate, appraise/critique and present report on own works and that of others based on established guide for judging artworks (the theme, subject matter, media, techniques, elements and principles of design, social, aesthetic, cultural and functional values) and, the recordings and reports"
+                },
+                {
+                  "code": "B2.1.4.7",
+                  "description": "Demonstrate understanding of how to make informed decisions on displays, presentations, performances, recordings and/or reports, based on an established guide for judging artworks (the theme, subject matter, media, techniques, elements and principles of design, social, aesthetic, cultural and functional values) for correlation, correction and future modifications"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "PERFORMING ARTS",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Thinking and Exploring Ideas",
+              "content_standards": [
+                {
+                  "code": "B2.2.1.1",
+                  "description": "Demonstrate understanding of how to generate own ideas for artistic expressions about the people, based on their history and culture, the environment and the topical local/national/global issues"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Planning, Making and Composing",
+              "content_standards": [
+                {
+                  "code": "B2.2.2.2",
+                  "description": "Demonstrate understanding of how to organise own ideas through experimenting with available media and techniques for creating/composing artworks, based on the history and culture as well as the environment and the topical local/national/global issues of other communities"
+                },
+                {
+                  "code": "B2.2.2.3",
+                  "description": "Demonstrate understanding of how to create expressive artworks based on own ideas by applying knowledge of media and methods of production to reflect other cultures in Africa as well as the visual artists, their culture, the environment and emerging topical issues"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Displaying and Sharing",
+              "content_standards": [
+                {
+                  "code": "B2.2.3.4",
+                  "description": "Demonstrate understanding of how to plan a display/ presentation of a portfolio of own artworks by identifying and preparing a venue, selecting and grouping artworks and inviting target audience for the planned display/ performance."
+                },
+                {
+                  "code": "B2.2.3.5",
+                  "description": "Demonstrate understanding of how to display/present a portfolio of art works that share own knowledge, concepts, ideas and experiences with audience through display/presentation; and using sense/ manual/ digital applications where necessary, to record for reporting on the events."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Appreciating and Appraising",
+              "content_standards": [
+                {
+                  "code": "B2.2.4.6",
+                  "description": "Demonstrate understanding of how to analyse, appreciate, appraise/critique and present report on own works and that of others based on established guide for judging artworks (the theme, subject matter, media, techniques, elements and principles of design, social, aesthetic, cultural and functional values) and, the recordings and reports"
+                },
+                {
+                  "code": "B2.2.4.7",
+                  "description": "Demonstrate understanding of how to make informed decisions on displays, presentations, performances, recordings and/or reports, based on an established guide for judging artworks (the theme, subject matter, media, techniques, elements and principles of design, social, aesthetic, cultural and functional values) for correlation, correction and future modifications"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "English Language",
+      "source_file": "ENGLISH-LOWER-PRIMARY-B1-B3.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "Oral Language",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Songs",
+              "content_standards": [
+                {
+                  "code": "B2.1.1.1",
+                  "description": "Demonstrate understanding of a variety of songs"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Rhymes",
+              "content_standards": [
+                {
+                  "code": "B2.1.2.1",
+                  "description": "Show understanding of a variety of literary pieces."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Story Telling",
+              "content_standards": [
+                {
+                  "code": "B2.1.4.1",
+                  "description": "Respond to stories"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 5,
+              "sub_strand_name": "Dramatisation and Role Play",
+              "content_standards": [
+                {
+                  "code": "B2.1.5.1",
+                  "description": "Perform Stories"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 6,
+              "sub_strand_name": "Conversation and Talking about Oneself, Family, People, Places, Customs, Events, Social/ Cultural Values and Manners and other Themes",
+              "content_standards": [
+                {
+                  "code": "B2.1.6.1",
+                  "description": "Use certain culturally acceptable language for communication"
+                },
+                {
+                  "code": "B2.1.6.2",
+                  "description": "Apply knowledge of language and communicative skills to participate in conversation"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 7,
+              "sub_strand_name": "Listening Comprehension",
+              "content_standards": [
+                {
+                  "code": "B2.1.7.1",
+                  "description": "Use appropriate skills and strategies to process meaning from texts"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 8,
+              "sub_strand_name": "Asking and Answering Questions",
+              "content_standards": [
+                {
+                  "code": "B2.1.8.1",
+                  "description": "Demonstrate understanding in asking and answering questions"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 9,
+              "sub_strand_name": "Giving and Responding to Commands, Instructions, Directions and Making Requests",
+              "content_standards": [
+                {
+                  "code": "B2.1.9.1",
+                  "description": "Demonstrate understanding in commands, instructions, directions and requests"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 10,
+              "sub_strand_name": "Presentation",
+              "content_standards": [
+                {
+                  "code": "B2.1.10.1",
+                  "description": "Plan and present information and ideas for a variety of purposes"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "Reading",
+          "sub_strands": [
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Phonics",
+              "content_standards": [
+                {
+                  "code": "B2.2.2.1",
+                  "description": "Connect sounds to letters and blend letters/syllables in order to read and write"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Word Families-Rhyming Endings and Common Digraphs",
+              "content_standards": [
+                {
+                  "code": "B2.2.3.1",
+                  "description": "Employ knowledge of rhyming endings and common digraphs to enhance reading comprehension"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 6,
+              "sub_strand_name": "Vocabulary",
+              "content_standards": [
+                {
+                  "code": "B2.2.6.1",
+                  "description": "Understand word meanings and usages"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 7,
+              "sub_strand_name": "Comprehension",
+              "content_standards": [
+                {
+                  "code": "B2.2.7.1",
+                  "description": "Understand and analyse texts read"
+                },
+                {
+                  "code": "B2.2.7.2",
+                  "description": "Use knowledge skills and techniques of reading to understand and interpret texts"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 9,
+              "sub_strand_name": "Fluency",
+              "content_standards": [
+                {
+                  "code": "B2.2.9.1",
+                  "description": "Read texts fluently"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "WRITING",
+          "sub_strands": [
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Penmanship/Handwriting",
+              "content_standards": [
+                {
+                  "code": "B2.4.2.1",
+                  "description": "Copy and rewrite sentences correctly"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Writing Letters – Small and Capital",
+              "content_standards": [
+                {
+                  "code": "B2.4.3.1",
+                  "description": "Use general skills, strategies and knowledge of letter sounds to enable them write legibly and boldly"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Labelling Items",
+              "content_standards": [
+                {
+                  "code": "B2.4.4.1",
+                  "description": "Draw and label simple pictures"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 5,
+              "sub_strand_name": "Writing Simple Words and Sentences",
+              "content_standards": [
+                {
+                  "code": "B2.4.5.1",
+                  "description": "Use knowledge of grammar and vocabulary to write words and sentences correctly."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 7,
+              "sub_strand_name": "Controlled Writing",
+              "content_standards": [
+                {
+                  "code": "B2.4.7.1",
+                  "description": "Write simple compositions"
+                },
+                {
+                  "code": "B2.4.7.2",
+                  "description": "Matching parts of sentences to composition"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 8,
+              "sub_strand_name": "Guided Composition",
+              "content_standards": [
+                {
+                  "code": "B2.4.8.1",
+                  "description": "Compose short paragraphs through answering questions"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 10,
+              "sub_strand_name": "Narrative Writing",
+              "content_standards": [
+                {
+                  "code": "B2.4.10.1",
+                  "description": "Narrate situations, express feelings and convey point of view about the real or fictional world"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 12,
+              "sub_strand_name": "Descriptive Writing",
+              "content_standards": [
+                {
+                  "code": "B2.4.12.1",
+                  "description": "Demonstrate knowledge of description in writing"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 5,
+          "strand_name": "Using Writing Conventions/Grammar Usage",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Using Capitalisation",
+              "content_standards": [
+                {
+                  "code": "B2.5.1.1",
+                  "description": "Apply knowledge of capitalisation in writing"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Using Punctuation",
+              "content_standards": [
+                {
+                  "code": "B2.5.2.1",
+                  "description": "Apply knowledge of punctuation in written communication"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Using Action Words",
+              "content_standards": [
+                {
+                  "code": "B2.5.4.1",
+                  "description": "Apply knowledge of action words in communication"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 5,
+              "sub_strand_name": "Using Adjectives",
+              "content_standards": [
+                {
+                  "code": "B2.5.5.1",
+                  "description": "Apply knowledge of adjectives in communication"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 7,
+              "sub_strand_name": "Using Simple Preposition",
+              "content_standards": [
+                {
+                  "code": "B2.5.7.1",
+                  "description": "Understand and identify the use of prepositions"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 9,
+              "sub_strand_name": "Using Simple and Compound Sentences",
+              "content_standards": [
+                {
+                  "code": "B2.5.9.1",
+                  "description": "Understand simple sentences in writing"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 10,
+              "sub_strand_name": "Spelling",
+              "content_standards": [
+                {
+                  "code": "B2.5.10.1",
+                  "description": "Use phonics knowledge to spell words"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 6,
+          "strand_name": "Extensive Reading",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Building The Love And Culture Of Reading",
+              "content_standards": [
+                {
+                  "code": "B2.6.1.1",
+                  "description": "Read widely for pleasure and to demonstrate independent reading and learning in the literary area"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "Ghanaian Language",
+      "source_file": "GHANAIAN-LANGUAGE-B1-B3.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "Oral Language (Listening and Speaking)",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Songs",
+              "content_standards": [
+                {
+                  "code": "B2.1.1.1",
+                  "description": "Demonstrate an understanding of types of work and play songs and learn them."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Rhymes",
+              "content_standards": [
+                {
+                  "code": "B2.1.2.1",
+                  "description": "Demonstrate knowledge of some selected rhymes with their correct rhythms by listening attentively."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Listening and Story Telling",
+              "content_standards": [
+                {
+                  "code": "B2.1.4.1",
+                  "description": "Exhibit knowledge of listening to and retelling simple stories."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 5,
+              "sub_strand_name": "Dramatisation and Role Play",
+              "content_standards": [
+                {
+                  "code": "B2.1.5.1",
+                  "description": "Perform a sketch of a story heard or told."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 6,
+              "sub_strand_name": "Conversation",
+              "content_standards": [
+                {
+                  "code": "B2.1.6.1",
+                  "description": "Exhibit knowledge of greeting and responding appropriately according to the time of day and occasion."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 7,
+              "sub_strand_name": "Talking about Oneself, Family, People and Places",
+              "content_standards": [
+                {
+                  "code": "B2.1.7.1",
+                  "description": "Narrate personal experiences at events."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 8,
+              "sub_strand_name": "Listening Comprehension",
+              "content_standards": [
+                {
+                  "code": "B2.1.8.1",
+                  "description": "Show an understanding of answering questions from a passage."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 9,
+              "sub_strand_name": "Asking and Answering Questions",
+              "content_standards": [
+                {
+                  "code": "B2.1.9.1",
+                  "description": "Demonstrate knowledge on understanding and answering of questions correctly using question words."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 10,
+              "sub_strand_name": "Giving and Following Commands/Instructions",
+              "content_standards": [
+                {
+                  "code": "B2.1.10.1",
+                  "description": "Exhibit knowledge of understanding and carrying out simple instructions and commands."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 11,
+              "sub_strand_name": "Presentation",
+              "content_standards": [
+                {
+                  "code": "B2.1.11.1",
+                  "description": "Demonstrate knowledge on the days of the week and say the time by the hour and half hour."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "Reading",
+          "sub_strands": [
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Phonological and Phonemic Awareness",
+              "content_standards": [
+                {
+                  "code": "B2.2.3.1",
+                  "description": "Demonstrate knowledge of hearing, recognising and differentiating sounds in spoken words."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Phonics (Blend and Connect Sounds)",
+              "content_standards": [
+                {
+                  "code": "B2.2.4.1",
+                  "description": "Show an understanding of connecting sounds to letters and blending letters into syllables in order to read."
+                },
+                {
+                  "code": "B2.2.4.2",
+                  "description": "Recognise and read words with identical sounds"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 5,
+              "sub_strand_name": "Vocabulary",
+              "content_standards": [
+                {
+                  "code": "B2.2.5.1",
+                  "description": "Show an understanding of recognising and reading about things in their environment."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 6,
+              "sub_strand_name": "Comprehension",
+              "content_standards": [
+                {
+                  "code": "B2.2.6.1",
+                  "description": "Exhibit knowledge of answering questions based on texts presented."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 7,
+              "sub_strand_name": "Silent Reading",
+              "content_standards": [
+                {
+                  "code": "B2.2.7.1",
+                  "description": "Demonstrate knowledge on reading for comprehension."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 8,
+              "sub_strand_name": "Fluency",
+              "content_standards": [
+                {
+                  "code": "B2.2.8.1",
+                  "description": "Exhibit knowledge by reading with minimal mistakes."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "Writing",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Penmanship/Handwriting",
+              "content_standards": [
+                {
+                  "code": "B2.3.1.1",
+                  "description": "Understand how to copy sentences clearly; write letters or words and practice saying those that give them difficulty. ."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Writing Simple Words/Names of People and Places (Proper Nouns) Labelling Items in the Environment/Classroom",
+              "content_standards": [
+                {
+                  "code": "B2.3.3.1",
+                  "description": "Practise saying words which they have difficulty in pronouncing."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Copying/Writing Simple Sentences with Correct Spacing",
+              "content_standards": [
+                {
+                  "code": "B2.3.4.1",
+                  "description": "Exhibit knowledge of writing simple sentences with correct word spacing. ."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 5,
+          "strand_name": "Writing Conventions/Usage",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Integrating Grammar in Written Language (Capitalization)",
+              "content_standards": [
+                {
+                  "code": "B2.5.1.1",
+                  "description": "Exhibit knowledge of using capital letters."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Integrating Grammar in Written Language (Punctuation)",
+              "content_standards": [
+                {
+                  "code": "B2.5.2.1",
+                  "description": "Show an understanding of the use of full stops."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Integrating Grammar in Written Language (Use of Action Words)",
+              "content_standards": [
+                {
+                  "code": "B2.5.3.1",
+                  "description": "Show an understanding of writing action words."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Integrating Grammar in Written Language (Use of Qualifying Words)",
+              "content_standards": [
+                {
+                  "code": "B2.5.4.1",
+                  "description": "Demonstrate knowledge on recognition and use of qualifying words (adjectives)."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 5,
+              "sub_strand_name": "Integrating Grammar in Written Language (Use of Postpositions)",
+              "content_standards": [
+                {
+                  "code": "B2.5.5.1",
+                  "description": "Exhibit knowledge of understanding, recognising and using postpositions."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 6,
+              "sub_strand_name": "Integrating Grammar in Written Language (Use of Simple and Compound Sentences)",
+              "content_standards": [
+                {
+                  "code": "B2.5.6.1",
+                  "description": "Exhibit knowledge of recognising simple sentence in writing."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 7,
+              "sub_strand_name": "Integrating Grammar in Written Language (Spelling)",
+              "content_standards": [
+                {
+                  "code": "B2.5.7.1",
+                  "description": "Exhibit knowledge of recognising and spelling simple words correctly."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 6,
+          "strand_name": "Extensive Reading/Children’s Literature/Library",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Building the Love and Culture of Reading",
+              "content_standards": [
+                {
+                  "code": "B2.6.1.1",
+                  "description": "Demonstrate knowledge by reading short and simple sentences made up of words they have learnt to speak."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Read Aloud With Children",
+              "content_standards": [
+                {
+                  "code": "B2.6.2.1",
+                  "description": "Demonstrate knowledge by reading short and simple sentences made up of words they have learnt."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "History",
+      "source_file": "HISTORY-B1-B6.pdf",
+      "strands": [
+        {
+          "strand_number": 2,
+          "strand_name": "My Country Ghana",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "The People Of Ghana",
+              "content_standards": [
+                {
+                  "code": "B2.2.1.1",
+                  "description": "Demonstrate knowledge of the ethnic groups in Ghana"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Major Historical Locations",
+              "content_standards": [
+                {
+                  "code": "B2.2.4.1",
+                  "description": "Exhibit knowledge of the history of the major historical locations in Ghana"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "Europeans in Ghana",
+          "sub_strands": [
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "International Trade Including Slave Trade",
+              "content_standards": [
+                {
+                  "code": "B2.3.2.1",
+                  "description": "Understand that trade was the major reason why the Europeans settled in Ghana"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "Mathematics",
+      "source_file": "MATHS-LOWER-PRIMARY-B1-B3.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "NUMBER",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Counting, Representation, Cardinality & Ordinality",
+              "content_standards": [
+                {
+                  "code": "B2.1.1.1",
+                  "description": "Count and estimate quantities from 0 to 1000"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "",
+              "content_standards": [
+                {
+                  "code": "B2.1.2.1",
+                  "description": "Demonstrate conceptual understanding of operations of addition and subtraction with sums up to 100"
+                },
+                {
+                  "code": "B2.1.2.2",
+                  "description": "Demonstrate an understanding of the concept of “not equal to” to solve addition and subtraction problems with sums up to 100"
+                },
+                {
+                  "code": "B2.1.2.3",
+                  "description": "Develop and use strategies for mentally computing basic additions and subtraction facts to 19"
+                },
+                {
+                  "code": "B2.1.2.4",
+                  "description": "Develop and use conventional and personal strategies for computing additions up to 100"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Fractions",
+              "content_standards": [
+                {
+                  "code": "B2.1.3.1",
+                  "description": "Develop an understanding of halves and fourths using concrete and pictorial representations [Exclude notation here]"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Money",
+              "content_standards": [
+                {
+                  "code": "B2.1.4.1",
+                  "description": "Determine the value of coins and notes in order to solve monetary transactions"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "ALGEBRA",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Patterns and Relationships",
+              "content_standards": [
+                {
+                  "code": "B2.2.1.1",
+                  "description": "Recognize, create, extend, describe, and use patterns and rules to solve mathematical tasks"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "GEOMETRY AND MEASUREMENT",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "2D and 3D Shapes",
+              "content_standards": [
+                {
+                  "code": "B2.3.1.1",
+                  "description": "Describe and analyse 2D shapes and 3D objects."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Position/Transformation",
+              "content_standards": [
+                {
+                  "code": "B2.3.2.1",
+                  "description": "Demonstrate that the length of an object does not change with its placement or direction"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Measurement- Length, Capacity, Mass and Time",
+              "content_standards": [
+                {
+                  "code": "B2.3.3.1",
+                  "description": "Use non-standard units for measuring lengths, heights, mass and distance around objects"
+                },
+                {
+                  "code": "B2.3.3.2",
+                  "description": "Use standard units to measure lengths, heights, mass and distance around objects."
+                },
+                {
+                  "code": "B2.3.3.3",
+                  "description": "Develop an understanding of the measurement of time taken by events using arbitrary units and the hour"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "DATA",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Data Collection, Organisation, Presentation, Interpretation and Analysis",
+              "content_standards": [
+                {
+                  "code": "B2.4.1.1",
+                  "description": "Collect and record data about self and others and use it to answer and pose questions"
+                },
+                {
+                  "code": "B2.4.1.2",
+                  "description": "Construct and interpret concrete graphs and pictographs"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "Our World and Our People",
+      "source_file": "OUR-WORLD-AND-OUR-PEOPLE-B1-B3.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "ALL ABOUT US",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Nature of God",
+              "content_standards": [
+                {
+                  "code": "B2.1.1.1",
+                  "description": "Demonstrate knowledge of the attributes of God"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Myself",
+              "content_standards": [
+                {
+                  "code": "B2.1.2.1",
+                  "description": "Demonstrate understanding of self as unique individual"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "My Family and the Community",
+              "content_standards": [
+                {
+                  "code": "B2.1.3.1",
+                  "description": "Show appreciation of the roles of members of the family in their daily lives"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Home and School",
+              "content_standards": [
+                {
+                  "code": "B2.1.4.1",
+                  "description": "Demonstrate understanding of the need to obey rules"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "ALL AROUND US",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "The Environment and the Weather",
+              "content_standards": [
+                {
+                  "code": "B2.2.1.1",
+                  "description": "Demonstrate knowledge of keeping the environment clean and safe"
+                },
+                {
+                  "code": "B2.2.1.2",
+                  "description": "Demonstrate understanding of elements of the weather"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Plants and Animals",
+              "content_standards": [
+                {
+                  "code": "B2.2.2.1",
+                  "description": "Recognise important plants and animals in the community"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Map Making and Land Marks",
+              "content_standards": [
+                {
+                  "code": "B2.2.3.1",
+                  "description": "Demonstrate understanding of the skills needed to map the environment"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Population and Settlement",
+              "content_standards": [
+                {
+                  "code": "B2.2.4.1",
+                  "description": "Demonstrate basic understanding of population changes"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "OUR BELIEFS AND VALUES",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Worship",
+              "content_standards": [
+                {
+                  "code": "B2.3.1.1",
+                  "description": "Demonstrate understanding of the importance of religious worship"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Festivals",
+              "content_standards": [
+                {
+                  "code": "B2.3.2.1",
+                  "description": "Show understanding of festivals celebrated in Ghana"
+                },
+                {
+                  "code": "B2.3.2.2",
+                  "description": "Investigate the roles of the family and community in their daily lives"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Basic Human Rights",
+              "content_standards": [
+                {
+                  "code": "B2.3.3.1",
+                  "description": "Demonstrate understanding of human rights as a citizen"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Being a Leader",
+              "content_standards": [
+                {
+                  "code": "B2.3.4.1",
+                  "description": "Narrate the early life stories of the leaders of the three main religions in Ghana"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "OUR NATION GHANA",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Being a Citizen",
+              "content_standards": [
+                {
+                  "code": "B2.4.1.1",
+                  "description": "Recognise individual values and responsibilities in the community"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Power and Authority",
+              "content_standards": [
+                {
+                  "code": "B2.4.2.1",
+                  "description": "Demonstrate understanding of national symbols"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Responsible use of Resources",
+              "content_standards": [
+                {
+                  "code": "B2.4.3.1",
+                  "description": "Exhibit knowledge of conserving energy"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Farming in Ghana",
+              "content_standards": [
+                {
+                  "code": "B2.4.4.1",
+                  "description": "Demonstrate knowledge of the importance of farming in Ghana"
+                },
+                {
+                  "code": "B2.4.4.2",
+                  "description": "Recognise types of simple agricultural tools"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 5,
+          "strand_name": "MY GLOBAL COMMUNITY",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Our Neighbouring Countries",
+              "content_standards": [
+                {
+                  "code": "B2.5.1.1",
+                  "description": "Demonstrate knowledge of Ghana’s neighbouring countries"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Introduction to Computing",
+              "content_standards": [
+                {
+                  "code": "B2.5.2.1",
+                  "description": "Demonstrate understanding of the parts of a computer"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Sources of Information",
+              "content_standards": [
+                {
+                  "code": "B2.5.3.1",
+                  "description": "Demonstrate understanding of sources of information"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Technology in Communication",
+              "content_standards": [
+                {
+                  "code": "B2.5.4.1",
+                  "description": "Demonstrate understanding of data collection skills"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "Physical Education",
+      "source_file": "PHYSICAL-EDUCATION-B1-B6.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "MOTOR SKILL AND MOVEMENT PATTERNS",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "LOCOMOTOR",
+              "content_standards": [
+                {
+                  "code": "B2.1.1.1",
+                  "description": "Demonstrate competence in the motor skills and movement patterns needed to perform a variety of physical activities (games, athletics gymnastics and dance)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "MOVEMENT CONCEPTS, PRINCIPLES AND STRATEGIES",
+          "sub_strands": [
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "DYNAMICS",
+              "content_standards": [
+                {
+                  "code": "B2.2.2.2",
+                  "description": "Demonstrate knowledge of movement concepts, principles, and strategies that apply to the learning and performance of physical activities"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "PHYSICAL FITNESS CONCEPTS, PRINCIPLES AND STRATEGIES",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "FITNESS PROGRAMME",
+              "content_standards": [
+                {
+                  "code": "B2.4.1.4",
+                  "description": "Demonstrate knowledge of physical fitness concepts, principles, and strategies to improve health and performance."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 5,
+          "strand_name": "VALUES AND PSYCHO-SOCIAL CONCEPTS, PRINCIPLES AND STRATEGIES",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "SELF-RESPONSIBILITY",
+              "content_standards": [
+                {
+                  "code": "B2.5.1.5",
+                  "description": "Demonstrate value and utilize knowledge of psychological and sociological concepts, principles, and strategies that apply to the learning and performance of physical activity."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "Religious and Moral Education",
+      "source_file": "RELIGIOUS-AND-MORAL-EDUCATION-B1-B6.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "God, His Creation and Attributes",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "God the Creator",
+              "content_standards": [
+                {
+                  "code": "B2.1.1.1",
+                  "description": "Demonstrate an appreciation of God’s creation"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "The Environment",
+              "content_standards": [
+                {
+                  "code": "B2.1.2.1",
+                  "description": "Appreciate the environment as God’s creation"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Purpose of God’s Creation",
+              "content_standards": [
+                {
+                  "code": "B2.1.3.1",
+                  "description": "Appreciate things created by God"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "Religious Practices and their Moral Implications",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Religious Worship in the Three Major Religions in Ghana",
+              "content_standards": [
+                {
+                  "code": "B2.2.1.1",
+                  "description": "Explain the importance of religious worship"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Festivals in the Three Major Religions",
+              "content_standards": [
+                {
+                  "code": "B2.2.2.1",
+                  "description": "Explain the importance of religious festivals"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "The Family and the Community",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Roles and Relationships",
+              "content_standards": [
+                {
+                  "code": "B2.4.1.1",
+                  "description": "Describe the roles of the family and community in their daily lives"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "Science",
+      "source_file": "SCIENCE-LOWER-PRIMARY-B1-B3.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "DIVERSITY OF MATTER",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "LIVING AND NON-LIVING THINGS",
+              "content_standards": [
+                {
+                  "code": "B2.1.1.1",
+                  "description": "Demonstrate understanding of the physical features and life processes of living things and use this understanding to classify them"
+                },
+                {
+                  "code": "B2.1.1.2",
+                  "description": "Understand the differences between living, non-living things and things which have never been alive"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "MATERIALS",
+              "content_standards": [
+                {
+                  "code": "B2.1.2.1",
+                  "description": "Recognise materials as important resources for providing human needs"
+                },
+                {
+                  "code": "B2.1.2.2",
+                  "description": "Know that substances can exist in different physical states (solid, liquid, gas): many substances can be changed from one state to another by heating or cooling"
+                },
+                {
+                  "code": "B2.1.2.3",
+                  "description": "Understand mixtures, the types, their formation, uses and ways of separating them into their components"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "CYCLES",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "EARTH SCIENCE",
+              "content_standards": [
+                {
+                  "code": "B2.2.1.1",
+                  "description": "Recognise that some events in our environment occur recurrently"
+                },
+                {
+                  "code": "B2.2.1.2",
+                  "description": "Recognise the relationship between the Earth and the Sun"
+                },
+                {
+                  "code": "B2.2.1.4",
+                  "description": "Recognise water and air as important natural resources"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "SYSTEMS",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "THE HUMAN BODY SYSTEMS",
+              "content_standards": [
+                {
+                  "code": "B2.3.1.1",
+                  "description": "Recognise that different parts of the human body work interdependently to perform a specific function"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "SOLAR SYSTEM",
+              "content_standards": [
+                {
+                  "code": "B2.3.2.1",
+                  "description": "Show understanding of the orderliness of the sun, planets and satellites in the solar system as well as the important role of the sun in the solar system"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "FORCES AND ENERGY",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "SOURCES AND FORMS OF ENERGY",
+              "content_standards": [
+                {
+                  "code": "B2.4.1.1",
+                  "description": "Demonstrate understanding of the concept of energy, its various forms, sources and the ways in which it can be transformed and conserved"
+                },
+                {
+                  "code": "B2.4.1.2",
+                  "description": "Show understanding of the concept of heat in terms of its importance, effects, sources and transfer from one medium to another"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "ELECTRICITY AND ELECTRONICS",
+              "content_standards": [
+                {
+                  "code": "B2.4.2.1",
+                  "description": "Demonstrate knowledge of generation of electricity, its transmission and transformation into other forms of energy"
+                },
+                {
+                  "code": "B2.4.2.2",
+                  "description": "Know the functions and assemblage of basic electronics components"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "FORCES AND MOVEMENT",
+              "content_standards": [
+                {
+                  "code": "B2.4.3.1",
+                  "description": "Know that movement is caused by applied forces due to the release of stored energy"
+                },
+                {
+                  "code": "B2.4.3.2",
+                  "description": "Recognise some simple machines and their advantages of making work easier"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 5,
+          "strand_name": "HUMANS AND THE ENVIRONMENT",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "PERSONAL HYGIENE AND SANITATION",
+              "content_standards": [
+                {
+                  "code": "B2.5.1.1",
+                  "description": "Recognise the importance of personal hygiene"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "DISEASES",
+              "content_standards": [
+                {
+                  "code": "B2.5.2.1",
+                  "description": "Know common diseases of humans, causes, symptoms, effects and prevention"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "SCIENCE AND INDUSTRY",
+              "content_standards": [
+                {
+                  "code": "B2.5.3.1",
+                  "description": "Recognise the impact of science and technology in society"
+                },
+                {
+                  "code": "B2.5.3.2",
+                  "description": "Exhibit knowledge of food processing and preservation"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "CLIMATE CHANGE",
+              "content_standards": [
+                {
+                  "code": "B2.5.4.1",
+                  "description": "Know that climate change is one of the most important environmental issues facing the world today"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -179,3 +179,12 @@
 - Migration application: PASS — `node tests/live/apply-pending-migrations.mjs --apply` applied and recorded eight migrations; post-apply read-only query confirmed ledger versions, owner column, owner permissions and protection triggers; dry run reports no pending migrations.
 - Not verified: authenticated browser visual/responsive inspection and live API calls against a deployed owner account. These remain outstanding operational checks, not claimed as complete.
 - User action required before production: exercise the changed provisioning, ownership and administrator-management routes with authenticated accounts in the non-production project, then review/merge the separately committed files.
+
+## [Father Log] Generated school code and remembered portal sign-in (2026-11-30)
+
+- **Scope:** implemented D-038. The school code remains part of student sign-in, but public signup no longer asks the owner to invent one.
+- **Generation:** added `src/lib/server/school-code.ts`, using `node:crypto` `randomInt` over the approved unambiguous alphabet to generate a 10-character code. `POST /api/signup` ignores any client-supplied code, retries on a uniqueness collision and returns the generated code in its existing response.
+- **UI:** removed the school-code input from `/signup` and the code from the signup redirect URL. The generated code is now visible in the read-only School settings card to `school.manage` users (owner and administrators) and on the signed-in student home page.
+- **Portal convenience:** after a successful student sign-in, the verified school code is stored in a long-lived, HttpOnly, SameSite=Lax cookie. `?school=CODE` bookmark links also pre-fill the field. Both values are validated before display; the server still validates every sign-in and the password is never remembered.
+- **Tests:** added generator validation tests and cookie-value normalisation tests. No migration or schema change was required; the existing `schools.code` check and global unique constraint remain in force.
+- **Verification:** `npm run typecheck` PASS; `npm run lint` PASS with 0 errors and 60 warnings; `npm test` PASS with 36 files / 492 tests; `npm run build` PASS; `git diff --check` PASS with line-ending notices only.

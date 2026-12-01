@@ -547,6 +547,22 @@ Evaluate costs, credentials, reliability, security, and alternatives before intr
 - **Consequences:** Existing schools are backfilled deterministically from an active administrator row. A school without an active administrator receives no owner until an operator repairs it through a trusted migration or provisioning path. No last-administrator guard is introduced for ordinary administrators (D-029 remains unchanged).
 - **Dependencies:** Migration `20261129000010_school_owner.sql`; `src/lib/staff/requests.ts`, `src/lib/server/school-access.ts`, owner administration APIs and owner UI. Database behavior is verified with local PGlite tests and the migration is applied to the non-production Supabase project; live API and browser verification remain separate operational steps.
 
+### D-038: Generated school code with remembered student portal sign-in
+
+- **Status:** Confirmed
+- **Date:** 2026-11-30
+- **Context:** School owners were asked to invent a school code during sign-up under a restrictive format rule. Owners and parents are not reliable at choosing or retyping codes, while the code remains necessary for student sign-in under D-020 and immutable under D-029.
+- **Decision:**
+  - The student sign-in model remains **school code + username + password**; none of those fields is removed.
+  - The school code is generated once by the trusted server during public sign-up using the approved unambiguous alphabet and a cryptographically secure generator. It is globally unique and remains immutable; an authenticated client cannot change it.
+  - The sign-up form does not ask the owner to enter a code. A client-supplied code is ignored if an older client still sends one.
+  - After a successful student sign-in, the verified school code is remembered in a long-lived, HttpOnly, SameSite=Lax cookie on that browser. A shared `?school=CODE` bookmark may pre-fill the field; the value is validated before display and the server still validates every sign-in.
+  - The code is visible in School settings to authorized school managers (`school.manage`, which includes the owner and administrators) and inside the signed-in student portal. It is not a secret and is not proof of identity.
+- **Reasoning:** This removes avoidable user error without changing the approved authentication architecture. Remembering only the non-secret school code reduces repeated typing while leaving the password as the credential the user must know. Keeping the code immutable preserves student login stability.
+- **Alternatives:** Removing the school code was rejected because it would require changing D-020 student sign-in. Owner-chosen codes were rejected because they cause format mistakes and collision errors. Storing the code in client-side JavaScript was rejected in favour of an HttpOnly cookie that the server can read and the browser cannot script.
+- **Consequences:** The sign-up API no longer accepts a meaningful `schoolCode`; its response still carries the generated code. Returning students on the same browser normally type only username and password. On shared devices the code remains present, which is acceptable because it is not a credential; the password is never remembered. Secret-gated platform provisioning routes are unchanged by this decision.
+- **Dependencies:** `src/lib/server/school-code.ts`, `src/lib/portal/school-code-cookie.ts`, signup and portal sign-in routes, school profile UI, student home API/UI, and documentation updates.
+
 ## 5. Decisions Required Before Relevant Features
 
 These questions do not all need to be answered immediately. Resolve each one before it materially affects implementation.

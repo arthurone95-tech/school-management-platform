@@ -42,6 +42,7 @@ interface SlotRow {
 }
 
 interface HomeData {
+  readonly schoolCode: string | null;
   readonly learner: HomeLearner;
   readonly latestReport: HomeReport | null;
 }
@@ -66,6 +67,7 @@ export function PortalHomeClient() {
         const homeData = (await homeRes.json().catch(() => ({}))) as {
           ok?: boolean;
           error?: string;
+          schoolCode?: string | null;
           learner?: HomeLearner;
           latestReport?: HomeReport | null;
         };
@@ -84,6 +86,7 @@ export function PortalHomeClient() {
           return;
         }
         setHome({
+          schoolCode: homeData.schoolCode ?? null,
           learner: homeData.learner,
           latestReport: homeData.latestReport ?? null,
         });
@@ -120,6 +123,9 @@ export function PortalHomeClient() {
       <Card>
         <CardHeader title={`Welcome, ${home.learner.name}`} />
         <CardBody className="stack stack--sm">
+          <p className="muted">
+            School code: <strong>{home.schoolCode ?? "—"}</strong>
+          </p>
           <p className="muted">Class: {home.learner.className ?? "Not assigned"}</p>
           <p className="muted">
             Class teacher: {home.learner.classTeacherName ?? "Not assigned"}

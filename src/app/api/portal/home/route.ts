@@ -61,11 +61,18 @@ export async function GET(): Promise<NextResponse> {
     }
   }
 
+  const { data: school } = await admin
+    .from("schools")
+    .select("code")
+    .eq("id", learner.school_id)
+    .maybeSingle<{ code: string }>();
+
   const { data: reports } = await supabase.rpc("portal_my_reports");
   const latest = Array.isArray(reports) && reports.length > 0 ? reports[0] : null;
 
   return json({
     ok: true,
+    schoolCode: school?.code ?? null,
     learner: {
       name: `${learner.first_name} ${learner.last_name}`.trim(),
       className,

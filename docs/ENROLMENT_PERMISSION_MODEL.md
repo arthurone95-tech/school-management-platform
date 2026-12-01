@@ -148,9 +148,11 @@ Separate identifiers, with different purposes. None is a password and none prove
 |---|---|---|---|
 | Internal student ID | Stable key used to link database records; also the base of the internal Supabase account identifier (8.4) | Unique within the platform | Not user-facing |
 | School registration number | Readable identifier used in school administration | Unique **within the school** only | Visible to authorised school users |
-| School code | Tenant reference used with the username at student sign-in (8.4) | Unique within the platform | Visible to the school's users; not a secret |
+| School code | Tenant reference used with the username at student sign-in (8.4) | Unique within the platform | Visible to the owner, administrators and students in the portal; not a secret (D-038) |
 | Login username | Student sign-in name | Unique **within the school** — composite `(school_id, username)` (see 7.3) | Visible to the student |
 | Internal account identifier | Supabase Auth identity for the student account (8.4) | Unique within the platform | Never shown to any user; server-only |
+
+The **school code is generated once by the trusted server at sign-up** and is immutable; owners do not choose or edit it (D-038). After a successful student sign-in it may be remembered in an HttpOnly browser cookie, and a validated `?school=CODE` link may pre-fill the sign-in field. These are conveniences only; the server still validates the code on every sign-in.
 
 Knowing an internal ID, a registration number, a school code, or a username grants **no** access. None of them may be used as proof of identity for password recovery. The internal account identifier is never exposed to any user at all.
 

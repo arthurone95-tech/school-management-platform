@@ -10,18 +10,14 @@ import { useRouter } from "next/navigation";
  * School sign-up form.
  *
  * Allows new schools to self-serve sign-up by creating a school account
- * and administrator auth account. On successful submission:
- *   - A school row is created in the database
- *   - An administrator Auth account is created (confirmed, immediate sign-in)
- * - The user is linked to the school as school_administrator
- * - Default grade bands are seeded
+ * and an owner auth account. The server generates the immutable school code;
+ * the owner can see it in School settings after signing in.
  *
  * On success the user is redirected to the sign-in page and can immediately
  * sign in with the provided email and password.
  */
 export function SignupForm() {
   const [schoolName, setSchoolName] = useState("");
-  const [schoolCode, setSchoolCode] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -33,17 +29,8 @@ export function SignupForm() {
     setError(null);
     setLoading(true);
 
-    // Validate school code format: 4-10 chars, letters A-H,J-N,P-R,T,Y and digits 0-9
-    const SCHOOL_CODE_RE = /^[A-HJ-NP-RT-Y0-9]{4,10}$/;
     if (typeof schoolName !== "string" || schoolName.trim().length < 2) {
       setError("School name must be at least 2 characters.");
-      setLoading(false);
-      return;
-    }
-    if (typeof schoolCode !== "string" || !SCHOOL_CODE_RE.test(schoolCode)) {
-      setError(
-        "School code must be 4–10 characters. Don't use I, O, S or Z — they look like 1, 0, 5 and 2.",
-      );
       setLoading(false);
       return;
     }
@@ -67,7 +54,6 @@ export function SignupForm() {
         },
         body: JSON.stringify({
           schoolName: schoolName.trim(),
-          schoolCode: schoolCode.trim(),
           adminEmail: adminEmail.trim(),
           adminPassword: adminPassword.trim(),
         }),
@@ -78,7 +64,6 @@ export function SignupForm() {
         needsEmailVerification?: boolean;
         error?: string;
         message?: string;
-        school?: { code: string; id: string };
       };
 
       if (!response.ok || !responseJson.ok) {
@@ -88,14 +73,9 @@ export function SignupForm() {
         return;
       }
 
-      // Sign-up successful - redirect to sign-in
-      // Email is confirmed, admin can sign in immediately
-      const code = responseJson.school?.code;
-      if (code) {
-        router.replace(`/sign-in?school=${encodeURIComponent(code)}`);
-      } else {
-        router.replace("/sign-in");
-      }
+      // Sign-up successful - redirect to sign-in.
+      // The generated school code is shown in School settings after sign-in.
+      router.replace("/sign-in");
     } catch {
       setError("Could not reach the server. Check your connection and try again.");
       setLoading(false);
@@ -120,16 +100,6 @@ export function SignupForm() {
         placeholder="e.g. ABC Academy"
         value={schoolName}
         onChange={(e) => setSchoolName(e.target.value)}
-        required
-      />
-
-      <TextField
-        label="School code"
-        name="schoolCode"
-        placeholder="e.g. ABC1234"
-        value={schoolCode}
-        onChange={(e) => setSchoolCode(e.target.value)}
-        hint="4–10 characters. Don't use I, O, S or Z — they look like 1, 0, 5 and 2."
         required
       />
 

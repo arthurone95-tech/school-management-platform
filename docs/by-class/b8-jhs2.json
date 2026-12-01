@@ -1,0 +1,2071 @@
+{
+  "level": "B8/JHS2",
+  "subjects": [
+    {
+      "subject": "Arabic",
+      "source_file": "ARABIC.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "Listening",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Phonics of Arabic Language",
+              "content_standards": [
+                {
+                  "code": "B8.1.1.1",
+                  "description": "Learner demonstrates understanding of all the five possible verb forms ( ,اأﻟّﺸﺎىAl-awzaan) and their sound patterns."
+                },
+                {
+                  "code": "B8.1.1.2",
+                  "description": "Learner demonstrates knowledge of emersion of „L‟ sound in Arabic."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Listening Comprehension and Participation",
+              "content_standards": [
+                {
+                  "code": "B8.1.2.1",
+                  "description": "Learner recognises phrases and simple sentences regarding domestic chores, food, drinks and types of clothes."
+                },
+                {
+                  "code": "B8.1.2.2",
+                  "description": "Learner demonstrates ability to respond to discourses from acquaintances and others."
+                },
+                {
+                  "code": "B8.1.2.3",
+                  "description": "Learner indicates understanding of audio (or video) stories by responding to questions on the meanings of key words, phrases and simple sentences from the stories."
+                },
+                {
+                  "code": "B8.1.2.4",
+                  "description": "Learner demonstrates understanding of daily greetings, seasonal greetings and ceremonial wishes."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "Speaking",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Everyday Oral Communication",
+              "content_standards": [
+                {
+                  "code": "B8.2.1.1",
+                  "description": "Learner Demonstrates communicative skill in day to day interactions."
+                },
+                {
+                  "code": "B8.2.1.2",
+                  "description": "Learner demonstrates speaking skills through the usage of modelled words, phrases and simple sentence structures regarding immediate relations and the home."
+                },
+                {
+                  "code": "B8.2.1.3",
+                  "description": "Learner shows oral proficiency in the use of modelled text to talk about outdoor activities like sports, games and entertainment."
+                },
+                {
+                  "code": "B8.2.1.4",
+                  "description": "Learner demonstrates the ability to express ideas, emotions and personal experiences using frequently used formulaic."
+                },
+                {
+                  "code": "B8.2.1.5",
+                  "description": "Learner demonstrates ability to express the ideas, emotions and experiences of others."
+                },
+                {
+                  "code": "B8.2.1.43",
+                  "description": "Show competence in using memorise vocabulary to describe feelings and emotions about personal achievements or failures."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Oracy and Aesthetics",
+              "content_standards": [
+                {
+                  "code": "B8.2.2.1",
+                  "description": "Learner demonstrates proficiency in oral expression through poetry recitals on Sanitation."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Grammar",
+              "content_standards": [
+                {
+                  "code": "B8.2.3.1",
+                  "description": "Learner speaks Good Arabic: Grammar Unit: Qualifying words- adjectives (sizes, heights, shapes, colours)."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "Reading",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Phonological awareness/Oral Reading Fluency",
+              "content_standards": [
+                {
+                  "code": "B8.3.1.1",
+                  "description": "Learner demonstrates knowledge of Reading rules of a fully- vowelisedtext of nonfiction."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Reading Comprehension",
+              "content_standards": [
+                {
+                  "code": "B8.3.2.1",
+                  "description": "Learner demonstrates knowledge of Reading Comprehension strategies and steps that help to make sense of a text. CC7.1: Identify words or sentences in context appropriately"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Grammar",
+              "content_standards": [
+                {
+                  "code": "B8.3.3.1",
+                  "description": "Learner reads Good Arabic: Grammar Unit: Qualifying words- adjectives (sizes, heights, shapes, colours)."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Critical Reading",
+              "content_standards": [
+                {
+                  "code": "B8.3.4.1",
+                  "description": "Learner demonstrates the skill of evaluating text through critical reading."
+                },
+                {
+                  "code": "B8.3.4.2",
+                  "description": "Learner identifies cultural and historical elements in reading text."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "Writing",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "1Writing and Calligraphy (Al-Khatt)",
+              "content_standards": [
+                {
+                  "code": "B8.4.1.1",
+                  "description": "Learner demonstrates ability to write various Arabic fonts."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Composition",
+              "content_standards": [
+                {
+                  "code": "B8.4.2.1",
+                  "description": "Learner demonstrates knowledge of spelling patterns and conventions of syntax with their corresponding meanings."
+                },
+                {
+                  "code": "B8.4.2.2",
+                  "description": "Learner shows ability in writing theme- related words and modelled writing strategies"
+                },
+                {
+                  "code": "B8.4.2.3",
+                  "description": "Learner demonstrates the ability to organise ideas logically and fluently in order to write"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "Career Technology",
+      "source_file": "CAREER-TECHNOLOGY.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "HEALTH AND SAFETY",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "PERSONAL HYGIENE AND FOOD HYGIENE",
+              "content_standards": [
+                {
+                  "code": "B8.1.1.1",
+                  "description": "Demonstrate understanding of basic practices that depict personal and food hygiene"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "PERSONAL, WORKSHOP AND FOOD LABORATORY SAFETY",
+              "content_standards": [
+                {
+                  "code": "B8.1.2.1",
+                  "description": "Demonstrate knowledge of preventing accidents in the workshop/site/ food/sewing laboratory"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "ENVIRONMENTAL HEALTH",
+              "content_standards": [
+                {
+                  "code": "B8.1.3.1",
+                  "description": "Demonstrate understanding of the basic concept of Environmental health"
+                },
+                {
+                  "code": "B8.1.3.2",
+                  "description": "Demonstrate understanding of basic ways of disposing of household and industrial/workshop/site/ laboratory waste"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "MATERIALS FOR PRODUCTION",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "COMPLIANT MATERIALS",
+              "content_standards": [
+                {
+                  "code": "B8.2.1.1",
+                  "description": "Demonstrate understanding of the properties of compliant materials"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "RESISTANT MATERIALS",
+              "content_standards": [
+                {
+                  "code": "B8.2.2.1",
+                  "description": "Demonstrate understanding of properties of resistant materials"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "SMART AND MODERN MATERIALS",
+              "content_standards": [
+                {
+                  "code": "B8.2.3.1",
+                  "description": "Demonstrate understanding and the use of smart and modern materials"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "FOOD COMMODITIES (ANIMAL AND PLANT SOURCES)",
+              "content_standards": [
+                {
+                  "code": "B8.2.4.1",
+                  "description": "Demonstrate understanding of the functions of food commodities"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "TOOLS, EQUIPMENT AND PROCESSES",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "MEASURING AND MARKING OUT",
+              "content_standards": [
+                {
+                  "code": "B8.3.1.1",
+                  "description": "Demonstrate understanding of measuring and marking out tools and equipment for production"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "CUTTING/SHAPING",
+              "content_standards": [
+                {
+                  "code": "B8.3.2.1",
+                  "description": "Demonstrate understanding of cutting and shaping tools and equipment for making artefacts /products"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "JOINING AND ASSEMBLING",
+              "content_standards": [
+                {
+                  "code": "B8.3.3.1",
+                  "description": "Demonstrate understanding of joining and assembling materials, tools and equipment used for making artefacts/ products"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "KITCHEN ESSENTIALS",
+              "content_standards": [
+                {
+                  "code": "B8.3.4.1",
+                  "description": "Demonstrate understanding of maintaining kitchen essentials"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 5,
+              "sub_strand_name": "FINISHES AND FINISHING",
+              "content_standards": [
+                {
+                  "code": "B8.3.5.1",
+                  "description": "Demonstrate understanding of application of finishes"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "TECHNOLOGY",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "SIMPLE STRUCTURES AND MECHANISMS, ELECTRIC AND ELECTRONIC SYSTEMS",
+              "content_standards": [
+                {
+                  "code": "B8.4.1.1",
+                  "description": "Demonstrate understanding of application of principles of forces acting on structures"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 5,
+          "strand_name": "DESIGNING AND MAKING OF ARTEFACTS/PRODUCTS",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "COMMUNICATING DESIGN",
+              "content_standards": [
+                {
+                  "code": "B8.5.1.1",
+                  "description": "Demonstrate understanding of drawing plane figures and solid objects using drawing instruments"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "DESIGNING",
+              "content_standards": [
+                {
+                  "code": "B8.5.2.1",
+                  "description": "Demonstrate knowledge and skills of Designing"
+                },
+                {
+                  "code": "B8.5.2.2",
+                  "description": "Demonstrate knowledge and skills of Designing"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "PLANNING FOR MAKING ARTEFACTS/PRODUCTS",
+              "content_standards": [
+                {
+                  "code": "B8.5.3.1",
+                  "description": "Demonstrate understanding of planning for making artefacts/products and table setting"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "MAKING ARTEFACTS FROM COMPLIANT, RESISTANT MATERIALS AND FOOD INGREDIENTS",
+              "content_standards": [
+                {
+                  "code": "B8.5.4.1",
+                  "description": "Demonstrate understanding of designing artefacts/ products, and models and table setting"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 6,
+          "strand_name": "ENTREPRENEURIAL SKILLS",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "CAREER PATHWAYS AND CAREER OPPORTUNITIES",
+              "content_standards": [
+                {
+                  "code": "B8.6.1.1",
+                  "description": "Demonstrate knowledge of career opportunities in Career Technology"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "ESTABLISHING AND MANAGING A SMALL BUSINESS ENTERPRISE",
+              "content_standards": [
+                {
+                  "code": "B8.6.2.1",
+                  "description": "Demonstrate understanding of establishing and managing micro and small business enterprises"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "Computing",
+      "source_file": "COMPUTING.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "INTRODUCTION TO COMPUTING",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "COMPONENTS OF COMPUTERS AND COMPUTER SYSTEMS",
+              "content_standards": [
+                {
+                  "code": "B8.1.1.1",
+                  "description": "Identify parts of a computer and technology tools"
+                },
+                {
+                  "code": "B8.1.1.2",
+                  "description": "Demonstrate the use of the Desktop features."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "TECHNOLOGY INTHE COMMUNITY",
+              "content_standards": [
+                {
+                  "code": "B8.1.2.1",
+                  "description": "Demonstrate the use of Technology in the Community"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "HEALTH AND SAFETY INTHE USE OF ICT TOOLS",
+              "content_standards": [
+                {
+                  "code": "B8.1.3.1",
+                  "description": "Demonstrate How to Apply Health and Safety measures in Using ICT Tools"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "PRODUCTIVITY SOFTWARE",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "INTRODUCTION TO WORD PROCESSING",
+              "content_standards": [
+                {
+                  "code": "B8.2.1.1",
+                  "description": "Demonstrate How to Use Microsoft Word (tables and hyperlink pages)"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "INTRODUCTION TO PRESENTATION",
+              "content_standards": [
+                {
+                  "code": "B8.2.2.1",
+                  "description": "Demonstrate how to use Microsoft PowerPoint (Multimedia)"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "INTRODUCTION TO DESKTOP PUBLISHING",
+              "content_standards": [
+                {
+                  "code": "B8.2.3.1",
+                  "description": "Demonstrate how to use MS-Publisher"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "INTRODUCTION TO ELECTRONIC SPREADSHEET",
+              "content_standards": [
+                {
+                  "code": "B8.2.4.1",
+                  "description": "Demonstrate How to Use the Spreadsheet (using functions and complex formulas)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "COMMUNICATION NETWORKS",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "COMPUTER NETWORKS",
+              "content_standards": [
+                {
+                  "code": "B8.3.1.1",
+                  "description": "Identify the concept of computer networking for global communication"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "INTERNET AND SOCIAL MEDIA",
+              "content_standards": [
+                {
+                  "code": "B8.3.2.1",
+                  "description": "Demonstrate the use of Social Networking and Electronic Mail"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "INFORMATION SECURITY",
+              "content_standards": [
+                {
+                  "code": "B8.3.3.1",
+                  "description": "Recognise data threats and security protections"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "WEB TECHNOLOGIES",
+              "content_standards": [
+                {
+                  "code": "B8.3.4.1",
+                  "description": "Demonstrate the use of a web browser (Search engine)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "COMPUTATIONAL THINKING",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "INTRODUCTION TO PROGRAMMING",
+              "content_standards": [
+                {
+                  "code": "B8.4.1.1",
+                  "description": "Show an understanding of the concept of programming"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "ALGORITHM",
+              "content_standards": [
+                {
+                  "code": "B8.4.2.1",
+                  "description": "Analyse the correct step-by-step procedure in solving any real-world problem"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "ROBOTICS",
+              "content_standards": [
+                {
+                  "code": "B8.4.3.1",
+                  "description": "Discuss Robot Intelligence Concepts Discuss Intelligence"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "ARTIFICIAL INTELLIGENCE",
+              "content_standards": [
+                {
+                  "code": "B8.4.4.1",
+                  "description": "Discuss Artificial Intelligence Concepts"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "Creative Arts and Design",
+      "source_file": "CREATIVE-ARTS-AND-DESIGN.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "DESIGN",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "DESIGN IN NATURE AND MANMADE ENVIRONMENT",
+              "content_standards": [
+                {
+                  "code": "B8.1.1.1",
+                  "description": "Demonstrate understanding of design as a concept in relation to the elements (texture and colour) and principles (contrast, emphasis and unity) of design and as a medium for creative expression of design in nature and the manmade environment."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "DRAWING, SHADING, COLOURING AND MODELLING FOR DESIGN",
+              "content_standards": [
+                {
+                  "code": "B8.1.2.1",
+                  "description": "Demonstrate understanding and ability to use (2-D drawing, shading, colouring and modelling media and techniques for creative expression of design ideas."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "CREATIVITY, INNOVATION AND THE DESIGN PROCESS",
+              "content_standards": [
+                {
+                  "code": "B8.1.3.1",
+                  "description": "Design Demonstrate understanding of creativity and innovation in terms of the design process, and its application in developing design solutions to problems in society."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "CREATIVE ARTS",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "MEDIA AND TECHNIQUES",
+              "content_standards": [
+                {
+                  "code": "B8.2.1.1",
+                  "description": "Demonstrate understanding of Visual Arts media and techniques and their application in drawing from direct observation/ memory and imagination, print making and weaving"
+                },
+                {
+                  "code": "B8.2.1.2",
+                  "description": "Performing Arts - Music: Demonstrate understanding and apply tempo, dynamics and simple forms in music"
+                },
+                {
+                  "code": "B8.2.1.3",
+                  "description": "Demonstrate understanding of Ghanaian dance forms"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "CREATIVE AND AESTHETIC EXPRESSION",
+              "content_standards": [
+                {
+                  "code": "B8.2.2.1",
+                  "description": "Demonstrate the ability to apply the concept of the design process (idea development) to produce and display own creative and expressive art-forms that reflect a range of different times and cultures"
+                },
+                {
+                  "code": "B8.2.2.2",
+                  "description": "Performing Arts - Music: Demonstrate the ability to use concept of the design process (idea development) to create and display own creative musical art works that reflect a range of different times and cultures"
+                },
+                {
+                  "code": "B8.2.2.3",
+                  "description": "Demonstrate how to apply the concept of design process (Idea development) to produce and display own creative and expressive art-forms that reflect a range of different times and cultures"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "CONNECTIONS IN LOCAL AND GLOBAL CULTURES",
+              "content_standards": [
+                {
+                  "code": "B8.2.3.1",
+                  "description": "Demonstrate the ability to correlate and generate ideas from creative artworks of visual artists that reflect a range of different times, cultures and topical issues"
+                },
+                {
+                  "code": "B8.2.3.2",
+                  "description": "Performing Arts - Music: Demonstrate the capacity to correlate and generate ideas from indigenous creative musical forms and Ghanaian art musicians that reflect a range of different times, cultures and topical issues"
+                },
+                {
+                  "code": "B8.2.3.3",
+                  "description": "Demonstrate the capacity to correlate ideas from creative artworks of dance and drama artistes that reflect a range of different times, cultures and topical issues"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "English Language",
+      "source_file": "ENGLISH-LANGUAGE.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "ORAL LANGUAGE (LISTENING AND SPEAKING)",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "CONVERSATION/EVERYDAY DISCOURSE",
+              "content_standards": [
+                {
+                  "code": "B8.1.1.1",
+                  "description": "Demonstrate use of appropriate language orally in specific situations"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "LISTENING COMPREHENSION",
+              "content_standards": [
+                {
+                  "code": "B8.1.2.1",
+                  "description": "Demonstrate the ability to listen to extended reading and identify key information"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "ENGLISH SOUNDS",
+              "content_standards": [
+                {
+                  "code": "B8.1.3.1",
+                  "description": "Articulate English speech sounds to develop confidence and skills in listening and speaking"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "READING",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "COMPREHENSION",
+              "content_standards": [
+                {
+                  "code": "B8.2.1.1",
+                  "description": "Demonstrate increasing confidence and enjoyment in independent reading."
+                },
+                {
+                  "code": "B8.2.1.2",
+                  "description": "Read, comprehend, interpret texts"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "",
+              "content_standards": [
+                {
+                  "code": "B8.2.2.1",
+                  "description": "Cite the textual evidence that supports an analysis of a text to determine the central idea and provide an objective summary"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "GRAMMAR AND GRAMMAR USAGE",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "GRAMMAR",
+              "content_standards": [
+                {
+                  "code": "B8.3.1.1",
+                  "description": "Apply the knowledge of word classes and their functions in Communication"
+                },
+                {
+                  "code": "B8.3.1.6",
+                  "description": "Show understanding and use of question tags in communication"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "PUNCTUATION AND CAPITALISATION",
+              "content_standards": [
+                {
+                  "code": "B8.3.2.1",
+                  "description": "Demonstrate mastery of capitalisation and punctuation in communication"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "VOCABULARY",
+              "content_standards": [
+                {
+                  "code": "B8.3.3.1",
+                  "description": "Demonstrate appropriate use of vocabulary in communication"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "WRITING",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "PRODUCTION AND DISTRIBUTION OF WRITING",
+              "content_standards": [
+                {
+                  "code": "B8.4.1.1",
+                  "description": "Develop, organise and express ideas coherently and cohesively in writing"
+                },
+                {
+                  "code": "B8.4.1.2",
+                  "description": "Create different paragraphs within a composition on a given topic"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "TEXT TYPES AND PURPOSES",
+              "content_standards": [
+                {
+                  "code": "B8.4.2.1",
+                  "description": "Use a process approach to compose descriptive, narrative/ imaginative, informational, persuasive and argumentative texts"
+                },
+                {
+                  "code": "B8.4.2.2",
+                  "description": "Apply writing skills to specific life situations"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "BUILDING AND PRESENT KNOWLEDGE",
+              "content_standards": [
+                {
+                  "code": "B8.4.3.1",
+                  "description": "Research to build and present knowledge"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 5,
+          "strand_name": "LITERATURE",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "NARRATIVE, DRAMA AND POETRY",
+              "content_standards": [
+                {
+                  "code": "B8.5.1.1",
+                  "description": "Demonstrate understanding of how various elements of literary genres contribute to meaning"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "French",
+      "source_file": "FRENCH-LANGUAGE.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "FAIRE CONNAISSANCE",
+          "sub_strands": [
+            {
+              "sub_strand_number": 5,
+              "sub_strand_name": "PARLER DES PROFESSIONS ET DES MÉTIERS",
+              "content_standards": [
+                {
+                  "code": "B8.1.5.1",
+                  "description": "Comprendre et s’exprimer sur les professions et les métiers Communication and Collaboration (CC), Personal Development and Leadership (PL), Critical Thinking and Problem- Solving (CP), Creativity and Innovation (CI), Cultural Identity and Global Citizenship (CG), Digital Literacy (DL)"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 7,
+              "sub_strand_name": "ENTRER EN CONTACT PAR TÉLÉPHONE",
+              "content_standards": [
+                {
+                  "code": "B8.1.7.1",
+                  "description": "Comprendre et réagir à une conversation téléphonique Communication and Collaboration (CC), Critical Thinking and Problem-Solving (CP), Creativity and Innovation (CI), Cultural Identity and Global Citizenship (CG), Personal Development and Leadership (PL), Digital Literacy (DL)"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 8,
+              "sub_strand_name": "INVITER ET ACCEPTER OU REFUSER UNE INVITATION",
+              "content_standards": [
+                {
+                  "code": "B8.1.8.1",
+                  "description": "Comprendre une invitation et exprimer l’acceptation ou le refus Communication and Collaboration (CC), Critical Thinking and Problem-Solving (CP), Creativity and Innovation (CI), Cultural Identity and Global Citizenship (CG), Personal Development and Leadership (PL), Digital Literacy (DL)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "L’ENVIRONNEMENT",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "PARLER DE SON LIEU D’HABITATION",
+              "content_standards": [
+                {
+                  "code": "B8.2.1.1",
+                  "description": "Comprendre et s’exprimer sur sa ville et son village Communication and Collaboration (CC), Critical Thinking and Problem-Solving (CP), Creativity and Innovation (CI), Cultural Identity and Global Citizenship (CG), Personal Development and Leadership (PL), Digital Literacy (DL)"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "PARLER DE SON PAYS",
+              "content_standards": [
+                {
+                  "code": "B8.2.3.1",
+                  "description": "Comprendre et s’exprimer sur son pays Critical Thinking and Problem Solving (CP), Creativity and Innovation (CI), Communication and Collaboration (CC), Cultural Identity and Global Citizenship (CG), Personal Development and Leadership (PL), Digital Literacy (DL)"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "PARLER DU TEMPS QU’IL FAIT",
+              "content_standards": [
+                {
+                  "code": "B8.2.4.1",
+                  "description": "Comprendre et s’exprimer sur le temps qu’il fait Communication and Collaboration (CC), Critical Thinking and Problem-Solving (CP), Creativity and Innovation (CI), Cultural Identity and Global Citizenship (CG), Personal Development and Leadership (PL), Digital Literacy (DL)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "",
+          "sub_strands": [
+            {
+              "sub_strand_number": 5,
+              "sub_strand_name": "PARLER DES MOYENS DE TRANSPORT ET DES HORAIRES",
+              "content_standards": [
+                {
+                  "code": "B8.4.5.1",
+                  "description": "Comprendre et s’exprimer les moyens de transport et les horaires Communication and Collaboration (CC), Critical Thinking and Problem solving (CP), Leadership and Personal Development (PL), Cultural Identity and Global Citizenship (CG)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 5,
+          "strand_name": "LES ACHATS",
+          "sub_strands": [
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "PARLER DE LA QUANTITÉ ET LA QUALITÉ DES CHOSES",
+              "content_standards": [
+                {
+                  "code": "B8.5.2.1",
+                  "description": "Comprendre et s’exprimer sur la quantité et la qualité des choses Communication and Collaboration (CC), Critical Thinking and Problem solving (CP), Leadership and Personal Development (PL), Cultural Identity and Global Citizenship (CG), Creativity and Imagination (CI), Digital literacy (DL)"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "FAIRE DES COURSES",
+              "content_standards": [
+                {
+                  "code": "B8.5.3.1",
+                  "description": "Comprendre et faire des courses Communication and Collaboration (CC), Critical Thinking and Problem solving (CP), Leadership and Personal Development (PL), Cultural Identity and Global Citizenship (CG), Creativity and Imagination (CI), Digital literacy (DL)"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "FAIRE UNE RÉSERVATION",
+              "content_standards": [
+                {
+                  "code": "B8.5.4.1",
+                  "description": "Comprendre et faire une réservation Communication and Collaboration (CC), Critical Thinking and Problem solving (CP), Leadership and Personal Development (PL), Cultural Identity and Global Citizenship (CG), Creativity and Imagination (CI), Digital literacy (DL)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 6,
+          "strand_name": "LES LOISIRS",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "PARLER DE L’HABILLEMENT ET LA MODE",
+              "content_standards": [
+                {
+                  "code": "B8.6.1.1",
+                  "description": "Comprendre et s’exprimer sur l’habillement et la mode Communication and Collaboration (CC), Critical Thinking and Problem solving (CP), Leadership and Personal Development (PL), Cultural Identity and Global Citizenship (CG), Creativity and Imagination (CI), Digital literacy (DL)"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "PARLER DES SPORTS",
+              "content_standards": [
+                {
+                  "code": "B8.6.2.1",
+                  "description": "Comprendre et s’exprimer sur les activités sportives Communication and Collaboration (CC), Critical Thinking and Problem solving (CP), Leadership and Personal Development (PL), Cultural Identity and Global Citizenship (CG), Creativity and Imagination (CI), Digital literacy (DL)"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "PARLER DES PASSE-TEMPS",
+              "content_standards": [
+                {
+                  "code": "B8.6.3.1",
+                  "description": "Comprendre et s’exprimer sur les passe-temps Communication and Collaboration (CC), Critical Thinking and Problem-Solving (CP), Creativity and Innovation (CI), Cultural Identity and Global Citizenship (CG), Personal Development and Leadership (PL), Digital Literacy (DL)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 8,
+          "strand_name": "LES PROJETS D’AVENIR",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "SITUER UN ÉVÉNEMENT DANS LE FUTUR",
+              "content_standards": [
+                {
+                  "code": "B8.8.1.1",
+                  "description": "Comprendre et situer un évènement dans le futur Communication and Collaboration (CC), Critical Thinking and Problem solving (CP), Leadership and Personal Development (PL), Cultural Identity and Global Citizenship (CG), Creativity and Imagination (CI), Digital literacy (DL)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "Ghanaian Language",
+      "source_file": "GHANAIAN-LANGUAGE.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "CUSTOMS AND INSTITUTIONS",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "RITES OF PASSAGE: PUBERTY RITES",
+              "content_standards": [
+                {
+                  "code": "B8.1.1.1",
+                  "description": "Demonstrate understanding of how puberty rites are performed in their linguistic community, its significance and compare with other cultures of Ghana"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "NAMING SYSTEMS — FAMILY NAMES, KINSHIP TERMS, PROVERBIAL AND INSINUATION NAMES",
+              "content_standards": [
+                {
+                  "code": "B8.1.2.1",
+                  "description": "Recognise and understand family names, kinship terms and proverbial and insinuation names."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "THE CLAN SYSTEM",
+              "content_standards": [
+                {
+                  "code": "B8.1.3.1",
+                  "description": "Exhibit knowledge of the clan system in their locality by discussing the importance and threats to the clan systems"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "CHIEFTAINCY: DESTOOLMENT",
+              "content_standards": [
+                {
+                  "code": "B8.1.4.1",
+                  "description": "Discuss the processes involved in the destooling/deskining of a chief or queenmother."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "LISTENING AND SPEAKING",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "CONVERSATION/EVERYDAY DISCOURSE",
+              "content_standards": [
+                {
+                  "code": "B8.2.1.1",
+                  "description": "Demonstrate knowledge of presentational skills in listening, following daily conversation, speaking clearly and explaining ideas"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "LISTENING COMPREHENSION",
+              "content_standards": [
+                {
+                  "code": "B8.2.2.1",
+                  "description": "Demonstrate the ability to listen to extended reading and identify key information"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "TONE",
+              "content_standards": [
+                {
+                  "code": "B8.2.4.1",
+                  "description": "Recognise changes in meaning due to tone contrast"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 6,
+              "sub_strand_name": "PRESENTATION — EVERYDAY EXPERIENCE",
+              "content_standards": [
+                {
+                  "code": "B8.2.6.1",
+                  "description": "Demonstrate knowledge of presentational skills in listening, following daily conversation, speaking clearly and explaining ideas"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "READING",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "READING",
+              "content_standards": [
+                {
+                  "code": "B8.3.1.1",
+                  "description": "Understand the main ideas and supporting points in texts"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "TRANSLATION",
+              "content_standards": [
+                {
+                  "code": "B8.3.2.1",
+                  "description": "Demonstrate knowledge of translating words, phrases and sentences."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "LANGUAGE AND USAGE",
+          "sub_strands": [
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "INTEGRATING GRAMMAR IN WRITTEN LANGUAGE (USE OF NOUNS, PRONOUNS AND ADJECTIVES)",
+              "content_standards": [
+                {
+                  "code": "B8.4.2.1",
+                  "description": "Demonstrate knowledge and understanding of nouns, pronouns and adjectives."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "INTEGRATING GRAMMAR IN WRITTEN LANGUAGE (VERBS, ADVERBS AND CONJUNCTIONS)",
+              "content_standards": [
+                {
+                  "code": "B8.4.3.1",
+                  "description": "Demonstrate knowledge and understanding of verbs, adverb, conjunctions."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 5,
+          "strand_name": "COMPOSITION WRITING",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "STRUCTURE AND ORGANISE IDEAS IN COMPOSITION WRITING",
+              "content_standards": [
+                {
+                  "code": "B8.5.1.1",
+                  "description": "Demonstrate knowledge and understanding in the ability to write meaningful compositions on the various text types (persuasive/ argumentative writing, informative/ academic/"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 6,
+          "strand_name": "LITERATURE",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "PROVERBS, IDIOMS, PROSE, DRAMA, POETRY",
+              "content_standards": [
+                {
+                  "code": "B8.6.1.1",
+                  "description": "Demonstrate knowledge and understanding of proverbs and idioms."
+                },
+                {
+                  "code": "B8.6.1.2",
+                  "description": "Demonstrate knowledge and understanding in theuse of language in a prose, poetry and drama texts"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "Mathematics",
+      "source_file": "MATHEMATICS.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "NUMBER",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Number and Numeration Systems",
+              "content_standards": [
+                {
+                  "code": "B8.1.1.1",
+                  "description": "Demonstrate understanding and the use of place value for expressing quantities in standard form and rounding numbers and decimals to significant figures and a given number of decimal places"
+                },
+                {
+                  "code": "B8.1.1.2",
+                  "description": "Apply the concepts and vocabulary of sets on sets of factors of numbers to identify perfect squares, determine their square root and solve real life problems involving union and intersection of two sets"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Number Operations",
+              "content_standards": [
+                {
+                  "code": "B8.1.2.1",
+                  "description": "Apply mental mathematics strategies and number properties used to solve problems"
+                },
+                {
+                  "code": "B8.1.2.2",
+                  "description": "Apply the understanding of the addition, subtraction, multiplication and division of (i) whole numbers within 10,000, and (ii) decimals up to 1/1000, to solve problems and round answers to given decimal places."
+                },
+                {
+                  "code": "B8.1.2.3",
+                  "description": "Demonstrate understanding and the use of the laws of indices in solving problems (including real life problems) involving powers of natural numbers"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Fractions, Decimals and Percentages",
+              "content_standards": [
+                {
+                  "code": "B8.1.3.1",
+                  "description": "Apply the understanding of operation on fractions to solve problems involving fractions of given quantities and round the results to given decimal and significant places. ii. Faako answers 42 out of 60 questions correctly. What percentage of her answers are correct? iii. In a school"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Number: Ratios and Proportion",
+              "content_standards": [
+                {
+                  "code": "B8.1.4.1",
+                  "description": "Demonstrate an understanding of ratio, rate and proportions and use it these to solve real-world mathematical problems"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "ALGEBRA",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Patterns and Relations",
+              "content_standards": [
+                {
+                  "code": "B8.2.1.1",
+                  "description": "Demonstrate the ability to draw table of values for a linear relation, graph the relation in a number plane, determine the gradient of the line and use it to write equation of a line of the form y = mx + c. Copy and complete the table for the relation: Distanc e"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Algebraic Expressions",
+              "content_standards": [
+                {
+                  "code": "B8.2.2.1",
+                  "description": "Solve problems involving algebraic expressions (including multiplication of binomial expressions) factorise given expressions and substitute values to evaluate algebraic expressions."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Variables and Equations",
+              "content_standards": [
+                {
+                  "code": "B8.2.3.1",
+                  "description": "Demonstrate an understanding of linear inequalities of the form x + a ≥ b (where a and b are integers) by modelling problems as a linear inequalities and solving the problems concretely, pictorially, and symbolically."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "GEOMETRY AND MEASUREMENT",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Shapes and Space",
+              "content_standards": [
+                {
+                  "code": "B8.3.1.1",
+                  "description": "Demonstrate understanding and use of the relationship between parallel lines and alternate and corresponding angles and use the sum of angles in a triangle to deduce the angle sum in any polygon."
+                },
+                {
+                  "code": "B8.3.1.2",
+                  "description": "Demonstrate the ability to perform geometric constructions of the angles (75˚, 105˚, 60˚, 135˚ and 150˚), and construct triangles and find locus of points under given conditions."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Measurement",
+              "content_standards": [
+                {
+                  "code": "B8.3.2.2",
+                  "description": "Demonstrate understanding of addition and subtraction of vectors and their applications in solving basic problems"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Position and Transformation",
+              "content_standards": [
+                {
+                  "code": "B8.3.3.1",
+                  "description": "Perform a single transformation (i.e. rotation) on a 2D shape using graph paper (including technology) and describe the properties of the image under the transformation (i.e. congruence)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "HANDLING DATA",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Data",
+              "content_standards": [
+                {
+                  "code": "B8.4.1.1",
+                  "description": "Select, justify, and use appropriate methods to collect data (quantitative and qualitative), use the data (grouped/ungrouped) to construct and interpret frequency tables, bar charts, pie charts, and pictograms to solve and/or pose problems."
+                },
+                {
+                  "code": "B8.4.1.2",
+                  "description": "Demonstrate an understanding of measures of central tendency (mean, median, mode) and range for grouped data and explain when it’s most appropriate to use the mean, median, or mode. E. g. 2 The table below shows the area of the sitting room floors of each of 7 real- estate houses (A, B C, …) in Kwashiman Houses A B C D E F G Area (m2)"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Chance or Probability",
+              "content_standards": [
+                {
+                  "code": "B8.4.2.1",
+                  "description": "Identify the sample space for a probability experiment involving two independent events and express the probabilities of given events as fractions, decimals, percentages and/or ratios to solve problems."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "Physical Education and Health",
+      "source_file": "PHYSICAL-EDUCATION-AND-HEALTH.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "HEALTH EDUCATION",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "NUTRITION AND PHYSICAL ACTIVITY",
+              "content_standards": [
+                {
+                  "code": "B8.1.1.1",
+                  "description": "Demonstrate understanding of the factors that influence the choice of food and feeding habits in relation to participation in sports and physical activity"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "DISEASE PREVENTION AND MANAGEMENT",
+              "content_standards": [
+                {
+                  "code": "B8.1.2.1",
+                  "description": "Develop awareness of behaviours that promote regular participation in sports and physical activity"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "FIRST AID, INJURY PREVENTION AND MANAGEMENT",
+              "content_standards": [
+                {
+                  "code": "B8.1.3.1",
+                  "description": "Apply the principles of first aid in a variety of sports and physical activity settings to support environmental and personal safety"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "PHYSICAL ACTIVITY EDUCATION",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "TRADITIONAL RHYTHMIC GYMNASTICS, GAMES AND DANCE",
+              "content_standards": [
+                {
+                  "code": "B8.2.1.1",
+                  "description": "Perform a variety of traditional games and adaptations for inclusivity and cultural awareness, sensitivity, and appreciation of other cultures (e.g., socio-relational games)."
+                },
+                {
+                  "code": "B8.2.1.2",
+                  "description": "Perform a variety of traditional dances and adaptations for inclusivity and cultural awareness (e.g., individual and group dance movements) for personal development and communication"
+                },
+                {
+                  "code": "B8.2.1.3",
+                  "description": "Demonstrate understanding and apply skills and movement techniques in global and traditional rhythmic gymnastics movements and adaptations for coordination and appreciation of global cultures"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "PHYSICAL FITNESS",
+              "content_standards": [
+                {
+                  "code": "B8.2.2.1",
+                  "description": "Demonstrate the ability to increase the level of participation in a variety of muscular strength and endurance activities"
+                },
+                {
+                  "code": "B8.2.2.2",
+                  "description": "Demonstrate the ability to increase the level of participation in a variety of cardiorespiratory activities"
+                },
+                {
+                  "code": "B8.2.2.3",
+                  "description": "Demonstrate the ability to increase the level of participation in a variety of flexibility and balance activities"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "ORGANISED SPORTS AND PHYSICAL ACTIVITY PARTICIPATION",
+              "content_standards": [
+                {
+                  "code": "B8.2.3.1",
+                  "description": "Demonstrate the ability to apply movement concepts, principles, and strategies in performing non–contact sports (e.g., ball and racket, athletics, and, individual and target sports)"
+                },
+                {
+                  "code": "B8.2.3.2",
+                  "description": "Demonstrate the ability to apply movement concepts, principles and strategies in performing limited–contact sports (e.g., stick and ball sports and hand and ball sports)"
+                },
+                {
+                  "code": "B8.2.3.3",
+                  "description": "Demonstrate the ability to apply movement principles and strategies in performing full– contact sports (e.g., invasion sports, martial art, and traditional wrestling)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "Religious and Moral Education",
+      "source_file": "RELIGIOUS-AND-MORAL-EDUCATION.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "GOD, HIS CREATION AND ATTRIBUTES",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "THE CREATION STORIES OF THE THREE MAJOR RELIGIONS IN GHANA",
+              "content_standards": [
+                {
+                  "code": "B8.1.1.1",
+                  "description": "Outline and explain the moral lessons in the creation stories of the three main religions in Ghana."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "RELIGIOUS PRACTICES",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "RITES OF PASSAGE",
+              "content_standards": [
+                {
+                  "code": "B8.2.1.1",
+                  "description": "Explain rites of passage and identify the moral lessons in them Islam A child is given a name on the eighth day. A ceremony made up of couple’s relatives, community members and led by an imam or a mallam. A sheep is slaughtered to thank Allah for the health of the mother and child. Indigenous It differs from society to society but normally the child is given a name on the eighth day. The ceremony is done by a very responsible and respectable member of the family."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "THE FAMILY AND THE COMMUNITY",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "AUTHORITY AND OBEDIENCE",
+              "content_standards": [
+                {
+                  "code": "B8.3.1.1",
+                  "description": "Identify and explain the importance of obeying authority"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "RELIGIOUS LEADERS AND PERSONALITIES",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "PROPHETS AND CALIPHS",
+              "content_standards": [
+                {
+                  "code": "B8.4.1.1",
+                  "description": "Identify and explain the moral lessons that can be learned from the"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 5,
+          "strand_name": "ETHICS AND MORAL LIFE",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "MORAL TEACHINGS IN THE THREE MAJOR RELIGIONS IN GHANA",
+              "content_standards": [
+                {
+                  "code": "B8.5.1.1",
+                  "description": "Exemplify the moral teachings from the Bible, Qur’an and Oral Traditions Indigenous African Religion: • Truthfulness and honesty • Respect, especially for the elderly • Patriotism • Good name • Humility and obedience • Communalism • Hard work • Courage and perseverance • Generosity and love for each other • Justice and fairness • Patience • Sexual purity • Peace • Tolerance • Care and reverence for human life, etc. Proverbs and Wise Sayings: • Unity is strength • Good name is better than riches • Had I known is always at last • Two heads are better than one • Patience moves mountains • A bird that does not fly out, stays hungry, etc. Moral Teachings from Taboos: • Occupational taboos • Food and drinks taboos • Royal taboos • Sacred places taboos • Environmental taboos • Sexual taboos, etc."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 6,
+          "strand_name": "RELIGION AND ECONOMIC LIFE",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "MONEY",
+              "content_standards": [
+                {
+                  "code": "B8.6.1.1",
+                  "description": "Plan the wise use of money Project Work: Learners to visit the internet website of SSNIT and search for information on its functions and benefits workers get from social security contributions for class discussions."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "BRIBERY AND CORRUPTION",
+              "content_standards": [
+                {
+                  "code": "B8.6.2.1",
+                  "description": "Explain the need to avoid bribery and corruption and the ways to do so."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "Science",
+      "source_file": "SCIENCE.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "DIVERSITY OF MATTER",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "MATERIALS",
+              "content_standards": [
+                {
+                  "code": "B8.1.1.1",
+                  "description": "Demonstrate knowledge of types of mixtures, and understanding of the processes of scientific ways of separating the components of mixtures"
+                },
+                {
+                  "code": "B8.1.1.2",
+                  "description": "Demonstrate understanding of atoms and the atomic structure of elements in the periodic table"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "LIVING CELLS",
+              "content_standards": [
+                {
+                  "code": "B8.1.2.1",
+                  "description": "Demonstrate an understanding of the types of cells and their structure in relation to different organisms"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "CYCLES",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "EARTH SCIENCE",
+              "content_standards": [
+                {
+                  "code": "B8.2.1.1",
+                  "description": "Demonstrate understanding of the process of Carbon cycle as an example of repeated pattern of change in nature and how it relates to the environment"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "LIFE CYCLE OF ORGANISMS",
+              "content_standards": [
+                {
+                  "code": "B8.2.2.1",
+                  "description": "Demonstrate an activity to show the life cycle of the Anopheles mosquito and show how the effects of the mosquito on humans can be managed"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "CROP PRODUCTION",
+              "content_standards": [
+                {
+                  "code": "B8.2.3.1",
+                  "description": "Demonstrate knowledge and skills in planting crops on different seed beds."
+                },
+                {
+                  "code": "B8.2.3.2",
+                  "description": "Demonstrate understanding of the differences in height, size, and flowering of crops grown in different seed beds"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "ANIMAL PRODUCTION",
+              "content_standards": [
+                {
+                  "code": "B8.2.4.1",
+                  "description": "Recognise the different types of feed for different types of animals"
+                },
+                {
+                  "code": "B8.2.4.2",
+                  "description": "Demonstrate understanding of the importance of water and animal feed to the growth of animals."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "SYSTEMS",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "THE HUMAN BODY SYSTEM",
+              "content_standards": [
+                {
+                  "code": "B8.3.1.1",
+                  "description": "Demonstrate knowledge of parts of mammalian tooth and the functions of the different types of teeth in relation to feeding in man"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "THE SOLAR SYSTEM",
+              "content_standards": [
+                {
+                  "code": "B8.3.2.1",
+                  "description": "Demonstrate knowledge of the outer planets of the solar system"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "ECOSYSTEM",
+              "content_standards": [
+                {
+                  "code": "B8.3.3.1",
+                  "description": "Demonstrate an understanding of the interdependence of organisms in an ecosystem and their interaction"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "FARMING SYSTEMS",
+              "content_standards": [
+                {
+                  "code": "B8.3.4.1",
+                  "description": "Demonstrate understanding of the different crop, animal and land combinations under various farming systems"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "FORCES AND ENERGY",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "ENERGY",
+              "content_standards": [
+                {
+                  "code": "B8.4.1.1",
+                  "description": "Demonstrate the skill to evaluate the conversion of energy from one form to another"
+                },
+                {
+                  "code": "B8.4.1.2",
+                  "description": "Show an understanding of the sources of renewable energy and how to manage these sources in a sustainable manner"
+                },
+                {
+                  "code": "B8.4.1.3",
+                  "description": "Demonstrate an understanding of the relationship between heat and temperature."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "ELECTRICITY AND ELECTRONICS",
+              "content_standards": [
+                {
+                  "code": "B8.4.2.1",
+                  "description": "Demonstrate knowledge of electricity transmission"
+                },
+                {
+                  "code": "B8.4.2.2",
+                  "description": "Demonstrate understanding of the functions of capacitors in relation to LEDs, Diodes and resistors in electronic circuits"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "CONVERSION AND CONSERVATION OF ENERGY",
+              "content_standards": [
+                {
+                  "code": "B8.4.3.1",
+                  "description": "Evaluate the impact of conversion of energy and energy conservation on the environment"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "FORCE AND MOTION",
+              "content_standards": [
+                {
+                  "code": "B8.4.4.1",
+                  "description": "Demonstrate the production of magnet, domestic and industrial application of Magnetic force and its relationship with Newton’s Second law of motion and in everyday life"
+                },
+                {
+                  "code": "B8.4.4.2",
+                  "description": "Demonstrate understanding of complex machines and how they work"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 5,
+              "sub_strand_name": "AGRICULTURAL TOOLS",
+              "content_standards": [
+                {
+                  "code": "B8.4.5.1",
+                  "description": "Demonstrate knowledge and skills in the use of basic and simple agricultural tools for basic on-farm activities"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 5,
+          "strand_name": "HUMANS AND THE ENVIRONMENT",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "WASTE MANAGEMENT",
+              "content_standards": [
+                {
+                  "code": "B8.5.1.1",
+                  "description": "Demonstrate knowledge of waste management systems and apply it in an environment"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "HUMAN HEALTH",
+              "content_standards": [
+                {
+                  "code": "B8.5.2.1",
+                  "description": "Demonstrate knowledge of common communicable diseases, such as Hepatitis, of humans, causes, symptoms, effects and their prevention"
+                },
+                {
+                  "code": "B8.5.2.2",
+                  "description": "Demonstrate knowledge of the nature of selected bacterial diseases of humans, their causes, symptoms, effects and prevention"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "SCIENCE AND INDUSTRY",
+              "content_standards": [
+                {
+                  "code": "B8.5.3.1",
+                  "description": "Demonstrate an understanding of connections among science, technology, innovation, society and the environment"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "CLIMATE CHANGE AND GREEN ECONOMY",
+              "content_standards": [
+                {
+                  "code": "B8.5.4.1",
+                  "description": "Demonstrate an understanding of the effects of climate change in the world and greening of other tropical countries including Ghana."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 5,
+              "sub_strand_name": "UNDERSTANDING THE ENVIRONMENT",
+              "content_standards": [
+                {
+                  "code": "B8.5.5.1",
+                  "description": "Demonstrate understanding of the differences among soils, plant roots, stems, leaves, flowers, and fruits of plants in the different environments"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 6,
+              "sub_strand_name": "",
+              "content_standards": [
+                {
+                  "code": "B8.5.6.1",
+                  "description": "Recognise the different types of rocks as origin of different types of soils"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "Social Studies",
+      "source_file": "SOCIAL-STUDIES.pdf",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "ENVIRONMENT",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "ENVIRONMENTAL ISSUES",
+              "content_standards": [
+                {
+                  "code": "B8.1.1.1",
+                  "description": "Demonstrate skills in dealing with environmental challenges"
+                },
+                {
+                  "code": "B8.1.1.2",
+                  "description": "Analyse the sources and ways of conserving energy in Ghana"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "MAPPING SKILLS",
+              "content_standards": [
+                {
+                  "code": "B8.1.2.1",
+                  "description": "Demonstrate skills in sketching maps and interpreting landscapes from maps"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "UNDERSTANDING OUR NATURAL WORLD",
+              "content_standards": [
+                {
+                  "code": "B8.1.3.1",
+                  "description": "Demonstrate understanding of the significance of weather and climate to the environment"
+                },
+                {
+                  "code": "B8.1.3.2",
+                  "description": "Demonstrate understanding of natural disasters and their management"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "FAMILY LIFE",
+          "sub_strands": [
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "THE FAMILY",
+              "content_standards": [
+                {
+                  "code": "B8.2.2.1",
+                  "description": "Show understanding of the family and family life issues"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "POPULATION",
+              "content_standards": [
+                {
+                  "code": "B8.2.4.1",
+                  "description": "Analyse the population structure in Ghana and its related issues"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "SENSE OF PURPOSE",
+          "sub_strands": [
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "THE INDIVIDUAL AND THE COMMUNITY",
+              "content_standards": [
+                {
+                  "code": "B8.3.2.1",
+                  "description": "Demonstrate knowledge of the role of the individual in the community"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "LAW AND ORDER",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "CITIZENSHIP AND HUMAN RIGHTS",
+              "content_standards": [
+                {
+                  "code": "B8.4.1.1",
+                  "description": "Investigate the rights and responsibilities of a citizen"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "CONFLICT PREVENTION AND MANAGEMENT",
+              "content_standards": [
+                {
+                  "code": "B8.4.2.1",
+                  "description": "Analyse ways of preventing and managing conflict"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 5,
+          "strand_name": "SOCIO-ECONOMIC DEVELOPMENT",
+          "sub_strands": [
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "TOURISM",
+              "content_standards": [
+                {
+                  "code": "B8.5.3.1",
+                  "description": "Evaluate tourism as an important economic sector for national development"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 6,
+          "strand_name": "NATIONHOOD",
+          "sub_strands": [
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "THE REPUBLICS",
+              "content_standards": [
+                {
+                  "code": "B8.6.2.1",
+                  "description": "Analyse the main developments in the Republics between 1960 and 1972"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

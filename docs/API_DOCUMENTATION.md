@@ -271,7 +271,7 @@ Document actual implemented behavior. Do not describe planned endpoints as opera
 - **Response schema (200):** `{ "ok": true, "portal": "/portal" }`.
 - **Validation rules:** school code normalised (trimmed, upper-cased, hyphens/spaces removed; ≤ 10 characters); username trimmed, lower-cased, ≤ 32 characters; password length ≥ 1 and ≤ 72 (correctness is decided by Auth).
 - **Error behaviour:** a wrong school code, username or password all return the same `401` uniform message, and an unknown school code or username resolves to the same failure — no enumeration. Malformed input → `400`; unexpected server error → `500` with the same uniform message; rate limit → `429`.
-- **Side effects:** issues/refreshes the session (sets cookies) on success.
+- **Side effects:** issues/refreshes the session (sets cookies) and stores the verified school code in the long-lived HttpOnly cookie `smp_portal_school_code` on success (D-038). The UI also accepts a validated `?school=CODE` bookmark value as a prefill only.
 - **Rate limits:** sliding window keyed by client address + `schoolCode:username` (identity-hashed, never logs the pair).
 - **Database tables:** `schools`, `learners`, `learner_portal_accounts` (read); Auth sign-in.
 - **Tests:** `tests/live/03-portal-flow.mjs` (success sets a session cookie; each wrong credential variant → uniform 401), unit tests for `parseSignInInput`.
@@ -881,13 +881,14 @@ Document actual implemented behavior. Do not describe planned endpoints as opera
 - **Student page:** a read-only compact row list in the student portal shell, with one Notice Board navigation entry and no management controls.
 - **Error states:** loading, empty, network/server error and success messages are shown in the client workspace. Page gates are UX only; the API and RLS remain the enforcement boundary.
 
-### 14.60 `POST /api/signup` — public school registration (updated 2026-11-29; D-037)
+### 14.60 `POST /api/signup` — public school registration (updated 2026-11-30; D-037, D-038)
 
 - **Purpose:** self-service school registration. The initial registrant becomes `schools.owner_user_id` and receives an active `school_owner` membership, not an ordinary administrator membership.
 - **Authentication:** none; the route is public and uses the server-only admin client. Abuse/rate limiting remains an operational concern.
-- **Request schema:** `{ "schoolName": string, "schoolCode": string, "adminEmail": string, "adminPassword": string }`. The `admin*` field names are retained for form compatibility; they identify the school owner.
-- **Response schema (201):** the existing `{ ok, needsEmailVerification, school, admin, message }` envelope is retained. `admin.userId` is the owner's Auth user id. No password is returned.
-- **Database writes:** creates the school and Auth user, inserts the owner membership, records `owner_user_id`, and seeds grade bands. Ownership changes are protected by migration `20261129000010_school_owner.sql`.
+- **Request schema:** `{ "schoolName": string, "adminEmail": string, "adminPassword": string }`. The `admin*` field names are retained for form compatibility; they identify the school owner. A `schoolCode` supplied by an older client is ignored (D-038).
+- **Response schema (201):** the existing `{ ok, needsEmailVerification, school, admin, message }` envelope is retained. `school.code` is the server-generated immutable code; `admin.userId` is the owner's Auth user id. No password is returned.
+- **Database writes:** generates a unique school code server-side, creates the school and Auth user, inserts the owner membership, records `owner_user_id`, and seeds grade bands. Ownership changes are protected by migration `20261129000010_school_owner.sql`.
+- **Code generation:** uses `src/lib/server/school-code.ts` with a cryptographically secure generator over the approved alphabet; a uniqueness collision is retried with a fresh code.
 
 ### 14.61 `POST /api/admin/provision-school` — secret-gated provisioning (updated 2026-11-29; D-037)
 

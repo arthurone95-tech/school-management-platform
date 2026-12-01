@@ -274,7 +274,7 @@ export function SchoolClient({
         <Card>
           <CardHeader
             title="School profile"
-            description="The school name is shown to your staff and students. The school code is fixed because students use it to sign in."
+            description="The school name is shown to your staff and students. The school code is generated once and is fixed because students use it to sign in."
           />
           <CardBody className="stack stack--sm">
             {profileNotice ? (
@@ -423,6 +423,9 @@ export function SchoolClient({
                   <div>
                     <p className="record__title" style={{ margin: 0 }}>
                       {profile.name}
+                    </p>
+                    <p className="record__meta" style={{ margin: 0 }}>
+                      School code: <strong>{profile.code}</strong>
                     </p>
                     <p className="record__meta" style={{ margin: 0 }}>
                       {profile.officialEmail ?? "No official email"}

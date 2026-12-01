@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import {
+  PORTAL_SCHOOL_CODE_COOKIE,
+  PORTAL_SCHOOL_CODE_COOKIE_MAX_AGE,
+} from "@/lib/portal/school-code-cookie";
+import {
   parseSignInInput,
   SIGN_IN_FAILURE_MESSAGE,
 } from "@/lib/portal/requests";
@@ -18,7 +22,9 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * session cookies are stored exactly as for any Supabase session.
  *
  * The response is uniform on failure so it cannot be used to discover valid
- * school codes or usernames.
+ * school codes or usernames. On success the verified school code is remembered
+ * in a long-lived, HttpOnly browser cookie so returning users only enter their
+ * username and password.
  */
 
 function clientAddress(request: NextRequest): string | null {
@@ -107,5 +113,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return json({ ok: false, error: SIGN_IN_FAILURE_MESSAGE }, 401);
   }
 
-  return json({ ok: true, portal: "/portal" }, 200);
+  const response = json({ ok: true, portal: "/portal" }, 200);
+  response.cookies.set({
+    name: PORTAL_SCHOOL_CODE_COOKIE,
+    value: schoolCode,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: PORTAL_SCHOOL_CODE_COOKIE_MAX_AGE,
+  });
+  return response;
 }

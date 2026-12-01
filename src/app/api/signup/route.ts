@@ -1,11 +1,11 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
+import { generateSchoolCode } from "@/lib/server/school-code";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 interface SignupBody {
   readonly schoolName: string;
-  readonly schoolCode: string;
   readonly adminEmail: string;
   readonly adminPassword: string;
 }
@@ -17,10 +17,6 @@ function json(body: unknown, status = 200): NextResponse {
   });
 }
 
-const SCHOOL_CODE_RE = /^[A-HJ-NP-RT-Y0-9]{4,10}$/;
-const SCHOOL_CODE_ERROR =
-  "School code must be 4–10 characters. Don't use I, O, S or Z — they look like 1, 0, 5 and 2.";
-
 type ParseResult =
   | { readonly ok: true; readonly value: SignupBody }
   | { readonly ok: false; readonly error: string };
@@ -31,7 +27,6 @@ function parseBody(value: unknown): ParseResult {
   }
   const record = value as Record<string, unknown>;
   const schoolName = record.schoolName;
-  const schoolCode = record.schoolCode;
   const adminEmail = record.adminEmail;
   const adminPassword = record.adminPassword;
 
@@ -44,9 +39,6 @@ function parseBody(value: unknown): ParseResult {
       ok: false,
       error: "School name must be between 2 and 120 characters.",
     };
-  }
-  if (typeof schoolCode !== "string" || !SCHOOL_CODE_RE.test(schoolCode)) {
-    return { ok: false, error: SCHOOL_CODE_ERROR };
   }
   if (typeof adminEmail !== "string" || adminEmail.trim().length < 6) {
     return {
@@ -65,7 +57,6 @@ function parseBody(value: unknown): ParseResult {
     ok: true,
     value: {
       schoolName: schoolName.trim(),
-      schoolCode,
       adminEmail: adminEmail.trim(),
       adminPassword: adminPassword.trim(),
     },
@@ -79,20 +70,39 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return json({ ok: false, error: parsed.error }, 400);
   }
 
-  const { schoolName, schoolCode, adminEmail, adminPassword } = parsed.value;
+  const { schoolName, adminEmail, adminPassword } = parsed.value;
 
   const admin = createSupabaseAdminClient();
 
-  // 1. Create the school.
-  const { data: school, error: schoolError } = await admin
-    .from("schools")
-    .insert({ name: schoolName, code: schoolCode })
-    .select("id, name, code")
-    .single<{ id: string; name: string; code: string }>();
+  // 1. Create the school with a server-generated, globally unique code.
+  // A collision is retried with a fresh code; no client-supplied code is used.
+  let school: { id: string; name: string; code: string } | null = null;
+  let schoolErrorCode: string | undefined;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const code = generateSchoolCode();
+    const { data, error } = await admin
+      .from("schools")
+      .insert({ name: schoolName, code })
+      .select("id, name, code")
+      .single<{ id: string; name: string; code: string }>();
 
-  if (schoolError || !school) {
-    if (schoolError?.code === "23505") {
-      return json({ ok: false, error: "That school code is already in use." }, 409);
+    if (!error && data) {
+      school = data;
+      break;
+    }
+    schoolErrorCode = error?.code;
+    if (error?.code !== "23505") break;
+  }
+
+  if (!school) {
+    if (schoolErrorCode === "23505") {
+      return json(
+        {
+          ok: false,
+          error: "A unique school code could not be generated. Please try again.",
+        },
+        503,
+      );
     }
     return json({ ok: false, error: "The school could not be created." }, 500);
   }

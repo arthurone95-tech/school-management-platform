@@ -17,12 +17,17 @@ interface PortalSignInResponse {
  *
  * A student supplies a school code, username and password. The password is
  * required by the API (`src/lib/portal/requests.ts`), so the form collects it;
- * without it the request is always rejected. The same uniform error is shown
- * for every failure so the form cannot be used to discover valid accounts.
+ * without it the request is always rejected. The school code is pre-filled from
+ * a remembered cookie or a shared bookmark link. The same uniform error is
+ * shown for every failure so the form cannot be used to discover accounts.
  */
-export function PortalSignInForm() {
+export function PortalSignInForm({
+  initialSchoolCode = "",
+}: {
+  readonly initialSchoolCode?: string;
+}) {
   const router = useRouter();
-  const [schoolCode, setSchoolCode] = useState("");
+  const [schoolCode, setSchoolCode] = useState(initialSchoolCode);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +75,12 @@ export function PortalSignInForm() {
         label="School code"
         name="schoolCode"
         autoComplete="username"
-        placeholder="e.g. ALPHA"
+        placeholder="e.g. ALPHA2026"
+        hint={
+          initialSchoolCode
+            ? "Remembered on this browser from your last sign-in."
+            : undefined
+        }
         required
         value={schoolCode}
         onChange={(event) => setSchoolCode(event.target.value)}
