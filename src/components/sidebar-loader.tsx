@@ -28,6 +28,7 @@ export function SidebarLoader() {
           canViewNotices: !!data.canViewNotices,
           canManageNotices: !!data.canManageNotices,
           canReadAudit: !!data.canReadAudit,
+          canViewSchemes: !!data.canViewSchemes,
         });
       })
       .catch(() => {

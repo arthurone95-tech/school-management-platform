@@ -29,6 +29,7 @@ export async function GET(): Promise<NextResponse> {
     canViewNoticesFromPermission,
     canManageNoticesFromPermission,
     canReadAudit,
+    canViewSchemesFromPermission,
   ] = await Promise.all([
     context.hasPermission("member.manage"),
     context.hasPermission("learner.read"),
@@ -55,6 +56,7 @@ export async function GET(): Promise<NextResponse> {
       ),
     context.hasPermission("notice.manage"),
     context.hasPermission("audit.read"),
+    context.hasPermission("scheme.read"),
   ]);
 
   // The role is read from the caller's active school membership, so it is a
@@ -67,6 +69,7 @@ export async function GET(): Promise<NextResponse> {
     canViewNoticesFromPermission;
   const canManageNotices =
     context.role === "school_administrator" || canManageNoticesFromPermission;
+  const canViewSchemes = context.role === "teacher" || canViewSchemesFromPermission;
 
   return json({
     ok: true,
@@ -84,5 +87,6 @@ export async function GET(): Promise<NextResponse> {
     canViewNotices,
     canManageNotices,
     canReadAudit,
+    canViewSchemes,
   });
 }

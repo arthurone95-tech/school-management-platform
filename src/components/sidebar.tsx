@@ -40,6 +40,7 @@ export interface SidebarProps {
   readonly canViewNotices: boolean;
   readonly canManageNotices: boolean;
   readonly canReadAudit: boolean;
+  readonly canViewSchemes: boolean;
 }
 
 interface NavItem {
@@ -186,6 +187,12 @@ export function Sidebar(props: SidebarProps) {
       icon: Settings,
       show: props.canViewSettings,
     },
+    {
+      href: "/dashboard/scheme",
+      label: "Scheme",
+      icon: BookOpen,
+      show: props.role === "teacher" || props.canViewSchemes,
+    },
   ];
 
   // Teacher-only modules that are planned but not built yet. They are listed
@@ -194,7 +201,6 @@ export function Sidebar(props: SidebarProps) {
     readonly label: string;
     readonly icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { label: "Scheme", icon: BookOpen },
     { label: "Lesson Plan", icon: ClipboardList },
   ];
 
