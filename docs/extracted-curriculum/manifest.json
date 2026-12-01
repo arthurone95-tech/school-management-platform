@@ -1,0 +1,916 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-01",
+  "description": "Extraction status for NaCCA curriculum PDFs. Counts are null until a PDF has been extracted.",
+  "status_values": [
+    "complete",
+    "not_started"
+  ],
+  "sources": [
+    {
+      "id": "kg",
+      "source_path": "docs/nacca-curriculum-2019/KG-Curriculum.pdf",
+      "source_file": "KG-Curriculum.pdf",
+      "stage": "kg",
+      "subject": "Kindergarten Curriculum",
+      "levels": [
+        "KG1",
+        "KG2"
+      ],
+      "output_file": "docs/extracted-curriculum/kg/kg-curriculum.json",
+      "status": "complete",
+      "sub_strand_count": 56,
+      "content_standard_count": 55,
+      "known_source_gaps": [
+        {
+          "level": "KG1",
+          "strand_number": 3,
+          "strand_name": "VALUES AND BELIEFS",
+          "sub_strand_number": 2,
+          "sub_strand_name": "MY CULTURAL VALUES",
+          "content_standard_count": 0,
+          "issue": "The Content Standard cell is blank in the source PDF; content_standards is intentionally left empty."
+        },
+        {
+          "level": "KG2",
+          "strand_number": 1,
+          "strand_name": "ALL ABOUT ME",
+          "sub_strand_number": 3,
+          "sub_strand_name": "PERSONAL HYGIENE AND CARING FOR THE PARTS OF THE BODY",
+          "content_standard_count": 1,
+          "issue": "Content standard K2.1.3 is printed in the source PDF without the fourth code segment; it is preserved as printed rather than normalized or invented."
+        }
+      ]
+    },
+    {
+      "id": "primary-mathematics-b1-b3",
+      "source_path": "docs/nacca-curriculum-2019/MATHS-LOWER-PRIMARY-B1-B3.pdf",
+      "source_file": "MATHS-LOWER-PRIMARY-B1-B3.pdf",
+      "stage": "primary_lower",
+      "subject": "Mathematics",
+      "levels": [
+        "B1",
+        "B2",
+        "B3"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_lower/mathematics-b1-b3.json",
+      "status": "complete",
+      "sub_strand_count": 27,
+      "content_standard_count": 46,
+      "known_source_gaps": [
+        {
+          "level": "B2",
+          "strand_number": 1,
+          "strand_name": "NUMBER",
+          "sub_strand_number": 2,
+          "sub_strand_name": "",
+          "content_standard_count": 0,
+          "issue": "The sub-strand heading is not printed in the source PDF for content standards B2.1.2.1–B2.1.2.4; sub_strand_name is left empty and the number is derived from the content-standard code."
+        }
+      ]
+    },
+    {
+      "id": "primary-mathematics-b4-b6",
+      "source_path": "docs/nacca-curriculum-2019/MATHS-UPPER-PRIMARY-B4-B6.pdf",
+      "source_file": "MATHS-UPPER-PRIMARY-B4-B6.pdf",
+      "stage": "primary_upper",
+      "subject": "Mathematics",
+      "levels": [
+        "B4",
+        "B5",
+        "B6"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_upper/mathematics-b4-b6.json",
+      "status": "complete",
+      "sub_strand_count": 37,
+      "content_standard_count": 71,
+      "known_source_gaps": [
+        {
+          "level": "B4",
+          "strand_number": 1,
+          "strand_name": "NUMBER",
+          "sub_strand_number": 4,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B4.1.4.1."
+        },
+        {
+          "level": "B4",
+          "strand_number": 1,
+          "strand_name": "NUMBER",
+          "sub_strand_number": 5,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B4.1.5.1."
+        },
+        {
+          "level": "B5",
+          "strand_number": 1,
+          "strand_name": "Number",
+          "sub_strand_number": 2,
+          "sub_strand_name": "",
+          "content_standard_count": 6,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B5.1.2.1, B5.1.2.2, B5.1.2.3, B5.1.2.4, B5.1.2.5, B5.1.2.6."
+        },
+        {
+          "level": "B5",
+          "strand_number": 1,
+          "strand_name": "Number",
+          "sub_strand_number": 4,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B5.1.4.1."
+        },
+        {
+          "level": "B5",
+          "strand_number": 1,
+          "strand_name": "Number",
+          "sub_strand_number": 5,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B5.1.5.1."
+        },
+        {
+          "level": "B5",
+          "strand_number": 3,
+          "strand_name": "GEOMETRY AND MEASUREMENT",
+          "sub_strand_number": 4,
+          "sub_strand_name": "",
+          "content_standard_count": 2,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B5.3.4.1, B5.3.4.2."
+        },
+        {
+          "level": "B6",
+          "strand_number": 3,
+          "strand_name": "Geometry and Measurement",
+          "sub_strand_number": 1,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B6.3.1.1."
+        },
+        {
+          "level": "B6",
+          "strand_number": 5,
+          "strand_name": "",
+          "sub_strand_number": null,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B6.5.2.2."
+        },
+        {
+          "level": "B6",
+          "strand_number": 5,
+          "strand_name": "",
+          "sub_strand_number": 2,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B6.5.2.2."
+        }
+      ]
+    },
+    {
+      "id": "primary-english-b1-b3",
+      "source_path": "docs/nacca-curriculum-2019/ENGLISH-LOWER-PRIMARY-B1-B3.pdf",
+      "source_file": "ENGLISH-LOWER-PRIMARY-B1-B3.pdf",
+      "stage": "primary_lower",
+      "subject": "English Language",
+      "levels": [
+        "B1",
+        "B2",
+        "B3"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_lower/english-language-b1-b3.json",
+      "status": "complete",
+      "sub_strand_count": 93,
+      "content_standard_count": 102,
+      "known_source_gaps": [
+        {
+          "level": "B1",
+          "strand_number": 1,
+          "strand_name": "Oral Language",
+          "sub_strand_number": 3,
+          "sub_strand_name": "Story Telling",
+          "content_standard_count": 1,
+          "issue": "Content standard B1.1.4.1 (Respond to stories) is printed under Sub-Strand 3; the source skips content standard B1.1.3.1 and the printed code does not match the heading number."
+        },
+        {
+          "level": "B1",
+          "strand_number": 1,
+          "strand_name": "Oral Language",
+          "sub_strand_number": 4,
+          "sub_strand_name": "Dramatisation and Role-Play",
+          "content_standard_count": 1,
+          "issue": "Content standard B1.1.5.1 (Perform stories) is printed under Sub-Strand 4; no Sub-Strand 5 heading is printed in the source."
+        }
+      ]
+    },
+    {
+      "id": "primary-english-b4-b6",
+      "source_path": "docs/nacca-curriculum-2019/ENGLISH-B4-B6.pdf",
+      "source_file": "ENGLISH-B4-B6.pdf",
+      "stage": "primary_upper",
+      "subject": "English Language",
+      "levels": [
+        "B4",
+        "B5",
+        "B6"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_upper/english-language-b4-b6.json",
+      "status": "complete",
+      "sub_strand_count": 147,
+      "content_standard_count": 192,
+      "known_source_gaps": [
+        {
+          "level": "B4",
+          "strand_number": 7,
+          "strand_name": "",
+          "sub_strand_number": null,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B4.7.1.1."
+        },
+        {
+          "level": "B4",
+          "strand_number": 7,
+          "strand_name": "",
+          "sub_strand_number": 1,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B4.7.1.1."
+        },
+        {
+          "level": "B5",
+          "strand_number": 4,
+          "strand_name": "Writing",
+          "sub_strand_number": 6,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B5.4.6.1."
+        }
+      ]
+    },
+    {
+      "id": "primary-science-b1-b3",
+      "source_path": "docs/nacca-curriculum-2019/SCIENCE-LOWER-PRIMARY-B1-B3.pdf",
+      "source_file": "SCIENCE-LOWER-PRIMARY-B1-B3.pdf",
+      "stage": "primary_lower",
+      "subject": "Science",
+      "levels": [
+        "B1",
+        "B2",
+        "B3"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_lower/science-b1-b3.json",
+      "status": "complete",
+      "sub_strand_count": 39,
+      "content_standard_count": 65,
+      "known_source_gaps": []
+    },
+    {
+      "id": "primary-science-b4-b6",
+      "source_path": "docs/nacca-curriculum-2019/SCIENCE-UPPER-PRIMARY-B4-B6.pdf",
+      "source_file": "SCIENCE-UPPER-PRIMARY-B4-B6.pdf",
+      "stage": "primary_upper",
+      "subject": "Science",
+      "levels": [
+        "B4",
+        "B5",
+        "B6"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_upper/science-b4-b6.json",
+      "status": "complete",
+      "sub_strand_count": 41,
+      "content_standard_count": 62,
+      "known_source_gaps": []
+    },
+    {
+      "id": "primary-french-b4-b6",
+      "source_path": "docs/nacca-curriculum-2019/FRENCH-B4-B6.pdf",
+      "source_file": "FRENCH-B4-B6.pdf",
+      "stage": "primary_upper",
+      "subject": "French",
+      "levels": [
+        "B4",
+        "B5",
+        "B6"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_upper/french-b4-b6.json",
+      "status": "complete",
+      "sub_strand_count": 52,
+      "content_standard_count": 205,
+      "known_source_gaps": [
+        {
+          "level": "B6",
+          "strand_number": 1,
+          "strand_name": "Définir les aspects de l’identité",
+          "sub_strand_number": 5,
+          "sub_strand_name": "",
+          "content_standard_count": 4,
+          "issue": "The source PDF omits or leaves unnumbered the sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B6.1.5.1, B6.1.5.2, B6.1.5.3, B6.1.5.4."
+        },
+        {
+          "level": "B6",
+          "strand_number": 2,
+          "strand_name": "Parler de son environnement",
+          "sub_strand_number": 2,
+          "sub_strand_name": "",
+          "content_standard_count": 4,
+          "issue": "The source PDF omits or leaves unnumbered the sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B6.2.2.1, B6.2.2.2, B6.2.2.3, B6.2.2.4."
+        }
+      ]
+    },
+    {
+      "id": "primary-computing-b4-b6",
+      "source_path": "docs/nacca-curriculum-2019/COMPUTING-B4-B6.pdf",
+      "source_file": "COMPUTING-B4-B6.pdf",
+      "stage": "primary_upper",
+      "subject": "Computing",
+      "levels": [
+        "B4",
+        "B5",
+        "B6"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_upper/computing-b4-b6.json",
+      "status": "complete",
+      "sub_strand_count": 42,
+      "content_standard_count": 44,
+      "known_source_gaps": [
+        {
+          "level": "B5",
+          "strand_number": 1,
+          "strand_name": "INTRODUCTION TO COMPUTING",
+          "sub_strand_number": 2,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF omits, blanks, or combines the sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B5.1.2.1."
+        },
+        {
+          "level": "B5",
+          "strand_number": 6,
+          "strand_name": "INTERNET AND SOCIAL MEDIA SUB-STRAND 1: NETWORK OVERVIEW",
+          "sub_strand_number": 1,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF omits, blanks, or combines the sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B5.6.1.1."
+        },
+        {
+          "level": "B6",
+          "strand_number": 5,
+          "strand_name": "PROGRAMMING AND DATABASES",
+          "sub_strand_number": 3,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF omits, blanks, or combines the sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B6.5.3.1."
+        }
+      ]
+    },
+    {
+      "id": "primary-ghanaian-language-b1-b3",
+      "source_path": "docs/nacca-curriculum-2019/GHANAIAN-LANGUAGE-B1-B3.pdf",
+      "source_file": "GHANAIAN-LANGUAGE-B1-B3.pdf",
+      "stage": "primary_lower",
+      "subject": "Ghanaian Language",
+      "levels": [
+        "B1",
+        "B2",
+        "B3"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_lower/ghanaian-language-b1-b3.json",
+      "status": "complete",
+      "sub_strand_count": 87,
+      "content_standard_count": 92,
+      "known_source_gaps": [
+        {
+          "level": "B2",
+          "strand_number": 1,
+          "strand_name": "Oral Language (Listening and Speaking)",
+          "sub_strand_number": 1,
+          "sub_strand_name": "Songs",
+          "content_standard_count": 0,
+          "issue": "The source text contains a four-part code B2.1.1.3 in the Indicators column; it is a misnumbered indicator, not a content standard, and is excluded from the output."
+        },
+        {
+          "level": "B3",
+          "strand_number": 1,
+          "strand_name": "Oral Language (Listening and Speaking)",
+          "sub_strand_number": 1,
+          "sub_strand_name": "Songs",
+          "content_standard_count": 0,
+          "issue": "The source text contains a four-part code B3.1.1.3 in the Indicators column; it is a misnumbered indicator, not a content standard, and is excluded from the output."
+        }
+      ]
+    },
+    {
+      "id": "primary-ghanaian-language-b4-b6",
+      "source_path": "docs/nacca-curriculum-2019/GHANAIAN-LANGUAGE-B4-B6.pdf",
+      "source_file": "GHANAIAN-LANGUAGE-B4-B6.pdf",
+      "stage": "primary_upper",
+      "subject": "Ghanaian Language",
+      "levels": [
+        "B4",
+        "B5",
+        "B6"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_upper/ghanaian-language-b4-b6.json",
+      "status": "complete",
+      "sub_strand_count": 104,
+      "content_standard_count": 105,
+      "known_source_gaps": [
+        {
+          "level": "B5",
+          "strand_number": 1,
+          "strand_name": "Oral Language (Listening and Speaking)",
+          "sub_strand_number": 11,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF repeats the preceding sub-strand heading and does not print a reliable heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B5.1.11.1."
+        }
+      ]
+    },
+    {
+      "id": "primary-history-b1-b3",
+      "source_path": "docs/nacca-curriculum-2019/HISTORY-B1-B6.pdf",
+      "source_file": "HISTORY-B1-B6.pdf",
+      "stage": "primary_lower",
+      "subject": "History",
+      "levels": [
+        "B1",
+        "B2",
+        "B3"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_lower/history-b1-b3.json",
+      "status": "complete",
+      "sub_strand_count": 14,
+      "content_standard_count": 14,
+      "known_source_gaps": []
+    },
+    {
+      "id": "primary-history-b4-b6",
+      "source_path": "docs/nacca-curriculum-2019/HISTORY-B1-B6.pdf",
+      "source_file": "HISTORY-B1-B6.pdf",
+      "stage": "primary_upper",
+      "subject": "History",
+      "levels": [
+        "B4",
+        "B5",
+        "B6"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_upper/history-b4-b6.json",
+      "status": "complete",
+      "sub_strand_count": 18,
+      "content_standard_count": 20,
+      "known_source_gaps": [
+        {
+          "level": "B4",
+          "strand_number": 1,
+          "strand_name": "History as a Subject",
+          "sub_strand_number": 4,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B4.1.4.1."
+        }
+      ]
+    },
+    {
+      "id": "primary-physical-education-b1-b3",
+      "source_path": "docs/nacca-curriculum-2019/PHYSICAL-EDUCATION-B1-B6.pdf",
+      "source_file": "PHYSICAL-EDUCATION-B1-B6.pdf",
+      "stage": "primary_lower",
+      "subject": "Physical Education",
+      "levels": [
+        "B1",
+        "B2",
+        "B3"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_lower/physical-education-b1-b3.json",
+      "status": "complete",
+      "sub_strand_count": 14,
+      "content_standard_count": 14,
+      "known_source_gaps": []
+    },
+    {
+      "id": "primary-physical-education-b4-b6",
+      "source_path": "docs/nacca-curriculum-2019/PHYSICAL-EDUCATION-B1-B6.pdf",
+      "source_file": "PHYSICAL-EDUCATION-B1-B6.pdf",
+      "stage": "primary_upper",
+      "subject": "Physical Education",
+      "levels": [
+        "B4",
+        "B5",
+        "B6"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_upper/physical-education-b4-b6.json",
+      "status": "complete",
+      "sub_strand_count": 15,
+      "content_standard_count": 15,
+      "known_source_gaps": [
+        {
+          "level": "B5",
+          "strand_number": 5,
+          "strand_name": "VALUES AND PSYCHO-SOCIAL CONCEPTS, PRINCIPLES AND STRATEGIES",
+          "sub_strand_number": 5,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B5.5.5.2."
+        }
+      ]
+    },
+    {
+      "id": "primary-our-world-and-our-people-b1-b3",
+      "source_path": "docs/nacca-curriculum-2019/OUR-WORLD-AND-OUR-PEOPLE-B1-B3.pdf",
+      "source_file": "OUR-WORLD-AND-OUR-PEOPLE-B1-B3.pdf",
+      "stage": "primary_lower",
+      "subject": "Our World and Our People",
+      "levels": [
+        "B1",
+        "B2",
+        "B3"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_lower/our-world-and-our-people-b1-b3.json",
+      "status": "complete",
+      "sub_strand_count": 60,
+      "content_standard_count": 69,
+      "known_source_gaps": []
+    },
+    {
+      "id": "primary-our-world-and-our-people-b4-b6",
+      "source_path": "docs/nacca-curriculum-2019/OUR-WORLD-AND-OUR-PEOPLE-B4-B6.pdf",
+      "source_file": "OUR-WORLD-AND-OUR-PEOPLE-B4-B6.pdf",
+      "stage": "primary_upper",
+      "subject": "Our World and Our People",
+      "levels": [
+        "B4",
+        "B5",
+        "B6"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_upper/our-world-and-our-people-b4-b6.json",
+      "status": "complete",
+      "sub_strand_count": 51,
+      "content_standard_count": 70,
+      "known_source_gaps": [
+        {
+          "level": "B5",
+          "strand_number": 1,
+          "strand_name": "ALL ABOUT US",
+          "sub_strand_number": 1,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF mislabels or omits the sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B5.1.1.1."
+        },
+        {
+          "level": "B6",
+          "strand_number": 4,
+          "strand_name": "OUR NATION GHANA",
+          "sub_strand_number": 6,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF mislabels or omits the sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B6.4.6.1."
+        }
+      ]
+    },
+    {
+      "id": "primary-creative-arts-b1-b3",
+      "source_path": "docs/nacca-curriculum-2019/CREATIVE-ARTS-B1-B3.pdf",
+      "source_file": "CREATIVE-ARTS-B1-B3.pdf",
+      "stage": "primary_lower",
+      "subject": "Creative Arts",
+      "levels": [
+        "B1",
+        "B2",
+        "B3"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_lower/creative-arts-b1-b3.json",
+      "status": "complete",
+      "sub_strand_count": 24,
+      "content_standard_count": 42,
+      "known_source_gaps": []
+    },
+    {
+      "id": "primary-creative-arts-b4-b6",
+      "source_path": "docs/nacca-curriculum-2019/CREATIVE-ARTS-B4-B6.pdf",
+      "source_file": "CREATIVE-ARTS-B4-B6.pdf",
+      "stage": "primary_upper",
+      "subject": "Creative Arts",
+      "levels": [
+        "B4",
+        "B5",
+        "B6"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_upper/creative-arts-b4-b6.json",
+      "status": "complete",
+      "sub_strand_count": 24,
+      "content_standard_count": 42,
+      "known_source_gaps": []
+    },
+    {
+      "id": "primary-religious-and-moral-education-b1-b3",
+      "source_path": "docs/nacca-curriculum-2019/RELIGIOUS-AND-MORAL-EDUCATION-B1-B6.pdf",
+      "source_file": "RELIGIOUS-AND-MORAL-EDUCATION-B1-B6.pdf",
+      "stage": "primary_lower",
+      "subject": "Religious and Moral Education",
+      "levels": [
+        "B1",
+        "B2",
+        "B3"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_lower/religious-and-moral-education-b1-b3.json",
+      "status": "complete",
+      "sub_strand_count": 18,
+      "content_standard_count": 18,
+      "known_source_gaps": [
+        {
+          "level": "B1",
+          "strand_number": 2,
+          "strand_name": "",
+          "sub_strand_number": null,
+          "sub_strand_name": "",
+          "content_standard_count": 2,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the printed content-standard code is preserved. Codes: B1.2.1.1, B1.2.2.1."
+        },
+        {
+          "level": "B1",
+          "strand_number": 2,
+          "strand_name": "",
+          "sub_strand_number": 1,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the printed content-standard code is preserved. Codes: B1.2.1.1."
+        },
+        {
+          "level": "B1",
+          "strand_number": 2,
+          "strand_name": "",
+          "sub_strand_number": 2,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the printed content-standard code is preserved. Codes: B1.2.2.1."
+        },
+        {
+          "level": "B3",
+          "strand_number": 1,
+          "strand_name": "God, His Creation and Attributes",
+          "sub_strand_number": 2,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the printed content-standard code is preserved. Codes: B3.1.2.1."
+        },
+        {
+          "level": "B3",
+          "strand_number": 3,
+          "strand_name": "Religious Leaders",
+          "sub_strand_number": 1,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the printed content-standard code is preserved. Codes: B3.3.1.1."
+        },
+        {
+          "level": "B3",
+          "strand_number": 4,
+          "strand_name": "The Family and the Community",
+          "sub_strand_number": 2,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable strand or sub-strand heading at this location; the name is left empty and the printed content-standard code is preserved. Codes: B3.4.2.1."
+        }
+      ]
+    },
+    {
+      "id": "primary-religious-and-moral-education-b4-b6",
+      "source_path": "docs/nacca-curriculum-2019/RELIGIOUS-AND-MORAL-EDUCATION-B1-B6.pdf",
+      "source_file": "RELIGIOUS-AND-MORAL-EDUCATION-B1-B6.pdf",
+      "stage": "primary_upper",
+      "subject": "Religious and Moral Education",
+      "levels": [
+        "B4",
+        "B5",
+        "B6"
+      ],
+      "output_file": "docs/extracted-curriculum/primary_upper/religious-and-moral-education-b4-b6.json",
+      "status": "complete",
+      "sub_strand_count": 20,
+      "content_standard_count": 21,
+      "known_source_gaps": [
+        {
+          "level": "B6",
+          "strand_number": 2,
+          "strand_name": "Religious Practices and their Moral Implications",
+          "sub_strand_number": 2,
+          "sub_strand_name": "",
+          "content_standard_count": 1,
+          "issue": "The source PDF does not print a reliable sub-strand heading at this location; the name is left empty and the number is derived from the printed content-standard code. Codes: B6.2.2.1."
+        }
+      ]
+    },
+    {
+      "id": "jhs-english-language",
+      "source_path": "docs/nacca-curriculum-jhs/ENGLISH-LANGUAGE.pdf",
+      "source_file": "ENGLISH-LANGUAGE.pdf",
+      "stage": "jhs_ccp_b7_b9",
+      "subject": "English Language",
+      "levels": [
+        "B7/JHS1",
+        "B8/JHS2",
+        "B9/JHS3"
+      ],
+      "output_file": "docs/extracted-curriculum/jhs_ccp_b7_b9/english-language.json",
+      "status": "not_started",
+      "sub_strand_count": null,
+      "content_standard_count": null,
+      "known_source_gaps": []
+    },
+    {
+      "id": "jhs-mathematics",
+      "source_path": "docs/nacca-curriculum-jhs/MATHEMATICS.pdf",
+      "source_file": "MATHEMATICS.pdf",
+      "stage": "jhs_ccp_b7_b9",
+      "subject": "Mathematics",
+      "levels": [
+        "B7/JHS1",
+        "B8/JHS2",
+        "B9/JHS3"
+      ],
+      "output_file": "docs/extracted-curriculum/jhs_ccp_b7_b9/mathematics.json",
+      "status": "not_started",
+      "sub_strand_count": null,
+      "content_standard_count": null,
+      "known_source_gaps": []
+    },
+    {
+      "id": "jhs-science",
+      "source_path": "docs/nacca-curriculum-jhs/SCIENCE.pdf",
+      "source_file": "SCIENCE.pdf",
+      "stage": "jhs_ccp_b7_b9",
+      "subject": "Science",
+      "levels": [
+        "B7/JHS1",
+        "B8/JHS2",
+        "B9/JHS3"
+      ],
+      "output_file": "docs/extracted-curriculum/jhs_ccp_b7_b9/science.json",
+      "status": "not_started",
+      "sub_strand_count": null,
+      "content_standard_count": null,
+      "known_source_gaps": []
+    },
+    {
+      "id": "jhs-social-studies",
+      "source_path": "docs/nacca-curriculum-jhs/SOCIAL-STUDIES.pdf",
+      "source_file": "SOCIAL-STUDIES.pdf",
+      "stage": "jhs_ccp_b7_b9",
+      "subject": "Social Studies",
+      "levels": [
+        "B7/JHS1",
+        "B8/JHS2",
+        "B9/JHS3"
+      ],
+      "output_file": "docs/extracted-curriculum/jhs_ccp_b7_b9/social-studies.json",
+      "status": "not_started",
+      "sub_strand_count": null,
+      "content_standard_count": null,
+      "known_source_gaps": []
+    },
+    {
+      "id": "jhs-french-language",
+      "source_path": "docs/nacca-curriculum-jhs/FRENCH-LANGUAGE.pdf",
+      "source_file": "FRENCH-LANGUAGE.pdf",
+      "stage": "jhs_ccp_b7_b9",
+      "subject": "French",
+      "levels": [
+        "B7/JHS1",
+        "B8/JHS2",
+        "B9/JHS3"
+      ],
+      "output_file": "docs/extracted-curriculum/jhs_ccp_b7_b9/french-language.json",
+      "status": "not_started",
+      "sub_strand_count": null,
+      "content_standard_count": null,
+      "known_source_gaps": []
+    },
+    {
+      "id": "jhs-computing",
+      "source_path": "docs/nacca-curriculum-jhs/COMPUTING.pdf",
+      "source_file": "COMPUTING.pdf",
+      "stage": "jhs_ccp_b7_b9",
+      "subject": "Computing",
+      "levels": [
+        "B7/JHS1",
+        "B8/JHS2",
+        "B9/JHS3"
+      ],
+      "output_file": "docs/extracted-curriculum/jhs_ccp_b7_b9/computing.json",
+      "status": "not_started",
+      "sub_strand_count": null,
+      "content_standard_count": null,
+      "known_source_gaps": []
+    },
+    {
+      "id": "jhs-arabic",
+      "source_path": "docs/nacca-curriculum-jhs/ARABIC.pdf",
+      "source_file": "ARABIC.pdf",
+      "stage": "jhs_ccp_b7_b9",
+      "subject": "Arabic",
+      "levels": [
+        "B7/JHS1",
+        "B8/JHS2",
+        "B9/JHS3"
+      ],
+      "output_file": "docs/extracted-curriculum/jhs_ccp_b7_b9/arabic.json",
+      "status": "not_started",
+      "sub_strand_count": null,
+      "content_standard_count": null,
+      "known_source_gaps": []
+    },
+    {
+      "id": "jhs-career-technology",
+      "source_path": "docs/nacca-curriculum-jhs/CAREER-TECHNOLOGY.pdf",
+      "source_file": "CAREER-TECHNOLOGY.pdf",
+      "stage": "jhs_ccp_b7_b9",
+      "subject": "Career Technology",
+      "levels": [
+        "B7/JHS1",
+        "B8/JHS2",
+        "B9/JHS3"
+      ],
+      "output_file": "docs/extracted-curriculum/jhs_ccp_b7_b9/career-technology.json",
+      "status": "not_started",
+      "sub_strand_count": null,
+      "content_standard_count": null,
+      "known_source_gaps": []
+    },
+    {
+      "id": "jhs-creative-arts-and-design",
+      "source_path": "docs/nacca-curriculum-jhs/CREATIVE-ARTS-AND-DESIGN.pdf",
+      "source_file": "CREATIVE-ARTS-AND-DESIGN.pdf",
+      "stage": "jhs_ccp_b7_b9",
+      "subject": "Creative Arts and Design",
+      "levels": [
+        "B7/JHS1",
+        "B8/JHS2",
+        "B9/JHS3"
+      ],
+      "output_file": "docs/extracted-curriculum/jhs_ccp_b7_b9/creative-arts-and-design.json",
+      "status": "not_started",
+      "sub_strand_count": null,
+      "content_standard_count": null,
+      "known_source_gaps": []
+    },
+    {
+      "id": "jhs-physical-education-and-health",
+      "source_path": "docs/nacca-curriculum-jhs/PHYSICAL-EDUCATION-AND-HEALTH.pdf",
+      "source_file": "PHYSICAL-EDUCATION-AND-HEALTH.pdf",
+      "stage": "jhs_ccp_b7_b9",
+      "subject": "Physical Education and Health",
+      "levels": [
+        "B7/JHS1",
+        "B8/JHS2",
+        "B9/JHS3"
+      ],
+      "output_file": "docs/extracted-curriculum/jhs_ccp_b7_b9/physical-education-and-health.json",
+      "status": "not_started",
+      "sub_strand_count": null,
+      "content_standard_count": null,
+      "known_source_gaps": []
+    },
+    {
+      "id": "jhs-ghanaian-language",
+      "source_path": "docs/nacca-curriculum-jhs/GHANAIAN-LANGUAGE.pdf",
+      "source_file": "GHANAIAN-LANGUAGE.pdf",
+      "stage": "jhs_ccp_b7_b9",
+      "subject": "Ghanaian Language",
+      "levels": [
+        "B7/JHS1",
+        "B8/JHS2",
+        "B9/JHS3"
+      ],
+      "output_file": "docs/extracted-curriculum/jhs_ccp_b7_b9/ghanaian-language.json",
+      "status": "not_started",
+      "sub_strand_count": null,
+      "content_standard_count": null,
+      "known_source_gaps": []
+    },
+    {
+      "id": "jhs-religious-and-moral-education",
+      "source_path": "docs/nacca-curriculum-jhs/RELIGIOUS-AND-MORAL-EDUCATION.pdf",
+      "source_file": "RELIGIOUS-AND-MORAL-EDUCATION.pdf",
+      "stage": "jhs_ccp_b7_b9",
+      "subject": "Religious and Moral Education",
+      "levels": [
+        "B7/JHS1",
+        "B8/JHS2",
+        "B9/JHS3"
+      ],
+      "output_file": "docs/extracted-curriculum/jhs_ccp_b7_b9/religious-and-moral-education.json",
+      "status": "not_started",
+      "sub_strand_count": null,
+      "content_standard_count": null,
+      "known_source_gaps": []
+    }
+  ],
+  "totals": {
+    "source_pdfs": 30,
+    "complete": 21,
+    "not_started": 12,
+    "extracted_sub_strands": 983,
+    "extracted_content_standards": 1364
+  }
+}

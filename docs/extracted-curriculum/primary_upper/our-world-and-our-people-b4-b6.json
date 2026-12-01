@@ -1,0 +1,697 @@
+{
+  "subject": "Our World and Our People",
+  "source_file": "OUR-WORLD-AND-OUR-PEOPLE-B4-B6.pdf",
+  "levels": [
+    {
+      "level": "B4",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "ALL ABOUT US",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Nature of God",
+              "content_standards": [
+                {
+                  "code": "B4.1.1.1",
+                  "description": "Demonstrate understanding of the Nature of God as the Creator of human beings"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Myself",
+              "content_standards": [
+                {
+                  "code": "B4.1.2.1",
+                  "description": "Demonstrate understanding of self- awareness and living peacefully with others"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "My Family and the Community",
+              "content_standards": [
+                {
+                  "code": "B4.1.3.1",
+                  "description": "Demonstrate understanding of family relationships"
+                },
+                {
+                  "code": "B4.1.3.2",
+                  "description": "Recognise and appreciate people in the community"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Home and School",
+              "content_standards": [
+                {
+                  "code": "B4.1.4.1",
+                  "description": "Demonstrate understanding of work as a civic responsibility"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "ALL AROUND US",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "The Environment and the Weather",
+              "content_standards": [
+                {
+                  "code": "B4.2.1.1",
+                  "description": "Demonstrate knowledge of environmental safety"
+                },
+                {
+                  "code": "B4.2.1.2",
+                  "description": "Demonstrate knowledge of reducing environmental pollution"
+                },
+                {
+                  "code": "B4.2.1.3",
+                  "description": "Recognise the sun as an important body in our global environment."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Plants and Animals",
+              "content_standards": [
+                {
+                  "code": "B4.2.2.1",
+                  "description": "Demonstrate understanding of how living and non-living things in the environment are related."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Map Making and Land Marks",
+              "content_standards": [
+                {
+                  "code": "B4.2.3.1",
+                  "description": "Demonstrate knowledge of the physical features of the school"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Population and Settlement",
+              "content_standards": [
+                {
+                  "code": "B4.2.4.1",
+                  "description": "Demonstrate understanding settlements patterns in Ghana"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "OUR BELIEFS AND VALUES",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Worship",
+              "content_standards": [
+                {
+                  "code": "B4.3.1.1",
+                  "description": "Recognise the importance of prayer, worship and other acts of worship"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Festivals",
+              "content_standards": [
+                {
+                  "code": "B4.3.2.1",
+                  "description": "Explore the Significance of cultural practices, traditions and celebrations in Ghana"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Basic Human Rights",
+              "content_standards": [
+                {
+                  "code": "B4.3.3.1",
+                  "description": "Demonstrate understanding of human rights a citizen"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Being a Leader",
+              "content_standards": [
+                {
+                  "code": "B4.3.4.1",
+                  "description": "Recognise leadership as an important value and civic duty"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "OUR NATION GHANA",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Being a Citizen",
+              "content_standards": [
+                {
+                  "code": "B4.4.1.1",
+                  "description": "Demonstrate good manners at appropriate places"
+                },
+                {
+                  "code": "B4.4.1.2",
+                  "description": "Demonstrate understanding of who a citizen is"
+                },
+                {
+                  "code": "B4.4.1.3",
+                  "description": "Demonstrate understanding of commitment as a civic value and responsibility"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Authority and Power",
+              "content_standards": [
+                {
+                  "code": "B4.4.2.1",
+                  "description": "Demonstrate respect for people with authority and power"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Responsible use of Resources",
+              "content_standards": [
+                {
+                  "code": "B4.4.3.1",
+                  "description": "Demonstrate understanding of responsible use of water"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Farming in Ghana",
+              "content_standards": [
+                {
+                  "code": "B4.4.4.1",
+                  "description": "Know about gardening basics such as preparing healthy soil and nursing activities for crop production (seed bed preparation)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 5,
+          "strand_name": "MY GLOBAL COMMUNITY",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Our Neighbouring Countries",
+              "content_standards": [
+                {
+                  "code": "B4.5.1.1",
+                  "description": "Demonstrate knowledge of the cultural exchanges between Ghana and her neighbours"
+                },
+                {
+                  "code": "B4.5.1.2",
+                  "description": "Demonstrate knowledge of rocks"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": "B5",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "ALL ABOUT US",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "",
+              "content_standards": [
+                {
+                  "code": "B5.1.1.1",
+                  "description": "Demonstrate understanding of the uniqueness of human beings among God’s creation"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Myself",
+              "content_standards": [
+                {
+                  "code": "B5.1.2.1",
+                  "description": "Demonstrate understanding of positive attitudes towards the changes that occur during adolescence"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "My Family and the Community",
+              "content_standards": [
+                {
+                  "code": "B5.1.3.1",
+                  "description": "Demonstrate understanding of how to be committed to one’s Family"
+                },
+                {
+                  "code": "B5.1.3.2",
+                  "description": "Show understanding of staying safe on the road"
+                },
+                {
+                  "code": "B5.1.3.3",
+                  "description": "Demonstrate understanding of gender related issues in the environment"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Home and School",
+              "content_standards": [
+                {
+                  "code": "B5.1.4.1",
+                  "description": "Demonstrate understanding of skills for using peer groups for the benefit of the community"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "ALL AROUND US",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "The Environment and the Weather",
+              "content_standards": [
+                {
+                  "code": "B5.2.1.1",
+                  "description": "Demonstrate understanding of human activities that contribute to abundant greenhouse gases in the atmosphere"
+                },
+                {
+                  "code": "B5.2.1.2",
+                  "description": "Demonstrate understanding of how to care for the environment"
+                },
+                {
+                  "code": "B5.2.1.3",
+                  "description": "Demonstrate knowledge of the shape of the earth"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Plants and Animals",
+              "content_standards": [
+                {
+                  "code": "B5.2.2.1",
+                  "description": "Demonstrate knowledge of animal housing and how to care for pets"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Map Making and Land Marks",
+              "content_standards": [
+                {
+                  "code": "B5.2.3.1",
+                  "description": "Demonstrate knowledge of major landmarks in the community"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Population and Settlement",
+              "content_standards": [
+                {
+                  "code": "B5.2.4.1",
+                  "description": "Demonstrate knowledge of the features of rural settlements"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "OUR BELIEFS AND VALUES",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Worship",
+              "content_standards": [
+                {
+                  "code": "B5.3.1.1",
+                  "description": "Appreciate the importance of prayer, worship and other acts of worship"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Festivals",
+              "content_standards": [
+                {
+                  "code": "B5.3.2.1",
+                  "description": "Demonstrate knowledge of Celebrations in Ghana"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Basic Human Rights",
+              "content_standards": [
+                {
+                  "code": "B5.3.3.1",
+                  "description": "Demonstrate understanding of how to respect human rights as a citizen"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Being a Leader",
+              "content_standards": [
+                {
+                  "code": "B5.3.4.1",
+                  "description": "Show Understanding of the Ministry of the major religious leaders"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "OUR NATION GHANA",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Being a Citizen",
+              "content_standards": [
+                {
+                  "code": "B5.4.1.1",
+                  "description": "Show understanding of attitudes needed for effective citizenship"
+                },
+                {
+                  "code": "B5.4.1.2",
+                  "description": "Demonstrate an understanding of how responsible citizens, can contribute to national development"
+                },
+                {
+                  "code": "B5.4.1.3",
+                  "description": "Demonstrate understanding of unity in diversity"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Authority and Power",
+              "content_standards": [
+                {
+                  "code": "B5.4.2.1",
+                  "description": "Demonstrate knowledge of the need to obey and submit to authority"
+                },
+                {
+                  "code": "B5.4.2.2",
+                  "description": "Demonstrate understanding of the need for good governance"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Responsible Use of Resources",
+              "content_standards": [
+                {
+                  "code": "B5.4.3.1",
+                  "description": "Demonstrate understanding of responsible use of water"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Farming in Ghana",
+              "content_standards": [
+                {
+                  "code": "B5.4.4.1",
+                  "description": "Demonstrate understanding of basic farming practices (transplanting)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 5,
+          "strand_name": "MY GLOBAL COMMUNITY",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Our Neighbouring Countries",
+              "content_standards": [
+                {
+                  "code": "B5.5.1.1",
+                  "description": "Demonstrate knowledge of the economic exchanges between Ghana and her neighbours"
+                },
+                {
+                  "code": "B5.5.1.2",
+                  "description": "Demonstrate knowledge of the Rotation and Revolution of the Earth"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": "B6",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "ALL ABOUT US",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Nature of God",
+              "content_standards": [
+                {
+                  "code": "B6.1.1.1",
+                  "description": "Demonstrate understanding of the Nature of God as the Creator"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Myself",
+              "content_standards": [
+                {
+                  "code": "B6.1.2.1",
+                  "description": "Demonstrate understanding of challenges that occur during adolescence"
+                },
+                {
+                  "code": "B6.1.2.2",
+                  "description": "Demonstrate understanding of personal hygiene during adolescence"
+                },
+                {
+                  "code": "B6.1.2.3",
+                  "description": "Demonstrate how adolescents can harness their potentials to achieve their goals in life"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "My Family and the Community",
+              "content_standards": [
+                {
+                  "code": "B6.1.3.1",
+                  "description": "Demonstrate understanding of attitudes and behaviours of a responsible family member"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Home and School",
+              "content_standards": [
+                {
+                  "code": "B6.1.4.1",
+                  "description": "Demonstrate knowledge of food safety practices"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "ALL AROUND US",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "The Environment and the Weather",
+              "content_standards": [
+                {
+                  "code": "B6.2.1.1",
+                  "description": "Demonstrate understanding of the importance of trees in our environment"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Plants and Animals",
+              "content_standards": [
+                {
+                  "code": "B6.2.2.1",
+                  "description": "Demonstrate understanding of the importance of animals to plants in the environment"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Map Making and Land Marks",
+              "content_standards": [
+                {
+                  "code": "B6.2.3.1",
+                  "description": "Demonstrate understanding of the map of Ghana"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Population and Settlement",
+              "content_standards": [
+                {
+                  "code": "B6.2.4.1",
+                  "description": "Show understanding of internal migration in Ghana"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "OUR BELIEFS AND VALUES",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Worship",
+              "content_standards": [
+                {
+                  "code": "B6.3.1.1",
+                  "description": "Demonstrate understanding of the importance of prayer, worship and other acts of worship"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Festivals",
+              "content_standards": [
+                {
+                  "code": "B6.3.2.1",
+                  "description": "Demonstrate knowledge of the significance of celebrations in Ghana"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Basic Human Rights",
+              "content_standards": [
+                {
+                  "code": "B6.3.3.1",
+                  "description": "Demonstrate understanding of fundamental human rights"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Being a Leader",
+              "content_standards": [
+                {
+                  "code": "B6.3.4.1",
+                  "description": "Demonstrate understanding of the latter lives of the leaders of the three major religions in Ghana"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "OUR NATION GHANA",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Being a Citizen",
+              "content_standards": [
+                {
+                  "code": "B6.4.1.1",
+                  "description": "Demonstrate understanding of behaviours and attitudes for peaceful living"
+                },
+                {
+                  "code": "B6.4.1.2",
+                  "description": "Demonstrate understanding of the importance of social accountability"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Authority and Power",
+              "content_standards": [
+                {
+                  "code": "B6.4.2.1",
+                  "description": "Demonstrate understanding of the need to obey and submit to authority"
+                },
+                {
+                  "code": "B6.4.2.2",
+                  "description": "Demonstrate understanding of the need for good governance"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Responsible use of Resources",
+              "content_standards": [
+                {
+                  "code": "B6.4.3.1",
+                  "description": "Demonstrate understanding of individual responsibilities in protecting water bodies"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 6,
+              "sub_strand_name": "",
+              "content_standards": [
+                {
+                  "code": "B6.4.6.1",
+                  "description": "Demonstrate knowledge of job opportunities in the agricultural value chain"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 5,
+          "strand_name": "MY GLOBAL COMMUNITY",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Our Neighbouring Countries",
+              "content_standards": [
+                {
+                  "code": "B6.5.1.1",
+                  "description": "Demonstrate understanding of how Ghana cooperates with other nations"
+                },
+                {
+                  "code": "B6.5.1.2",
+                  "description": "Demonstrate understanding of climate change"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

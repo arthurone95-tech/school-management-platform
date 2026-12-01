@@ -1,0 +1,209 @@
+{
+  "subject": "History",
+  "source_file": "HISTORY-B1-B6.pdf",
+  "levels": [
+    {
+      "level": "B1",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "History as a Subject",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Why and How We Study History",
+              "content_standards": [
+                {
+                  "code": "B1.1.1.1",
+                  "description": "Demonstrate understanding of what history is about and how it is part of everyday life."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Community History",
+              "content_standards": [
+                {
+                  "code": "B1.1.4.2",
+                  "description": "Recount history about their communities."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "My Country Ghana",
+          "sub_strands": [
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "How Ghana Got Its Name",
+              "content_standards": [
+                {
+                  "code": "B1.2.3.1",
+                  "description": "Demonstrate understanding of why Ghana used to be called the Gold Coast’"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 5,
+              "sub_strand_name": "Some Selected Individuals",
+              "content_standards": [
+                {
+                  "code": "B1.2.5.1",
+                  "description": "Show understanding of significant roles played by Ghanaians from different walks of life"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "Europeans in Ghana",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Arrival of Europeans",
+              "content_standards": [
+                {
+                  "code": "B1.3.1.1",
+                  "description": "Show understanding of Europeans who came to Ghana"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 6,
+          "strand_name": "Independent Ghana",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "The Republics",
+              "content_standards": [
+                {
+                  "code": "B1.6.1.1",
+                  "description": "Demonstrate understanding of the presidents that have ruled Ghana since 1960"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": "B2",
+      "strands": [
+        {
+          "strand_number": 2,
+          "strand_name": "My Country Ghana",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "The People Of Ghana",
+              "content_standards": [
+                {
+                  "code": "B2.2.1.1",
+                  "description": "Demonstrate knowledge of the ethnic groups in Ghana"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Major Historical Locations",
+              "content_standards": [
+                {
+                  "code": "B2.2.4.1",
+                  "description": "Exhibit knowledge of the history of the major historical locations in Ghana"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "Europeans in Ghana",
+          "sub_strands": [
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "International Trade Including Slave Trade",
+              "content_standards": [
+                {
+                  "code": "B2.3.2.1",
+                  "description": "Understand that trade was the major reason why the Europeans settled in Ghana"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": "B3",
+      "strands": [
+        {
+          "strand_number": 2,
+          "strand_name": "My Country Ghana",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "The People of Ghana",
+              "content_standards": [
+                {
+                  "code": "B3.2.1.1",
+                  "description": "Exhibit knowledge of the unique history of the major ethnic groups in Ghana"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Inter-Group Relations",
+              "content_standards": [
+                {
+                  "code": "B3.2.2.1",
+                  "description": "Demonstrate knowledge of how intergroup alliances, conflicts and other exchanges"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Major Historical Locations",
+              "content_standards": [
+                {
+                  "code": "B3.2.4.1",
+                  "description": "Demonstrate knowledge of the forts and castle built in Ghana."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 5,
+              "sub_strand_name": "Some Selected Individuals",
+              "content_standards": [
+                {
+                  "code": "B3.2.5.1",
+                  "description": "Describe the contributions of some outstanding Ghanaian entrepreneurs."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "Europeans in Ghana",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Arrival of Europeans",
+              "content_standards": [
+                {
+                  "code": "B3.3.1.1",
+                  "description": "Show understanding of the interactions between the local people and early settlers"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

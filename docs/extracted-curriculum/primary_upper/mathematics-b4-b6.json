@@ -1,0 +1,605 @@
+{
+  "subject": "Mathematics",
+  "source_file": "MATHS-UPPER-PRIMARY-B4-B6.pdf",
+  "levels": [
+    {
+      "level": "B4",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "NUMBER",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Counting, Representation & Cardinality",
+              "content_standards": [
+                {
+                  "code": "B4.1.1.1",
+                  "description": "Demonstrate an understanding of quantities and place value for multi-digit whole numerals up to 100,000."
+                },
+                {
+                  "code": "B4.1.1.2",
+                  "description": "Demonstrate understanding of Roman numerals up XXX (30)"
+                },
+                {
+                  "code": "B4.1.1.3",
+                  "description": "Demonstrate an understanding of factors, multiples and squared numbers"
+                },
+                {
+                  "code": "B4.1.1.4",
+                  "description": "Interpret negative and positive numbers in context"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Number Operations",
+              "content_standards": [
+                {
+                  "code": "B4.1.2.1",
+                  "description": "Recall basic multiplication fact up to 𝟏𝟐×𝟏𝟐"
+                },
+                {
+                  "code": "B4.1.2.2",
+                  "description": "Describe and apply mental mathematics strategies and number properties to determine answers for basic multiplication facts to 81 and related division facts"
+                },
+                {
+                  "code": "B4.1.2.3",
+                  "description": "Demonstrate an understanding of multiplication (2 or 3- digit by 1-digit )"
+                },
+                {
+                  "code": "B4.1.2.4",
+                  "description": "Recall basic division fact up to 100"
+                },
+                {
+                  "code": "B4.1.2.5",
+                  "description": "Demonstrate an understanding of division (2- or 3-digit by one digit number)"
+                },
+                {
+                  "code": "B4.1.2.6",
+                  "description": "Translate and solve word problems involving the four basic operations on whole numbers"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Fractions",
+              "content_standards": [
+                {
+                  "code": "B4.1.3.1",
+                  "description": "Develop an understanding of equivalent and improper fractions 𝟏𝟐×𝟏𝟐"
+                },
+                {
+                  "code": "B4.1.3.2",
+                  "description": "Demonstrate an understanding of strategies for comparing, adding and subtracting fractions (same denominator, or one being a multiple of the others)"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "",
+              "content_standards": [
+                {
+                  "code": "B4.1.4.1",
+                  "description": "Develop an understanding of decimals (tenths and hundredths) using concrete and pictorial representations and write decimal fractions as base ten numbers with place value."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 5,
+              "sub_strand_name": "",
+              "content_standards": [
+                {
+                  "code": "B4.1.5.1",
+                  "description": "Demonstrate an understanding of percent (limited to whole numbers) concretely, pictorially, and symbolically)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "Algebra",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Patterns and Relationships",
+              "content_standards": [
+                {
+                  "code": "B4.2.1.1",
+                  "description": "Demonstrate an understanding of how to identify and describe patterns found in tables and charts, including a multiplication chart"
+                },
+                {
+                  "code": "B4.2.1.2",
+                  "description": "Translate among different representations of a pattern, such as a table, a chart or concrete material"
+                },
+                {
+                  "code": "B4.2.1.3",
+                  "description": "Represent, describe and extend patterns and relationships, using charts and tables, to solve problems"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Unknowns, Expressions and Equations",
+              "content_standards": [
+                {
+                  "code": "B4.2.2.1",
+                  "description": "Express a given problem as an equation in which a symbol is used to represent an unknown number"
+                },
+                {
+                  "code": "B4.2.2.2",
+                  "description": "Solve one-step equations involving a symbol to represent an unknown number"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "GEOMETRY AND MEASUREMENT",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "2D and 3D Shapes",
+              "content_standards": [
+                {
+                  "code": "B4.3.1.1",
+                  "description": "Identify the lines of symmetry of regular and irregular 2D shapes"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Position / Transformation",
+              "content_standards": [
+                {
+                  "code": "B4.3.2.1",
+                  "description": "Describe the position of objects in space using the cardinal points"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Measurement- (Perimeter and Area)",
+              "content_standards": [
+                {
+                  "code": "B4.3.3.1",
+                  "description": "Demonstrate understanding of perimeter of regular and irregular shapes"
+                },
+                {
+                  "code": "B4.3.3.2",
+                  "description": "Demonstrate an understanding of area of regular and irregular 2-D shapes"
+                },
+                {
+                  "code": "B4.3.3.3",
+                  "description": "Demonstrate understanding of time taken by events in minutes and hours"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "Data",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Data Collection, Organization, Presentation, Interpretation and Analysis",
+              "content_standards": [
+                {
+                  "code": "B4.4.1.1",
+                  "description": "Demonstrate an understanding of many-to-one correspondence in displaying, and reading or interpreting, graphs"
+                },
+                {
+                  "code": "B4.4.1.2",
+                  "description": "Construct and interpret pictographs and bar graphs involving many-to-one correspondence to draw conclusions."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": "B5",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "Number",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Counting, Representation & Cardinality",
+              "content_standards": [
+                {
+                  "code": "B5.1.1.1",
+                  "description": "Demonstrate an understanding of quantities and place value for multi-digit numerals up to 1000,000"
+                },
+                {
+                  "code": "B5.1.1.2",
+                  "description": "Demonstrate understanding of Roman Numerals up to C (i.e. 100)"
+                },
+                {
+                  "code": "B5.1.1.3",
+                  "description": "Demonstrate an understanding of factors, multiples of numbers including composite, even, odd and prime numbers from 1 to 100"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "",
+              "content_standards": [
+                {
+                  "code": "B5.1.2.1",
+                  "description": "Describe and apply mental mathematics strategies and number properties to determine answers for basic multiplication facts to 81 and related division facts"
+                },
+                {
+                  "code": "B5.1.2.2",
+                  "description": "Demonstrate an understanding of multiplication of a 2 or 3-digit number by a 2 or 3-digit number."
+                },
+                {
+                  "code": "B5.1.2.3",
+                  "description": "Recall basic division fact up to 100"
+                },
+                {
+                  "code": "B5.1.2.4",
+                  "description": "Demonstrate an understanding of division of a 2 or 3- digit number by a 1 or 2-digit number"
+                },
+                {
+                  "code": "B5.1.2.5",
+                  "description": "Translate word problems into mathematical sentences and solve"
+                },
+                {
+                  "code": "B5.1.2.6",
+                  "description": "Demonstrate understanding of integers"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Number: Fractions",
+              "content_standards": [
+                {
+                  "code": "B5.1.3.1",
+                  "description": "Demonstrate understanding of strategies for comparing, adding, subtracting and multiplying fractions"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "",
+              "content_standards": [
+                {
+                  "code": "B5.1.4.1",
+                  "description": "Demonstrate understanding of decimals fractions and strategies for comparing, adding and subtracting decimal fraction"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 5,
+              "sub_strand_name": "",
+              "content_standards": [
+                {
+                  "code": "B5.1.5.1",
+                  "description": "Demonstrate understanding of percentage of a given number"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "ALGEBRA",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Patterns and Relationships",
+              "content_standards": [
+                {
+                  "code": "B5.2.1.1",
+                  "description": "Determine the pattern rule to make predictions about subsequent elements."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Algebraic Expressions",
+              "content_standards": [
+                {
+                  "code": "B5.2.2.1",
+                  "description": "Demonstrate understanding of algebraic expressions"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Variables and Equations",
+              "content_standards": [
+                {
+                  "code": "B5.2.3.1",
+                  "description": "Solve problems involving single- variable, one-step equations with whole number coefficients"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "GEOMETRY AND MEASUREMENT",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Lines and Shapes",
+              "content_standards": [
+                {
+                  "code": "B5.3.1.1",
+                  "description": "Identify and sort quadrilaterals, including rectangles, squares, trapezoids, parallelograms, and rhombuses, according to their attributes"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Measurement",
+              "content_standards": [
+                {
+                  "code": "B5.3.2.1",
+                  "description": "Estimate and measure perimeter and surface area of 2-D shapes using centimetre and metre"
+                },
+                {
+                  "code": "B5.3.2.2",
+                  "description": "Perform a single transformation (translation and reflection) of a 2D shape"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Measurement - Angles",
+              "content_standards": [
+                {
+                  "code": "B5.3.3.3",
+                  "description": "Demonstrate an understanding of angles"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "",
+              "content_standards": [
+                {
+                  "code": "B5.3.4.1",
+                  "description": "Describe the position of objects in space using the cardinal points"
+                },
+                {
+                  "code": "B5.3.4.2",
+                  "description": "Perform a single transformation (i.e. reflection) on a 2D shape"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "Data",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Data Collection, Organisation, Presentation, Interpretation and Analysis",
+              "content_standards": [
+                {
+                  "code": "B5.4.1.1",
+                  "description": "Differentiate between first-hand and second- hand data"
+                },
+                {
+                  "code": "B5.4.1.2",
+                  "description": "Construct and interpret double bar graphs to draw conclusions"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Chance (Probability)",
+              "content_standards": [
+                {
+                  "code": "B5.4.2.1",
+                  "description": "Describe the likelihood of a single outcome occurring using words such as impossible, possible, and certain"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": "B6",
+      "strands": [
+        {
+          "strand_number": 1,
+          "strand_name": "Number",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Counting, Representation, Cardinality & Ordinality",
+              "content_standards": [
+                {
+                  "code": "B6.1.1.1",
+                  "description": "Demonstrate an understanding of quantities and place value for multi-digit numerals up to 1,000, 000,000 or 1 billion"
+                },
+                {
+                  "code": "B6.1.1.2",
+                  "description": "Demonstrate understanding of Roman Numerals up to C (i.e. 100)"
+                },
+                {
+                  "code": "B6.1.1.3",
+                  "description": "Demonstrate understanding of factors, multiples and prime numbers from 1 to 100"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Number Operations",
+              "content_standards": [
+                {
+                  "code": "B6.1.2.1",
+                  "description": "Describe and apply mental mathematics strategies and number properties to determine answers for basic multiplication facts to 144 and related division facts"
+                },
+                {
+                  "code": "B6.1.2.2",
+                  "description": "Demonstrate understanding of multiplication of a 2 or 3-digit number by a 2 or 3-digit number."
+                },
+                {
+                  "code": "B6.1.2.3",
+                  "description": "Manipulate numbers, using basic division fact up to 144"
+                },
+                {
+                  "code": "B6.1.2.4",
+                  "description": "Demonstrate understanding of division of a 2 or 3-digit number by a 1 or 2-digit number"
+                },
+                {
+                  "code": "B6.1.2.5",
+                  "description": "Translate word problems into mathematical sentences and solve"
+                },
+                {
+                  "code": "B6.1.2.6",
+                  "description": "Demonstrate an understanding of integers"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Fractions",
+              "content_standards": [
+                {
+                  "code": "B6.1.3.1",
+                  "description": "Demonstrate an understanding of strategies for comparing, adding, subtracting, multiplying and dividing common, decimal and percent fractions"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 4,
+              "sub_strand_name": "Ratios and Proportion",
+              "content_standards": [
+                {
+                  "code": "B6.1.4.1",
+                  "description": "Demonstrate understanding of the concept of ratios and its relationship to fractions and to the multiplication and division of whole numbers"
+                },
+                {
+                  "code": "B6.1.4.2",
+                  "description": "Understand the concept of proportion and its relationship to ratios and rates. Use proportional reasoning and rates to solve real- world and mathematical problems."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 2,
+          "strand_name": "Algebra",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Pattern and Relationships",
+              "content_standards": [
+                {
+                  "code": "B6.2.1.1",
+                  "description": "Determine the pattern rule to make predictions about subsequent elements."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Algebraic Expressions",
+              "content_standards": [
+                {
+                  "code": "B6.2.2.1",
+                  "description": "Demonstrate understanding of algebraic expressions"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Variables and Equations",
+              "content_standards": [
+                {
+                  "code": "B6.2.3.1",
+                  "description": "Solve problems involving single-variable, one-step equations with whole number coefficients. CONT’D"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 3,
+          "strand_name": "Geometry and Measurement",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "",
+              "content_standards": [
+                {
+                  "code": "B6.3.1.1",
+                  "description": "Demonstrate understanding of prisms"
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 3,
+              "sub_strand_name": "Geometric Reasoning",
+              "content_standards": [
+                {
+                  "code": "B6.3.3.5",
+                  "description": "Describe the position of objects in space using the cardinal points"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 4,
+          "strand_name": "Data",
+          "sub_strands": [
+            {
+              "sub_strand_number": 1,
+              "sub_strand_name": "Data Collection, Organization, Presentation, Interpretation and Analysis",
+              "content_standards": [
+                {
+                  "code": "B6.4.1.1",
+                  "description": "Create, label, and interpret line graphs to draw conclusions."
+                },
+                {
+                  "code": "B6.4.1.2",
+                  "description": "Select, justify, and use appropriate methods of collecting data, including questionnaires, interview, observation, experiments, databases, electronic media, etc."
+                }
+              ]
+            },
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "Chance or Probability",
+              "content_standards": [
+                {
+                  "code": "B6.4.2.2",
+                  "description": "Demonstrate an understanding of probability by identifying all possible outcomes of a probability experiment, determining the theoretical and experimental probability of outcomes in a probability experiment"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "strand_number": 5,
+          "strand_name": "",
+          "sub_strands": [
+            {
+              "sub_strand_number": 2,
+              "sub_strand_name": "",
+              "content_standards": [
+                {
+                  "code": "B6.5.2.2",
+                  "description": "Design and administer a questionnaire for collecting data to answer a given question and record the results E.g. 1. Guide learners (in small groups) to do surveys; as surveys are useful ways of getting them to interact, produce question forms and collect real information. Ask them to use Question Form below for collecting the class data Class Survey Question Form 1) Hello, What is your name? _________________ 2) How old are you? _________________ 3) What is your favourite school subject? _________________ 4) What is your worst subject? _________________ 5) What is the most important school subject? _________________ 6) The size of your shoe? _________________ 7) What is your favourite drink? _________________ 8) How much do you spend on bus fare to school every day? _________________ Learners develop: Problem Solving Skills; Critical Thinking; Justification of Ideas; Collaborative Learning; Personal Development and Leadership Attention to Precision 156 © NaCCA, Ministry of Education 2019"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
