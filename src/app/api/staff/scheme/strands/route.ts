@@ -17,7 +17,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   const academicYearId = url.searchParams.get("academicYearId") || undefined;
   const termId = url.searchParams.get("termId") || undefined;
   const classId = url.searchParams.get("classId") || undefined;
-  const subjectId = url.searchParams.get("subjectId") || undefined;
+  const subjectName = url.searchParams.get("subject") || undefined;
 
   const result = await listSchemeStrands({
     schoolId: ctx.schoolId,
@@ -25,7 +25,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     academicYearId,
     termId,
     classId,
-    subjectId,
+    subjectName,
   });
   if (!result.ok) {
     return json({ ok: false, error: result.error }, 400);
@@ -50,7 +50,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     academicYearId,
     termId,
     classId,
-    subjectId,
+    subjectName,
     strandNumber,
     strandName,
     subStrandNumber,
@@ -61,7 +61,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     academicYearId?: string;
     termId?: string;
     classId?: string;
-    subjectId?: string;
+    subjectName?: string;
     strandNumber?: unknown;
     strandName?: unknown;
     subStrandNumber?: unknown;
@@ -69,6 +69,19 @@ export async function POST(request: Request): Promise<NextResponse> {
     weekRange?: string;
     note?: string;
   };
+
+  if (
+    typeof academicYearId !== "string" ||
+    typeof termId !== "string" ||
+    typeof classId !== "string" ||
+    typeof subjectName !== "string" ||
+    subjectName.trim().length === 0
+  ) {
+    return json(
+      { ok: false, error: "Choose a term, class and subject first." },
+      400,
+    );
+  }
 
   if (
     typeof strandNumber !== "number" ||
@@ -88,7 +101,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     academicYearId,
     termId,
     classId,
-    subjectId,
+    subjectName: subjectName.trim(),
     strandNumber,
     strandName: strandName.trim(),
     subStrandNumber,

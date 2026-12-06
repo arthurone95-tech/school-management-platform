@@ -1,3 +1,4 @@
+import { defaultTermsForYear } from "@/lib/academics/default-terms";
 import "server-only";
 
 import type {
@@ -343,26 +344,9 @@ export async function createAcademicYear(input: {
   }
 
   const year = (data as AcademicYearRow).id;
-  const startYear = new Date(input.startsOn).getUTCFullYear();
-  const termDefs = [
-    {
-      name: "Term 1",
-      startsOn: `${startYear}-09-01`,
-      endsOn: `${startYear}-12-18`,
-    },
-    {
-      name: "Term 2",
-      startsOn: `${startYear + 1}-01-05`,
-      endsOn: `${startYear + 1}-03-27`,
-    },
-    {
-      name: "Term 3",
-      startsOn: `${startYear + 1}-04-13`,
-      endsOn: `${startYear + 1}-07-24`,
-    },
-  ];
-  for (const def of termDefs) {
-    await createTerm({
+  // Three terms are created automatically, always inside the year's own dates.
+  for (const def of defaultTermsForYear(input.startsOn, input.endsOn)) {
+    const created = await createTerm({
       supabase: input.supabase,
       schoolId: input.schoolId,
       academicYearId: year,
@@ -370,6 +354,9 @@ export async function createAcademicYear(input: {
       startsOn: def.startsOn,
       endsOn: def.endsOn,
     });
+    if (!created.ok) {
+      console.error("Default term could not be created", def.name, created.reason);
+    }
   }
 
   return {
@@ -986,6 +973,7 @@ export async function createAssignment(input: {
   readonly membershipId: string;
   readonly classId: string | null;
   readonly subjectId: string | null;
+  readonly subjectName?: string | null;
 }): Promise<AssignmentResult> {
   const { data, error } = await input.supabase
     .from("staff_assignments")
@@ -994,6 +982,7 @@ export async function createAssignment(input: {
       membership_id: input.membershipId,
       class_id: input.classId,
       subject_id: input.subjectId,
+      subject_name: input.subjectName ?? null,
     })
     .select("id")
     .maybeSingle();

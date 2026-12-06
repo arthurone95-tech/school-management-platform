@@ -6,7 +6,9 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { SelectField } from "@/components/ui/form";
 import { formatDateTime } from "@/lib/domain/display";
+import { getAssessableSubjectsForLevel } from "@/lib/school/subjects";
 import type { StaffMemberSummary } from "@/lib/administration/types";
 import { roleLabel } from "@/lib/staff/roles";
 
@@ -72,15 +74,18 @@ type DetailResult =
 export function ProfileClient({
   schoolName,
   canManageMembers,
+  canManageAssignments,
 }: {
   readonly schoolName: string | null;
   readonly canManageMembers: boolean;
+  readonly canManageAssignments: boolean;
 }) {
   const membershipId = useSyncExternalStore(subscribeToHash, readHash, () => "");
   const [loaded, setLoaded] = useState<{
     readonly forId: string;
     readonly result: DetailResult;
   } | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!canManageMembers || !membershipId) return;
@@ -116,7 +121,7 @@ export function ProfileClient({
     return () => {
       cancelled = true;
     };
-  }, [canManageMembers, membershipId]);
+  }, [canManageMembers, membershipId, reloadKey]);
 
   const backLink = (
     <Link href="/dashboard/staff" className="btn btn--ghost btn--sm profile-back">
@@ -267,33 +272,269 @@ export function ProfileClient({
         </Card>
       </div>
 
-      <Card>
-        <CardHeader title="Class and subject assignments" />
-        <CardBody>
-          {member.assignments.length === 0 ? (
-            <p className="muted">No assignments recorded.</p>
-          ) : (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Class</th>
-                    <th>Subject</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {member.assignments.map((assignment) => (
-                    <tr key={assignment.id}>
-                      <td>{assignment.className ?? "—"}</td>
-                      <td>{assignment.subjectName ?? "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardBody>
-      </Card>
+      <AssignmentsCard
+        member={member}
+        canManage={canManageAssignments}
+        onChanged={() => setReloadKey((key) => key + 1)}
+      />
     </div>
+  );
+}
+
+interface PickerOption {
+  readonly id: string;
+  readonly name: string;
+  readonly gesLevel?: string | null;
+}
+
+async function loadOptions(
+  url: string,
+  key: string,
+): Promise<PickerOption[]> {
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: "application/json" },
+    });
+    const payload = (await response.json().catch(() => ({}))) as Record<
+      string,
+      unknown
+    >;
+    const list = payload[key];
+    if (!response.ok || payload.ok !== true || !Array.isArray(list)) {
+      return [];
+    }
+    return (
+      list as Array<{
+        id: string;
+        name: string;
+        isActive?: boolean;
+        gesLevel?: string | null;
+      }>
+    )
+      .filter((item) => item.isActive !== false)
+      .map((item) => ({
+        id: item.id,
+        name: item.name,
+        gesLevel: item.gesLevel ?? null,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Lets an administrator give an existing staff member a class and, optionally,
+ * a subject, and remove assignments again. Before this card existed an
+ * assignment could only be set at the moment of the invitation.
+ */
+function AssignmentsCard({
+  member,
+  canManage,
+  onChanged,
+}: {
+  readonly member: StaffMemberSummary;
+  readonly canManage: boolean;
+  readonly onChanged: () => void;
+}) {
+  const [classes, setClasses] = useState<PickerOption[]>([]);
+  const [subjects, setSubjects] = useState<PickerOption[]>([]);
+  const [classId, setClassId] = useState("");
+  const [subjectId, setSubjectId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!canManage) return;
+    let cancelled = false;
+    void (async () => {
+      const [classList, subjectList] = await Promise.all([
+        loadOptions("/api/staff/classes", "classes"),
+        loadOptions("/api/staff/subjects", "subjects"),
+      ]);
+      if (cancelled) return;
+      setClasses(classList);
+      setSubjects(subjectList);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [canManage]);
+
+  async function send(url: string, body: Record<string, unknown>) {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        readonly ok?: boolean;
+        readonly error?: string;
+      };
+      if (!response.ok || payload.ok !== true) {
+        setError(payload.error ?? "The assignment could not be saved.");
+        return false;
+      }
+      return true;
+    } catch {
+      setError(NETWORK_MESSAGE);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // GES subjects are not rows in the school's subject list: when the class has
+  // a GES level, the subject choices are that level's official subjects and the
+  // assignment stores the subject by name. Otherwise the school's own subjects
+  // are used.
+  const selectedClass = classes.find((item) => item.id === classId) ?? null;
+  const gesSubjects = selectedClass?.gesLevel
+    ? Array.from(
+        new Set(
+          getAssessableSubjectsForLevel(selectedClass.gesLevel).map((name) =>
+            name.trim(),
+          ),
+        ),
+      )
+    : null;
+
+  async function add() {
+    if (!classId && !subjectId) {
+      setError("Choose a class, a subject, or both.");
+      return;
+    }
+    const usesGesName = gesSubjects !== null && subjectId !== "";
+    const ok = await send("/api/staff/assignments", {
+      membershipId: member.membershipId,
+      classId: classId || null,
+      subjectId: usesGesName ? null : subjectId || null,
+      subjectName: usesGesName ? subjectId : null,
+    });
+    if (ok) {
+      setClassId("");
+      setSubjectId("");
+      setNotice("Assignment added.");
+      onChanged();
+    }
+  }
+
+  async function remove(assignmentId: string) {
+    const ok = await send("/api/staff/assignments/delete", { assignmentId });
+    if (ok) {
+      setNotice("Assignment removed.");
+      onChanged();
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Class and subject assignments"
+        description="A teacher can only see and work with the classes assigned here."
+      />
+      <CardBody className="stack stack--sm">
+        {member.assignments.length === 0 ? (
+          <p className="muted">No assignments recorded.</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Class</th>
+                  <th>Subject</th>
+                  {canManage ? <th>Action</th> : null}
+                </tr>
+              </thead>
+              <tbody>
+                {member.assignments.map((assignment) => (
+                  <tr key={assignment.id}>
+                    <td>{assignment.className ?? "All classes"}</td>
+                    <td>{assignment.subjectName ?? "All subjects"}</td>
+                    {canManage ? (
+                      <td>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void remove(assignment.id)}
+                        >
+                          Remove
+                        </Button>
+                      </td>
+                    ) : null}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {canManage ? (
+          <div className="stack stack--sm">
+            <div className="form-grid">
+              <SelectField
+                label="Class"
+                name="assignClass"
+                value={classId}
+                onChange={(event) => {
+                  setClassId(event.target.value);
+                  setSubjectId("");
+                }}
+                options={[
+                  { value: "", label: "Choose a class" },
+                  ...classes.map((item) => ({
+                    value: item.id,
+                    label: item.name,
+                  })),
+                ]}
+              />
+              <SelectField
+                label="Subject taught (record only)"
+                name="assignSubject"
+                value={subjectId}
+                onChange={(event) => setSubjectId(event.target.value)}
+                hint={
+                  !classId
+                    ? "Choose a class first."
+                    : "Leave empty to make this teacher the class teacher for this class."
+                }
+                options={[
+                  {
+                    value: "",
+                    label: "Class teacher (no subject)",
+                  },
+                  ...(gesSubjects !== null
+                    ? gesSubjects.map((name) => ({ value: name, label: name }))
+                    : subjects.map((item) => ({
+                        value: item.id,
+                        label: item.name,
+                      }))),
+                ]}
+              />
+            </div>
+            <p className="muted">
+              <strong>Class teacher:</strong> choose a class and no subject.
+              They enter every subject for that class and compile its report
+              cards. <strong>Subject taught:</strong> records which subject this
+              teacher teaches in a class. It gives no access to that class; the
+              class&apos;s own class teacher enters the marks the subject
+              teacher hands over.
+            </p>
+            {error ? <Alert variant="error">{error}</Alert> : null}
+            {notice ? <Alert variant="success">{notice}</Alert> : null}
+            <div className="cluster">
+              <Button size="sm" loading={busy} onClick={() => void add()}>
+                Add assignment
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </CardBody>
+    </Card>
   );
 }

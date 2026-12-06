@@ -185,7 +185,9 @@ describe("global permission catalogue", () => {
     // D-021 started the teacher at zero permissions and the platform failed
     // closed. Later decisions deliberately grant only what teacher-facing
     // workflows need: D-030 attendance on assigned classes, D-031 marking work
-    // on those same classes, and Notice Board reading. Class-level audience and
+    // on those same classes, Notice Board reading, and the teacher's own Scheme
+    // of Work (scheme.read / scheme.manage, enforced to the teacher's own rows
+    // and assigned classes by row level security). Class-level audience and
     // assignment checks are enforced in the database, not by these permissions.
     // Nothing administrator-only may creep in, which is the substance of this
     // assertion.
@@ -199,6 +201,8 @@ describe("global permission catalogue", () => {
       "grade.read",
       "notice.read",
       "result.record",
+      "scheme.manage",
+      "scheme.read",
     ]);
 
     for (const adminOnly of [

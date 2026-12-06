@@ -74,6 +74,27 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     await supabase.auth.signInWithPassword({ email, password });
 
   if (signInError || !signInData.user) {
+    // Operators need the real reason when someone reports "incorrect password".
+    // The code and status are not secrets; no email or password is logged.
+    console.error("Staff sign-in failed", {
+      code: signInError?.code ?? null,
+      status: signInError?.status ?? null,
+    });
+
+    // GoTrue checks the password before it checks confirmation, so this code
+    // means the password was right but the account's email is unconfirmed.
+    // Saying so does not reveal whether a password is valid to anyone else.
+    if (signInError?.code === "email_not_confirmed") {
+      return json(
+        {
+          ok: false,
+          error:
+            "Your account is not activated yet. Open your invitation link to set your password, or ask your administrator for a new one.",
+        },
+        403,
+      );
+    }
+
     const message = (signInError?.message ?? "").toLowerCase();
     const invalidCredentials =
       signInError?.status === 400 ||

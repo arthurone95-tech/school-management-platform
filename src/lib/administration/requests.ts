@@ -858,6 +858,11 @@ export interface AssignmentCreateInput {
   readonly membershipId: string;
   readonly classId: string | null;
   readonly subjectId: string | null;
+  /**
+   * A GES subject named directly (GES subjects are not rows in `subjects`).
+   * Only valid together with a class and never together with `subjectId`.
+   */
+  readonly subjectName: string | null;
 }
 
 export function parseAssignmentCreateInput(
@@ -881,7 +886,32 @@ export function parseAssignmentCreateInput(
     return { ok: false, message: "Invalid request body." };
   }
 
-  if (classId === null && subjectId === null) {
+  let subjectName: string | null = null;
+  const rawSubjectName = body["subjectName"];
+  if (rawSubjectName !== undefined && rawSubjectName !== null && rawSubjectName !== "") {
+    if (
+      typeof rawSubjectName !== "string" ||
+      rawSubjectName.trim().length === 0 ||
+      rawSubjectName.trim().length > 120
+    ) {
+      return { ok: false, message: "Invalid request body." };
+    }
+    subjectName = rawSubjectName.trim();
+  }
+  if (subjectName !== null && subjectId !== null) {
+    return {
+      ok: false,
+      message: "Choose either a subject from the list or a named subject, not both.",
+    };
+  }
+  if (subjectName !== null && classId === null) {
+    return {
+      ok: false,
+      message: "Choose a class for the subject assignment.",
+    };
+  }
+
+  if (classId === null && subjectId === null && subjectName === null) {
     return {
       ok: false,
       message: "Choose a class, a subject, or both for the assignment.",
@@ -890,7 +920,7 @@ export function parseAssignmentCreateInput(
 
   return {
     ok: true,
-    value: { membershipId: member.value, classId, subjectId },
+    value: { membershipId: member.value, classId, subjectId, subjectName },
   };
 }
 

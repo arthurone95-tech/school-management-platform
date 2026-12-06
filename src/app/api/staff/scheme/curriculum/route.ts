@@ -3,7 +3,11 @@ import type { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadStaffContext } from "@/lib/server/staff-context";
 import { json } from "@/lib/server/http";
-import { getCurriculumLevel, gesLevelToCurriculumLevel } from "@/lib/curriculum/loader";
+import {
+  getCurriculumLevel,
+  getCurriculumLevels,
+  gesLevelToCurriculumLevel,
+} from "@/lib/curriculum/loader";
 
 /**
  * Returns the curriculum strand/sub-strand hierarchy for a class level and
@@ -26,34 +30,59 @@ export async function GET(request: Request): Promise<NextResponse> {
   const url = new URL(request.url);
   const classId = url.searchParams.get("classId");
   const subject = url.searchParams.get("subject");
-  if (!classId || !subject) {
-    return json({ ok: false, error: "classId and subject are required." }, 400);
+  if (!classId) {
+    return json({ ok: false, error: "classId is required." }, 400);
   }
 
-  // Resolve the class to confirm it belongs to the caller's school and to read
-  // its ges_level for curriculum-level mapping.
-  const { data: klass, error: classError } = await supabase
-    .from("classes")
-    .select("id, ges_level")
-    .eq("id", classId)
-    .eq("school_id", context.schoolId)
-    .maybeSingle();
+  // Resolve the class through the gated helper (teachers cannot read the
+  // classes table). It only ever returns classes of the caller's own school.
+  const { data: classRows, error: classError } = await supabase.rpc(
+    "scheme_classes",
+    { target_school_id: context.schoolId },
+  );
+  const klass = ((classRows ?? []) as Array<{
+    class_id: string;
+    ges_level: string | null;
+  }>).find((row) => row.class_id === classId);
 
   if (classError || !klass) {
     return json({ ok: false, error: "Class not found." }, 404);
   }
 
-  const curriculumLevel = gesLevelToCurriculumLevel(klass.ges_level ?? null);
+  // A class with no GES level yet can still be planned for: the teacher picks
+  // the curriculum level on the screen. The level only selects static curriculum
+  // files, so it carries no access to any school data.
+  const requestedLevel = url.searchParams.get("level");
+  const levels = getCurriculumLevels();
+  let curriculumLevel: string | null = gesLevelToCurriculumLevel(
+    klass.ges_level ?? null,
+  );
+  if (!curriculumLevel && requestedLevel && levels.includes(requestedLevel)) {
+    curriculumLevel = requestedLevel;
+  }
   if (!curriculumLevel) {
     return json({
       ok: false,
-      error: `No curriculum data for level ${klass.ges_level ?? "unspecified"}.`,
-    }, 404);
+      needsLevel: true,
+      levels,
+      error:
+        "This class has no level yet. Choose which curriculum level to plan for.",
+    });
   }
 
   const levelData = getCurriculumLevel(curriculumLevel);
   if (!levelData) {
     return json({ ok: false, error: "Curriculum level not available." }, 404);
+  }
+
+  // Without a subject, return the subjects this class level can plan for. The
+  // screen uses this to fill its subject list.
+  if (!subject) {
+    return json({
+      ok: true,
+      level: levelData.level,
+      subjects: levelData.subjects.map((item) => item.subject),
+    });
   }
 
   const subjectData = levelData.subjects.find(

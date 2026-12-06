@@ -1,4 +1,4 @@
-"use server";
+import "server-only";
 
 import kg1Json from "../../../docs/by-class/kg1.json";
 import kg2Json from "../../../docs/by-class/kg2.json";

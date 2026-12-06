@@ -23,25 +23,39 @@ export async function POST(request: Request): Promise<NextResponse> {
     toAcademicYearId,
     toTermId,
     classId,
-    subjectId,
+    subjectName,
   } = body as {
     fromAcademicYearId?: string;
     fromTermId?: string;
     toAcademicYearId?: string;
     toTermId?: string;
     classId?: string;
-    subjectId?: string;
+    subjectName?: string;
   };
+
+  if (
+    !fromAcademicYearId ||
+    !fromTermId ||
+    !toAcademicYearId ||
+    !toTermId ||
+    !classId ||
+    !subjectName?.trim()
+  ) {
+    return json(
+      { ok: false, error: "Choose both terms, a class and a subject first." },
+      400,
+    );
+  }
 
   const result = await carryOverSchemeStrands({
     schoolId: ctx.schoolId,
     teacherId: ctx.teacherId,
-    fromAcademicYearId: fromAcademicYearId || undefined,
-    fromTermId: fromTermId || undefined,
-    toAcademicYearId: toAcademicYearId || undefined,
-    toTermId: toTermId || undefined,
-    classId: classId || undefined,
-    subjectId: subjectId || undefined,
+    fromAcademicYearId,
+    fromTermId,
+    toAcademicYearId,
+    toTermId,
+    classId,
+    subjectName: subjectName.trim(),
   });
   if (!result.ok) {
     return json({ ok: false, error: result.error }, 400);

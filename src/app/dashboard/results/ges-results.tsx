@@ -751,6 +751,7 @@ export function GesResults({
                   assessment.manage.
                 </p>
               ) : null}
+
             </CardBody>
             <ul className="record-list">
               {visibleLearners.length === 0 ? (

@@ -95,9 +95,10 @@ beforeAll(async () => {
       ('${SCHOOL_A}', '${LEARNER_A3}', '${CLASS_A_2}'),
       ('${SCHOOL_B}', '${LEARNER_B1}', '${CLASS_B}');
 
-    -- The teacher is assigned to Primary 1 only.
-    insert into public.staff_assignments (school_id, membership_id, class_id, subject_id)
-    values ('${SCHOOL_A}', '${MEMBER_TEACHER_A}', '${CLASS_A}', '${SUBJECT_A}');
+    -- The teacher is class teacher for Primary 1 only (class-wide assignment).
+    -- A subject assignment alone gives no class access under the class-teacher rule.
+    insert into public.staff_assignments (school_id, membership_id, class_id, subject_id, subject_name)
+    values ('${SCHOOL_A}', '${MEMBER_TEACHER_A}', '${CLASS_A}', null, null);
   `);
 
   // Fixtures inserted as the superuser so they exist before any policy applies.

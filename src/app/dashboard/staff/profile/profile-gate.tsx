@@ -22,12 +22,16 @@ export async function ProfileGate() {
     redirect("/sign-in");
   }
 
-  const canManageMembers = await context.hasPermission("member.manage");
+  const [canManageMembers, canManageAssignments] = await Promise.all([
+    context.hasPermission("member.manage"),
+    context.hasPermission("assignment.manage"),
+  ]);
 
   return (
     <ProfileClient
       schoolName={context.schoolName}
       canManageMembers={canManageMembers}
+      canManageAssignments={canManageAssignments}
     />
   );
 }

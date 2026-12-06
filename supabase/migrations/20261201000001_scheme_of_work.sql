@@ -5,15 +5,19 @@
 -- school's scheme records. Content standards / indicators / exemplars are
 -- intentionally NOT stored: the UI works only with strand / sub-strand
 -- hierarchy loaded from docs/by-class/.
+--
+-- A teacher's scheme is private to that teacher (teacher_id = auth.uid()) but
+-- is not tied to the teacher's class or subject assignments.
 
 create table public.scheme_strands (
   id uuid primary key default gen_random_uuid(),
   school_id uuid not null references public.schools (id) on delete restrict,
   teacher_id uuid not null references auth.users (id) on delete restrict,
-  academic_year_id uuid,
-  term_id uuid,
-  class_id uuid,
+  academic_year_id uuid not null,
+  term_id uuid not null,
+  class_id uuid not null,
   subject_id uuid,
+  subject_name text not null check (length(btrim(subject_name)) between 1 and 120),
   strand_number integer not null check (strand_number > 0),
   strand_name text not null check (length(btrim(strand_name)) between 1 and 120),
   sub_strand_number integer not null check (sub_strand_number > 0),
@@ -40,6 +44,14 @@ create table public.scheme_strands (
     foreign key (term_id, school_id)
     references public.terms (id, school_id) on delete restrict
 );
+
+-- One row per topic per teacher, class, subject and term: a double click or a
+-- repeated carry-over can never create duplicates.
+create unique index scheme_strands_topic_key
+  on public.scheme_strands (
+    school_id, teacher_id, term_id, class_id, subject_name,
+    strand_number, sub_strand_number
+  );
 
 alter table public.scheme_strands enable row level security;
 
@@ -92,19 +104,20 @@ grant select, insert, update, delete on public.scheme_strands to service_role;
 -- a class to its curriculum level (docs/by-class/).
 -- -----------------------------------------------------------
 
-create or replace function public.accessible_classes(target_school_id uuid)
+drop function if exists public.accessible_classes(uuid);
+create function public.accessible_classes(target_school_id uuid)
 returns table (
   class_id uuid,
   class_name text,
-  ges_level text,
-  is_active boolean
+  is_active boolean,
+  ges_level text
 )
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select c.id, c.name, c.ges_level, c.is_active
+  select c.id, c.name, c.is_active, c.ges_level
   from public.classes c
   where c.school_id = target_school_id
     and public.can_access_class(target_school_id, c.id)
@@ -117,6 +130,37 @@ comment on function public.accessible_classes(uuid) is
 revoke all on function public.accessible_classes(uuid) from public;
 revoke all on function public.accessible_classes(uuid) from anon;
 grant execute on function public.accessible_classes(uuid) to authenticated;
+
+-- -----------------------------------------------------------
+-- Scheme of Work is open to every teacher for every class: a teacher may be
+-- asked to cover another class or subject for a while, and should not need an
+-- administrator to change their assignments first. Teachers cannot read the
+-- classes table directly, so this gated helper lists the school's active
+-- classes for anyone holding scheme.read. Only classes of the caller's own
+-- school are ever returned.
+-- -----------------------------------------------------------
+
+create function public.scheme_classes(target_school_id uuid)
+returns table (
+  class_id uuid,
+  class_name text,
+  ges_level text
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select c.id, c.name, c.ges_level
+  from public.classes c
+  where c.school_id = target_school_id
+    and c.is_active
+    and public.has_school_permission(target_school_id, 'scheme.read')
+  order by c.sort_order nulls last, c.name;
+$$;
+
+revoke all on function public.scheme_classes(uuid) from public, anon;
+grant execute on function public.scheme_classes(uuid) to authenticated;
 
 -- -----------------------------------------------------------
 -- Permissions: scheme.read / scheme.manage for staff roles

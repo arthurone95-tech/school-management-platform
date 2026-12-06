@@ -21,21 +21,28 @@ export async function POST(request: Request): Promise<NextResponse> {
     academicYearId,
     termId,
     classId,
-    subjectId,
+    subjectName,
   } = body as {
     academicYearId?: string;
     termId?: string;
     classId?: string;
-    subjectId?: string;
+    subjectName?: string;
   };
+
+  if (!academicYearId || !termId || !classId || !subjectName?.trim()) {
+    return json(
+      { ok: false, error: "Choose a term, class and subject first." },
+      400,
+    );
+  }
 
   const result = await clearSchemeStrands({
     schoolId: ctx.schoolId,
     teacherId: ctx.teacherId,
-    academicYearId: academicYearId || undefined,
-    termId: termId || undefined,
-    classId: classId || undefined,
-    subjectId: subjectId || undefined,
+    academicYearId,
+    termId,
+    classId,
+    subjectName: subjectName.trim(),
   });
   if (!result.ok) {
     return json({ ok: false, error: result.error }, 400);

@@ -101,7 +101,7 @@ export async function listSchoolMembers(input: {
 
   let assignmentQuery = supabase
     .from("staff_assignments")
-    .select("id, membership_id, class_id, subject_id")
+    .select("id, membership_id, class_id, subject_id, subject_name")
     .eq("school_id", schoolId);
   if (membershipId) {
     assignmentQuery = assignmentQuery.eq("membership_id", membershipId);
@@ -136,7 +136,9 @@ export async function listSchoolMembers(input: {
       classId,
       className: classId ? (classNames.get(classId) ?? null) : null,
       subjectId,
-      subjectName: subjectId ? (subjectNames.get(subjectId) ?? null) : null,
+      subjectName: subjectId
+        ? (subjectNames.get(subjectId) ?? null)
+        : ((row.subject_name as string | null) ?? null),
     });
     byMembership.set(membershipId, list);
   }

@@ -182,6 +182,9 @@ export async function DashboardGate() {
     .from("audit_events")
     .select("id", { count: "exact", head: true })
     .eq("school_id", schoolId)
+    // Setup done by the system (the owner account and default grade bands at
+    // signup) has no signed-in actor and is not school activity.
+    .not("actor_user_id", "is", null)
     .gte("created_at", sevenDaysAgo);
 
   const metrics: DashboardMetrics = {

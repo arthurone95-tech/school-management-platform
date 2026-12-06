@@ -163,13 +163,6 @@ export function Sidebar(props: SidebarProps) {
       show: props.canViewAcademics,
     },
     {
-      href: "/dashboard/academics?tab=exams",
-      label: "Examinations",
-      icon: ClipboardList,
-      show: props.canViewAcademics,
-      activeQuery: "exams",
-    },
-    {
       href: "/dashboard/notice-board",
       label: "Notice Board",
       icon: CalendarRange,

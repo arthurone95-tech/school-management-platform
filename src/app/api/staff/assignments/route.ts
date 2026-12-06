@@ -52,6 +52,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     membershipId: parsed.value.membershipId,
     classId: parsed.value.classId,
     subjectId: parsed.value.subjectId,
+    subjectName: parsed.value.subjectName,
   });
 
   if (!result.ok) {

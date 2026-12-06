@@ -36,91 +36,84 @@ async function loadSchemePageData(
   supabase: ServerClient,
   schoolId: string,
 ): Promise<SchemeGateProps> {
-  const [classesResult, yearsResult, currentYearResult, termsResult] =
-    await Promise.all([
-      supabase.rpc("accessible_classes", { target_school_id: schoolId }),
-      supabase
-        .from("academic_years")
-        .select("id, name, is_current")
-        .eq("school_id", schoolId)
-        .order("name"),
-      supabase
-        .from("academic_years")
-        .select("id, name")
-        .eq("school_id", schoolId)
-        .eq("is_current", true)
-        .maybeSingle(),
-      supabase
-        .from("terms")
-        .select("id, name, academic_year_id, starts_on")
-        .eq("school_id", schoolId)
-        .order("starts_on"),
-    ]);
+  // Teachers cannot read the classes, academic_years or terms tables directly.
+  // These two gated functions return only the caller's own school, and the
+  // Scheme of Work is deliberately open to every class (a teacher may be asked
+  // to cover another class or subject without an administrator changing their
+  // assignments first).
+  const [classesResult, termsResult] = await Promise.all([
+    supabase.rpc("scheme_classes", { target_school_id: schoolId }),
+    supabase.rpc("assessment_terms", { target_school_id: schoolId }),
+  ]);
 
-  const classesData = (classesResult.data ?? []) as Array<{
-    class_id: string;
-    class_name: string;
-    ges_level: string | null;
-    is_active: boolean;
-  }>;
-  const classes = classesData.map((c) => ({
-    id: c.class_id,
-    name: c.class_name,
-    ges_level: c.ges_level,
-    is_active: c.is_active,
+  const classes = (
+    (classesResult.data ?? []) as Array<{
+      class_id: string;
+      class_name: string;
+      ges_level: string | null;
+    }>
+  ).map((row) => ({
+    id: row.class_id,
+    name: row.class_name,
+    ges_level: row.ges_level,
+    is_active: true,
   }));
 
-  const academicYears = (yearsResult.data ?? []) as Array<{
-    id: string;
-    name: string;
-    is_current: boolean;
-  }>;
-
-  const termsData = (termsResult.data ?? []) as Array<{
-    id: string;
-    name: string;
+  const termRows = (termsResult.data ?? []) as Array<{
+    term_id: string;
+    term_name: string;
+    term_starts_on: string;
+    term_ends_on: string;
     academic_year_id: string;
-    starts_on: string;
+    academic_year_name: string;
+    year_is_current: boolean;
   }>;
 
-  const currentYearData = currentYearResult.data as
-    | { id: string; name: string }
-    | null;
-
-  // Find the current term within the current academic year.
-  let currentTerm: { id: string; name: string } | null = null;
-  if (currentYearData) {
-    const { data: terms } = await supabase
-      .from("terms")
-      .select("id, name, starts_on, ends_on")
-      .eq("school_id", schoolId)
-      .eq("academic_year_id", currentYearData.id)
-      .order("starts_on");
-
-    const today = utcToday();
-    const termsList = (terms ?? []) as Array<{
-      id: string;
-      name: string;
-      starts_on: string;
-      ends_on: string;
-    }>;
-    currentTerm =
-      termsList.find(
-        (t) => t.starts_on <= today && today <= t.ends_on,
-      ) ?? termsList[0] ?? null;
+  const academicYears: SchemeGateProps["academicYears"] = [];
+  for (const row of termRows) {
+    if (!academicYears.some((year) => year.id === row.academic_year_id)) {
+      academicYears.push({
+        id: row.academic_year_id,
+        name: row.academic_year_name,
+        is_current: row.year_is_current,
+      });
+    }
   }
 
+  const terms = termRows
+    .map((row) => ({
+      id: row.term_id,
+      name: row.term_name,
+      academic_year_id: row.academic_year_id,
+      starts_on: row.term_starts_on,
+    }))
+    .sort((left, right) => left.starts_on.localeCompare(right.starts_on));
+
+  const currentYear = academicYears.find((year) => year.is_current) ?? null;
+  const today = utcToday();
+  const inCurrentYear = termRows
+    .filter((row) => row.academic_year_id === currentYear?.id)
+    .sort((left, right) => left.term_starts_on.localeCompare(right.term_starts_on));
+  const currentTermRow =
+    inCurrentYear.find(
+      (row) => row.term_starts_on <= today && today <= row.term_ends_on,
+    ) ??
+    inCurrentYear[0] ??
+    null;
+
   return {
-    schoolName: null, // filled by caller
+    schoolName: null,
     schoolId,
-    teacherId: "", // filled by caller
+    teacherId: "",
     classes,
     academicYears,
-    terms: termsData,
-    currentYear: currentYearData
-      ? { id: currentYearData.id, name: currentYearData.name }
+    terms,
+    currentYear: currentYear
+      ? { id: currentYear.id, name: currentYear.name }
       : null,
-    currentTerm: currentTerm ? { id: currentTerm.id, name: currentTerm.name } : null,
+    currentTerm: currentTermRow
+      ? { id: currentTermRow.term_id, name: currentTermRow.term_name }
+      : null,
   };
 }
 

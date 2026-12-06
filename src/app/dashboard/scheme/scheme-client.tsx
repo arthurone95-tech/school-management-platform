@@ -61,9 +61,21 @@ export function SchemeClient(props: SchemeClientProps) {
   );
   const [classId, setClassId] = useState<string | null>(null);
   const [subject, setSubject] = useState<string>("");
-  const [academicYearId] = useState<string | null>(
-    props.currentYear?.id ?? null,
-  );
+  // The academic year always follows the chosen term, so a saved topic can
+  // never point at a term from a different year.
+  const academicYearId: string | null =
+    props.terms.find((term) => term.id === termId)?.academic_year_id ??
+    props.currentYear?.id ??
+    null;
+  const [subjects, setSubjects] = useState<string[]>([]);
+  const [levelMessage, setLevelMessage] = useState<string | null>(null);
+  // A class with no GES level yet can still be planned for: the teacher picks
+  // the curriculum level themself.
+  const [levelOptions, setLevelOptions] = useState<string[]>([]);
+  const [levelOverride, setLevelOverride] = useState("");
+  const levelQuery = levelOverride
+    ? `&level=${encodeURIComponent(levelOverride)}`
+    : "";
 
   const [curriculum, setCurriculum] = useState<{
     level: string;
@@ -97,6 +109,54 @@ export function SchemeClient(props: SchemeClientProps) {
   const totalCountRef = useRef(0);
 
   useEffect(() => {
+    if (!classId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSubjects([]);
+      setLevelMessage(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/staff/scheme/curriculum?classId=${encodeURIComponent(classId)}${levelQuery}`,
+          { headers: { Accept: "application/json" } },
+        );
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+          subjects?: string[];
+          needsLevel?: boolean;
+          levels?: string[];
+        };
+        if (cancelled) return;
+        if (res.ok && data.ok && Array.isArray(data.subjects)) {
+          setSubjects(data.subjects);
+          setLevelMessage(null);
+        } else if (data.needsLevel && Array.isArray(data.levels)) {
+          setSubjects([]);
+          setLevelOptions(data.levels);
+          setLevelMessage(null);
+        } else {
+          setSubjects([]);
+          setLevelMessage(
+            data.error ??
+              "The subjects for this class could not be loaded.",
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setSubjects([]);
+          setLevelMessage("The subjects for this class could not be loaded.");
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [classId, levelQuery]);
+
+  useEffect(() => {
     if (!classId || !subject) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setCurriculum(null);
@@ -116,11 +176,11 @@ export function SchemeClient(props: SchemeClientProps) {
         const academicYearIdStr = academicYearId ?? "";
         const [currRes, strandsRes] = await Promise.all([
           fetch(
-            `/api/staff/scheme/curriculum?classId=${encodeURIComponent(classIdStr)}&subject=${encodeURIComponent(subject)}`,
+            `/api/staff/scheme/curriculum?classId=${encodeURIComponent(classIdStr)}&subject=${encodeURIComponent(subject)}${levelQuery}`,
             { headers: { Accept: "application/json" } },
           ),
           fetch(
-            `/api/staff/scheme/strands?classId=${encodeURIComponent(classIdStr)}&subjectId=&termId=${encodeURIComponent(termIdStr)}&academicYearId=${encodeURIComponent(academicYearIdStr)}`,
+            `/api/staff/scheme/strands?classId=${encodeURIComponent(classIdStr)}&subject=${encodeURIComponent(subject)}&termId=${encodeURIComponent(termIdStr)}&academicYearId=${encodeURIComponent(academicYearIdStr)}`,
             { headers: { Accept: "application/json" } },
           ),
         ]);
@@ -153,7 +213,7 @@ export function SchemeClient(props: SchemeClientProps) {
     return () => {
       cancelled = true;
     };
-  }, [classId, subject, termId, academicYearId, dataVersion]);
+  }, [classId, subject, termId, academicYearId, dataVersion, levelQuery]);
 
   const handleToggleCompleted = useCallback(
     async (id: string, completed: boolean) => {
@@ -205,7 +265,7 @@ export function SchemeClient(props: SchemeClientProps) {
           academicYearId: academicYearId || null,
           termId: termId || null,
           classId,
-          subjectId: null,
+          subjectName: subject,
           strandNumber: drawerStrand.strand_number,
           strandName: drawerStrand.strand_name,
           subStrandNumber: drawerSubStrand.sub_strand_number,
@@ -285,7 +345,7 @@ export function SchemeClient(props: SchemeClientProps) {
           academicYearId: academicYearId || null,
           termId: termId || null,
           classId: classId || null,
-          subjectId: null,
+          subjectName: subject || null,
         }),
       });
       if (!res.ok) throw new Error("Clear failed");
@@ -298,7 +358,7 @@ export function SchemeClient(props: SchemeClientProps) {
     } finally {
       setLoading(false);
     }
-  }, [classId, termId, academicYearId]);
+  }, [classId, subject, termId, academicYearId]);
 
   const handleCarryOver = useCallback(async () => {
     if (!carryOverFromTermId) return;
@@ -318,7 +378,7 @@ export function SchemeClient(props: SchemeClientProps) {
           toAcademicYearId: academicYearId,
           toTermId: termId,
           classId,
-          subjectId: null,
+          subjectName: subject,
         }),
       });
       if (!res.ok) throw new Error("Carry over failed");
@@ -344,8 +404,6 @@ export function SchemeClient(props: SchemeClientProps) {
         100
       : 0;
 
-  const selectedClass = props.classes.find((c) => c.id === classId);
-  const curriculumLevel = selectedClass?.ges_level ?? null;
 
   const strandOptions = curriculum?.strands ?? [];
   const subStrandOptions = drawerStrand
@@ -372,11 +430,16 @@ export function SchemeClient(props: SchemeClientProps) {
             className="scheme__select"
           >
             <option value="">Select term</option>
-            {props.academicYears.map((yr) => (
-              <option key={yr.id} value={yr.id}>
-                {yr.name}
-              </option>
-            ))}
+            {props.terms.map((term) => {
+              const year = props.academicYears.find(
+                (item) => item.id === term.academic_year_id,
+              );
+              return (
+                <option key={term.id} value={term.id}>
+                  {year ? `${term.name} (${year.name})` : term.name}
+                </option>
+              );
+            })}
           </select>
         </div>
         <div className="scheme__selector">
@@ -385,6 +448,8 @@ export function SchemeClient(props: SchemeClientProps) {
             value={classId ?? ""}
             onChange={(e) => {
               setClassId(e.target.value || null);
+              setLevelOverride("");
+              setLevelOptions([]);
               setSubject("");
               setCurriculum(null);
               setSchemeStrands([]);
@@ -395,34 +460,45 @@ export function SchemeClient(props: SchemeClientProps) {
             <option value="">Select class</option>
             {props.classes.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name} ({c.ges_level})
+                {c.name}
               </option>
             ))}
           </select>
-          {selectedClass && (
-            <button
-              type="button"
-              onClick={() => {}}
-              className="scheme__add-class"
-            >
-              + Add / Switch Class
-            </button>
-          )}
+          {levelOptions.length > 0 ? (
+            <div className="scheme__selector">
+              <label className="scheme__label">
+                This class has no level yet. Plan for which level?
+              </label>
+              <select
+                value={levelOverride}
+                onChange={(e) => setLevelOverride(e.target.value)}
+                className="scheme__select"
+              >
+                <option value="">Select level</option>
+                {levelOptions.map((level) => (
+                  <option key={level} value={level}>
+                    {curriculumLevelLabel(level)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+          {levelMessage ? <p className="muted">{levelMessage}</p> : null}
         </div>
         <div className="scheme__selector">
           <label className="scheme__label">Subject</label>
           <select
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
-            disabled={loading || !curriculumLevel}
+            disabled={loading || !classId || subjects.length === 0}
             className="scheme__select"
           >
             <option value="">Select subject</option>
-            {strandOptions.length > 0 ? (
-              <option value={curriculum?.subject ?? ""}>
-                {curriculum?.subject}
+            {subjects.map((name) => (
+              <option key={name} value={name}>
+                {name}
               </option>
-            ) : null}
+            ))}
           </select>
         </div>
         <button
@@ -744,4 +820,15 @@ export function SchemeClient(props: SchemeClientProps) {
       </div>
     </div>
   );
+}
+
+/** Friendly name for a curriculum level key such as "B4" or "B7/JHS1". */
+function curriculumLevelLabel(level: string): string {
+  if (level === "KG1") return "Kindergarten 1 (also Crèche and Nursery)";
+  if (level === "KG2") return "Kindergarten 2";
+  const jhs = /^B\d+\/JHS(\d)$/.exec(level);
+  if (jhs) return `JHS ${jhs[1]}`;
+  const basic = /^B(\d)$/.exec(level);
+  if (basic) return `Basic ${basic[1]}`;
+  return level;
 }

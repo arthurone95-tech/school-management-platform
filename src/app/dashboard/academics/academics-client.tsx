@@ -637,8 +637,11 @@ function AcademicYearsTab({
 
       {canManage ? (
         <Card>
-          <CardHeader title="Create a term" description="Add opening, closing, vacation and examination dates." />
           <CardBody>
+            <details>
+              <summary>
+                Add an extra term (Terms 1 to 3 are created automatically with each academic year)
+              </summary>
             <form className="inline-form" onSubmit={handleCreateTerm} noValidate>
               <SelectField
                 label="Academic year"
@@ -659,6 +662,7 @@ function AcademicYearsTab({
               <TextField label="Exams to" type="date" value={termExamEnd} onChange={(e) => setTermExamEnd(e.target.value)} />
               <Button type="submit" disabled={!termYearId}>Create</Button>
             </form>
+            </details>
           </CardBody>
         </Card>
       ) : null}

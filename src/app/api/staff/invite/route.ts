@@ -241,18 +241,38 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   if (parsed.value.classId || parsed.value.subjectIds.length > 0) {
-    const subjectIds =
-      parsed.value.subjectIds.length > 0
-        ? parsed.value.subjectIds
-        : [null];
-    for (const subjectId of subjectIds) {
+    // A class-wide (no subject) assignment is what gives class access. Always
+    // create it first when a class is chosen, then record any taught subjects.
+    if (parsed.value.classId) {
       await createAssignment({
         supabase,
         schoolId,
         membershipId: inserted.id,
         classId: parsed.value.classId,
-        subjectId,
+        subjectId: null,
+        subjectName: null,
       });
+      for (const subjectId of parsed.value.subjectIds) {
+        await createAssignment({
+          supabase,
+          schoolId,
+          membershipId: inserted.id,
+          classId: parsed.value.classId,
+          subjectId,
+          subjectName: null,
+        });
+      }
+    } else {
+      for (const subjectId of parsed.value.subjectIds) {
+        await createAssignment({
+          supabase,
+          schoolId,
+          membershipId: inserted.id,
+          classId: null,
+          subjectId,
+          subjectName: null,
+        });
+      }
     }
   }
 

@@ -58,7 +58,7 @@ function parseBody(value: unknown): ParseResult {
     value: {
       schoolName: schoolName.trim(),
       adminEmail: adminEmail.trim(),
-      adminPassword: adminPassword.trim(),
+      adminPassword,
     },
   };
 }

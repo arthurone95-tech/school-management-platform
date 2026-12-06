@@ -45,6 +45,8 @@ export async function GET(): Promise<NextResponse> {
       .select("membership_id")
       .eq("school_id", learner.school_id)
       .eq("class_id", learner.class_id)
+      .is("subject_id", null)
+      .is("subject_name", null)
       .limit(1)
       .maybeSingle<{ membership_id: string }>();
     if (assignment?.membership_id) {

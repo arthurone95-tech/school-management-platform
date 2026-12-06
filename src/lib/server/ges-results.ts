@@ -473,6 +473,8 @@ export async function getGesSheet(input: {
   };
 }
 
+
+
 /**
  * Saves one learner's GES subject scores.
  *
@@ -564,6 +566,7 @@ export async function submitGesScores(input: {
         "That learner is not currently in this class. Reload the sheet and try again.",
     };
   }
+
 
   if (earlyYears) {
     const official = klass.gesLevel

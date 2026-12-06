@@ -128,13 +128,15 @@ beforeAll(async () => {
       ('${SCHOOL_A}', '${LEARNER_A3}', '${CLASS_A}'),
       ('${SCHOOL_B}', '${LEARNER_B1}', '${CLASS_B}');
 
-    -- The teacher owns Mathematics in Primary 1 and nothing else. The
-    -- unassigned teacher owns no class at all.
-    insert into public.staff_assignments (school_id, membership_id, class_id, subject_id)
+    -- The teacher is class teacher for Primary 1 (class-wide assignment gives
+    -- class access). A subject assignment is a teaching record only; it does not
+    -- grant class access. The unassigned teacher owns no class at all.
+    insert into public.staff_assignments (school_id, membership_id, class_id, subject_id, subject_name)
     values
-      ('${SCHOOL_A}', '${MEMBER_TEACHER_A}', '${CLASS_A}', '${SUBJECT_A}'),
-      ('${SCHOOL_A}', '${MEMBER_UNASSIGNED_A}', null, '${SUBJECT_A}'),
-      ('${SCHOOL_A}', '${MEMBER_ADMIN_A}', '${CLASS_A_2}', '${SUBJECT_OTHER_A}');
+      ('${SCHOOL_A}', '${MEMBER_TEACHER_A}', '${CLASS_A}', null, null),
+      ('${SCHOOL_A}', '${MEMBER_TEACHER_A}', '${CLASS_A}', '${SUBJECT_A}', null),
+      ('${SCHOOL_A}', '${MEMBER_UNASSIGNED_A}', null, '${SUBJECT_A}', null),
+      ('${SCHOOL_A}', '${MEMBER_ADMIN_A}', '${CLASS_A_2}', null, null);
   `);
 
   await seedSession(
