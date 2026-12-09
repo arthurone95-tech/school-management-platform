@@ -17,16 +17,20 @@ export function StatCard({
   value,
   hint,
   href,
+  compactValue = false,
 }: {
   readonly label: ReactNode;
   readonly value: ReactNode;
   readonly hint?: ReactNode;
   readonly href?: string;
+  readonly compactValue?: boolean;
 }) {
   const body = (
     <>
       <span className="stat__label">{label}</span>
-      <span className="stat__value">{value}</span>
+      <span className={compactValue ? "stat__value stat__value--compact" : "stat__value"}>
+        {value}
+      </span>
       {hint ? <span className="stat__hint">{hint}</span> : null}
     </>
   );

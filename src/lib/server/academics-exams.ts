@@ -88,30 +88,125 @@ export async function listExamSchedules(
   return (data as ExamScheduleRow[]).map(toExamSchedule);
 }
 
-export async function createExamSchedule(input: {
+/**
+ * Returns the timetable schedule for a term, creating it from the term's
+ * examination window on first use (D-042). The term is the single source of
+ * truth for the exam dates, so the schedule cannot drift from it.
+ */
+export async function ensureExamScheduleForTerm(input: {
   readonly supabase: ServerClient;
   readonly schoolId: string;
   readonly termId: string;
-  readonly name: string;
-  readonly startsOn: string;
-  readonly endsOn: string;
 }): Promise<
   | { readonly ok: true; readonly schedule: ExamScheduleSummary }
-  | { readonly ok: false; readonly reason: FailureReason; readonly message: string }
+  | {
+      readonly ok: false;
+      readonly reason: FailureReason;
+      readonly message: string;
+    }
 > {
-  const { data, error } = await input.supabase
+  const { supabase, schoolId, termId } = input;
+
+  const { data: term, error: termError } = await supabase
+    .from("terms")
+    .select("id, name, exam_start, exam_end")
+    .eq("id", termId)
+    .eq("school_id", schoolId)
+    .maybeSingle();
+
+  if (termError) {
+    return {
+      ok: false,
+      reason: "other",
+      message: failureMessage("other", "Term"),
+    };
+  }
+  if (!term) {
+    return {
+      ok: false,
+      reason: "not_found",
+      message: failureMessage("not_found", "Term"),
+    };
+  }
+
+  const examStart = term.exam_start as string | null;
+  const examEnd = term.exam_end as string | null;
+  if (examStart === null || examEnd === null) {
+    return {
+      ok: false,
+      reason: "invalid",
+      message:
+        "Set the examination dates on this term first (Academic Years & Terms → Edit term).",
+    };
+  }
+
+  const { data: existing, error: existingError } = await supabase
+    .from("exam_schedules")
+    .select("id, term_id, name, starts_on, ends_on, status")
+    .eq("school_id", schoolId)
+    .eq("term_id", termId)
+    .order("starts_on", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (existingError) {
+    return {
+      ok: false,
+      reason: "other",
+      message: failureMessage("other", "Exam schedule"),
+    };
+  }
+  if (existing) {
+    const row = existing as ExamScheduleRow;
+    if (row.starts_on === examStart && row.ends_on === examEnd) {
+      return { ok: true, schedule: toExamSchedule(row) };
+    }
+    // The term's examination window is authoritative, so follow it if the
+    // term was edited after the timetable schedule was first created.
+    const { data: synced, error: syncError } = await supabase
+      .from("exam_schedules")
+      .update({ starts_on: examStart, ends_on: examEnd })
+      .eq("id", row.id)
+      .eq("school_id", schoolId)
+      .select("id, term_id, name, starts_on, ends_on, status")
+      .maybeSingle();
+    if (syncError || !synced) {
+      const reason = classify(syncError);
+      return {
+        ok: false,
+        reason,
+        message: failureMessage(reason, "Exam schedule"),
+      };
+    }
+    return { ok: true, schedule: toExamSchedule(synced as ExamScheduleRow) };
+  }
+
+  const name = `${term.name as string} examinations`.slice(0, 120);
+  const { data, error } = await supabase
     .from("exam_schedules")
     .insert({
-      school_id: input.schoolId,
-      term_id: input.termId,
-      name: input.name,
-      starts_on: input.startsOn,
-      ends_on: input.endsOn,
+      school_id: schoolId,
+      term_id: termId,
+      name,
+      starts_on: examStart,
+      ends_on: examEnd,
     })
     .select("id, term_id, name, starts_on, ends_on, status")
     .maybeSingle();
 
   if (error || !data) {
+    if ((error as { code?: string } | null)?.code === "23505") {
+      // Another request created the term's schedule first. Return that row.
+      const { data: raced } = await supabase
+        .from("exam_schedules")
+        .select("id, term_id, name, starts_on, ends_on, status")
+        .eq("school_id", schoolId)
+        .eq("term_id", termId)
+        .maybeSingle();
+      if (raced) {
+        return { ok: true, schedule: toExamSchedule(raced as ExamScheduleRow) };
+      }
+    }
     const reason = classify(error);
     return {
       ok: false,
@@ -122,28 +217,28 @@ export async function createExamSchedule(input: {
   return { ok: true, schedule: toExamSchedule(data as ExamScheduleRow) };
 }
 
-export async function updateExamSchedule(input: {
+/**
+ * Updates only the timetable's publication status. Dates and names are derived
+ * from the term, so they cannot be changed here (D-042, D-044).
+ */
+export async function setExamScheduleStatus(input: {
   readonly supabase: ServerClient;
   readonly schoolId: string;
   readonly scheduleId: string;
-  readonly name?: string;
-  readonly startsOn?: string;
-  readonly endsOn?: string;
-  readonly status?: string;
+  readonly status: string;
 }): Promise<
   | { readonly ok: true; readonly schedule: ExamScheduleSummary }
-  | { readonly ok: false; readonly reason: FailureReason; readonly message: string }
+  | {
+      readonly ok: false;
+      readonly reason: FailureReason;
+      readonly message: string;
+    }
 > {
-  const { supabase, schoolId, scheduleId } = input;
-  const patch: Record<string, unknown> = {};
-  if (input.name !== undefined) patch.name = input.name;
-  if (input.startsOn !== undefined) patch.starts_on = input.startsOn;
-  if (input.endsOn !== undefined) patch.ends_on = input.endsOn;
-  if (input.status !== undefined) patch.status = input.status;
+  const { supabase, schoolId, scheduleId, status } = input;
 
   const { data, error } = await supabase
     .from("exam_schedules")
-    .update(patch)
+    .update({ status })
     .eq("id", scheduleId)
     .eq("school_id", schoolId)
     .select("id, term_id, name, starts_on, ends_on, status")
@@ -151,30 +246,20 @@ export async function updateExamSchedule(input: {
 
   if (error) {
     const reason = classify(error);
-    return { ok: false, reason, message: failureMessage(reason, "Exam schedule") };
+    return {
+      ok: false,
+      reason,
+      message: failureMessage(reason, "Exam schedule"),
+    };
   }
   if (!data) {
-    return { ok: false, reason: "not_found", message: failureMessage("not_found", "Exam schedule") };
+    return {
+      ok: false,
+      reason: "not_found",
+      message: failureMessage("not_found", "Exam schedule"),
+    };
   }
   return { ok: true, schedule: toExamSchedule(data as ExamScheduleRow) };
-}
-
-export async function deleteExamSchedule(input: {
-  readonly supabase: ServerClient;
-  readonly schoolId: string;
-  readonly scheduleId: string;
-}): Promise<{ readonly ok: true } | { readonly ok: false; readonly reason: FailureReason; readonly message: string }> {
-  const { error } = await input.supabase
-    .from("exam_schedules")
-    .delete()
-    .eq("id", input.scheduleId)
-    .eq("school_id", input.schoolId);
-
-  if (error) {
-    const reason = classify(error);
-    return { ok: false, reason, message: failureMessage(reason, "Exam schedule") };
-  }
-  return { ok: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -195,7 +280,9 @@ interface ExamTimetableSlotRow {
   readonly supervisor_id: string | null;
 }
 
-function toExamTimetableSlot(row: ExamTimetableSlotRow): ExamTimetableSlotSummary {
+function toExamTimetableSlot(
+  row: ExamTimetableSlotRow,
+): ExamTimetableSlotSummary {
   return {
     id: row.id,
     examScheduleId: row.exam_schedule_id,
@@ -245,7 +332,11 @@ export async function createExamTimetableSlot(input: {
   readonly supervisorId: string | null;
 }): Promise<
   | { readonly ok: true; readonly slot: ExamTimetableSlotSummary }
-  | { readonly ok: false; readonly reason: FailureReason; readonly message: string }
+  | {
+      readonly ok: false;
+      readonly reason: FailureReason;
+      readonly message: string;
+    }
 > {
   // Check for room/supervisor overlap
   if (input.roomName !== null) {
@@ -314,7 +405,10 @@ export async function createExamTimetableSlot(input: {
       message: failureMessage(reason, "Exam timetable slot"),
     };
   }
-  return { ok: true, slot: toExamTimetableSlot(data as unknown as ExamTimetableSlotRow) };
+  return {
+    ok: true,
+    slot: toExamTimetableSlot(data as unknown as ExamTimetableSlotRow),
+  };
 }
 
 export async function updateExamTimetableSlot(input: {
@@ -325,7 +419,11 @@ export async function updateExamTimetableSlot(input: {
   readonly roomName?: string | null;
 }): Promise<
   | { readonly ok: true; readonly slot: ExamTimetableSlotSummary }
-  | { readonly ok: false; readonly reason: FailureReason; readonly message: string }
+  | {
+      readonly ok: false;
+      readonly reason: FailureReason;
+      readonly message: string;
+    }
 > {
   const { supabase, schoolId, slotId } = input;
 
@@ -337,10 +435,18 @@ export async function updateExamTimetableSlot(input: {
     .maybeSingle();
 
   if (currentError) {
-    return { ok: false, reason: "other", message: failureMessage("other", "Exam timetable slot") };
+    return {
+      ok: false,
+      reason: "other",
+      message: failureMessage("other", "Exam timetable slot"),
+    };
   }
   if (!currentData) {
-    return { ok: false, reason: "not_found", message: failureMessage("not_found", "Exam timetable slot") };
+    return {
+      ok: false,
+      reason: "not_found",
+      message: failureMessage("not_found", "Exam timetable slot"),
+    };
   }
 
   const current = currentData as {
@@ -350,9 +456,12 @@ export async function updateExamTimetableSlot(input: {
     room_name: string | null;
     supervisor_id: string | null;
   };
-  const nextRoom = input.roomName === undefined ? current.room_name : input.roomName;
+  const nextRoom =
+    input.roomName === undefined ? current.room_name : input.roomName;
   const nextSupervisor =
-    input.supervisorId === undefined ? current.supervisor_id : input.supervisorId;
+    input.supervisorId === undefined
+      ? current.supervisor_id
+      : input.supervisorId;
 
   if (nextRoom !== null) {
     const { data: roomConflict } = await supabase
@@ -406,19 +515,37 @@ export async function updateExamTimetableSlot(input: {
 
   if (error) {
     const reason = classify(error);
-    return { ok: false, reason, message: failureMessage(reason, "Exam timetable slot") };
+    return {
+      ok: false,
+      reason,
+      message: failureMessage(reason, "Exam timetable slot"),
+    };
   }
   if (!data) {
-    return { ok: false, reason: "not_found", message: failureMessage("not_found", "Exam timetable slot") };
+    return {
+      ok: false,
+      reason: "not_found",
+      message: failureMessage("not_found", "Exam timetable slot"),
+    };
   }
-  return { ok: true, slot: toExamTimetableSlot(data as unknown as ExamTimetableSlotRow) };
+  return {
+    ok: true,
+    slot: toExamTimetableSlot(data as unknown as ExamTimetableSlotRow),
+  };
 }
 
 export async function deleteExamTimetableSlot(input: {
   readonly supabase: ServerClient;
   readonly schoolId: string;
   readonly slotId: string;
-}): Promise<{ readonly ok: true } | { readonly ok: false; readonly reason: FailureReason; readonly message: string }> {
+}): Promise<
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly reason: FailureReason;
+      readonly message: string;
+    }
+> {
   const { error } = await input.supabase
     .from("exam_timetable_slots")
     .delete()
@@ -427,7 +554,11 @@ export async function deleteExamTimetableSlot(input: {
 
   if (error) {
     const reason = classify(error);
-    return { ok: false, reason, message: failureMessage(reason, "Exam timetable slot") };
+    return {
+      ok: false,
+      reason,
+      message: failureMessage(reason, "Exam timetable slot"),
+    };
   }
   return { ok: true };
 }

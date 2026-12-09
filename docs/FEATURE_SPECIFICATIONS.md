@@ -86,6 +86,8 @@ Potential settings include:
 
 Configuration must not weaken security or silently rewrite historical records.
 
+**Academic year and term calendar — D-040 (2026-12-08), implemented.** An academic year's name is optional; when it is blank the system displays and stores a label derived from its start and end dates. Terms keep examinations inside the term and place vacation on the term's closing day or the day after, running into the break. A term that would start inside another term's vacation in the same academic year, or a vacation that would overlap another term, is rejected with a message naming the conflicting dates. The list shows one status badge per year or term (highlighted when `ACTIVE`), offers `Deactivate` while active, and keeps `Close` for non-closed records. D-044 enforces the same term-window and sibling-overlap rules in the database, allows one examination timetable per term, and makes that timetable follow the term's examination dates.
+
 ## 5. Student Records
 
 Student management is a candidate module whose final scope must be confirmed.
@@ -123,6 +125,8 @@ These are potential modules and must be scoped individually.
 Define the permitted attendance statuses, who may record or correct attendance, how duplicate submissions are prevented, and whether any offline attendance workflow is justified.
 
 **Resolved for the first slice by D-030 (2026-10-17), implemented.** Statuses are `present`, `absent`, `late` and `excused`. A teacher records and corrects attendance for the classes they are assigned to; an administrator may do so for any class in their school. A teacher may correct a register only while its date is still today; an administrator may correct any date. Duplicate submissions are prevented at two levels: one register per class, date and subject (unique index), and one record per learner per register (`attendance_records_one_per_learner`) combined with a whole-register submission that upserts, so re-saving unchanged marks is idempotent rather than duplicating. **Offline attendance is explicitly out of scope for this slice** and remains an open question — it is the reason `docs/PHASE0_RISK_REGISTER.md` rated attendance as a larger scope, and it is not approved.
+
+**Weekly register, totals and non-school days — D-039 (2026-12-08), implemented.** The register is presented as independent Monday–Friday weeks. Daily totals show the saved **present** boys and girls for each marked day, and `—` for an unopened or unsaved day; weekly totals sum the saved present marks in that week. A week with nothing saved therefore reads `0`. **Times Open** is school-wide and cumulative: every Monday–Friday from the term's start through the end of the viewed week, capped at today and at the term's end, minus `HOLIDAY` and `MIDTERM` dates; it is identical for every class and independent of any grading framework. `HOLIDAY` and `MIDTERM` close attendance; every other calendar type remains a school day; closure applies per date, so a partial-week break locks only those dates. Administrators create these through the existing academic-events/calendar setup. Non-school columns are locked in both the server operations and the database policies and are labelled `Holiday` or `Midterm`. `class_roster` returns `gender`, so the register lists boys first, then girls, surname-first, with learners of missing or `other` gender shown in an `Unspecified gender` section rather than hidden. When several registers exist on a date, the whole-class session is read first, otherwise the single subject session.
 
 ### Assessment and results
 

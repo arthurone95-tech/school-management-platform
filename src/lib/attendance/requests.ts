@@ -1,20 +1,6 @@
 /**
  * Request parsing and validation for the attendance endpoints
  * (docs/DECISIONS.md D-030).
- *
- * Pure and isomorphic (no Node-only or database imports) so the rules are
- * unit-tested without a database. These helpers only decide whether a request
- * is well formed; authentication, school membership, the permission check and
- * the correction window are enforced in trusted server code, and Row Level
- * Security remains the database-level boundary (docs/AGENTS.md 5).
- *
- * Two rules belong here because they must be identical for every caller and
- * cannot be left to a form:
- *
- *   * a session date may not be in the future (an attendance record for a day
- *     that has not happened would corrupt every report), and
- *   * a bulk register submission carries each learner at most once, so a
- *     repeated learner id is rejected rather than silently collapsed.
  */
 
 import { daysBetween, isIsoDate } from "@/lib/dates";
@@ -78,7 +64,6 @@ function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value);
 }
 
-/** Reads a uuid field, returning a failure message when it is malformed. */
 function uuidField(
   body: Record<string, unknown>,
   key: string,
@@ -91,7 +76,6 @@ function uuidField(
   return { ok: true, value: raw.trim() };
 }
 
-/** Reads an optional uuid field: absent or empty becomes `null`. */
 function optionalUuidField(
   body: Record<string, unknown>,
   key: string,
@@ -114,7 +98,6 @@ function optionalUuidField(
   return { ok: true, value: trimmed };
 }
 
-/** Reads an optional note: absent or empty becomes `null`. */
 function noteField(
   body: Record<string, unknown>,
   key: string,
@@ -146,14 +129,11 @@ function noteField(
 export interface SessionCreateInput {
   readonly classId: string;
   readonly subjectId: string | null;
+  readonly termId: string | null;
   readonly sessionDate: string;
   readonly notes: string | null;
 }
 
-/**
- * Parses a new attendance session. `today` is injected by the caller so the
- * future-date rule is deterministic under test.
- */
 export function parseSessionCreateInput(
   body: unknown,
   today: string,
@@ -170,6 +150,11 @@ export function parseSessionCreateInput(
   const subjectId = optionalUuidField(body, "subjectId", "Invalid subject.");
   if (!subjectId.ok) {
     return subjectId;
+  }
+
+  const termId = optionalUuidField(body, "termId", "Invalid term.");
+  if (!termId.ok) {
+    return termId;
   }
 
   const rawDate = readString(body, "sessionDate");
@@ -194,6 +179,7 @@ export function parseSessionCreateInput(
     value: {
       classId: classId.value,
       subjectId: subjectId.value,
+      termId: termId.value,
       sessionDate,
       notes: notes.value,
     },
@@ -203,15 +189,13 @@ export function parseSessionCreateInput(
 export interface SessionListQuery {
   readonly sessionDate: string;
   readonly classId: string | null;
+  readonly termId: string | null;
 }
 
-/** Parses the session list filter. An absent date means today. */
 export function parseSessionListQuery(
   query: QueryReader,
   today: string,
 ): ParseResult<SessionListQuery> {
-  // The class is validated before the date, because an absent date is legal
-  // (it means today) and must not short-circuit the class check.
   const rawClass = query.get("classId");
   if (
     rawClass !== null &&
@@ -223,16 +207,66 @@ export function parseSessionListQuery(
   const classId =
     rawClass === null || rawClass.trim().length === 0 ? null : rawClass.trim();
 
+  const rawTerm = query.get("termId");
+  if (
+    rawTerm !== null &&
+    rawTerm.trim().length > 0 &&
+    !isUuid(rawTerm.trim())
+  ) {
+    return { ok: false, message: "Choose a valid term." };
+  }
+  const termId =
+    rawTerm === null || rawTerm.trim().length === 0 ? null : rawTerm.trim();
+
   const rawDate = query.get("date");
   if (rawDate === null || rawDate.trim().length === 0) {
-    return { ok: true, value: { sessionDate: today, classId } };
+    return { ok: true, value: { sessionDate: today, classId, termId } };
   }
   const sessionDate = rawDate.trim();
   if (!isIsoDate(sessionDate)) {
     return { ok: false, message: "Choose a valid date (YYYY-MM-DD)." };
   }
 
-  return { ok: true, value: { sessionDate, classId } };
+  return { ok: true, value: { sessionDate, classId, termId } };
+}
+
+// ---------------------------------------------------------------------------
+// Week view
+// ---------------------------------------------------------------------------
+
+export interface WeekQuery {
+  readonly classId: string;
+  readonly termId: string | null;
+  readonly weekStart: string;
+}
+
+/** Parses the weekly register query. `weekStart` may be any day of the week. */
+export function parseWeekQuery(query: QueryReader): ParseResult<WeekQuery> {
+  const rawClass = query.get("classId");
+  if (rawClass === null || !isUuid(rawClass.trim())) {
+    return { ok: false, message: "Choose a class." };
+  }
+
+  const rawTerm = query.get("termId");
+  if (
+    rawTerm !== null &&
+    rawTerm.trim().length > 0 &&
+    !isUuid(rawTerm.trim())
+  ) {
+    return { ok: false, message: "Choose a valid term." };
+  }
+  const termId =
+    rawTerm === null || rawTerm.trim().length === 0 ? null : rawTerm.trim();
+
+  const rawWeek = query.get("weekStart");
+  if (rawWeek === null || !isIsoDate(rawWeek.trim())) {
+    return { ok: false, message: "Choose a valid week." };
+  }
+
+  return {
+    ok: true,
+    value: { classId: rawClass.trim(), termId, weekStart: rawWeek.trim() },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -250,15 +284,6 @@ export interface RegisterSubmitInput {
   readonly entries: readonly RegisterEntryInput[];
 }
 
-/**
- * Parses a whole-register submission.
- *
- * Every learner must appear exactly once. Requiring the full register (rather
- * than a partial patch) means a save is atomic from the teacher's point of view
- * and a partially submitted register is never mistaken for a complete one; the
- * route checks the submitted learners against the current roster and refuses
- * anything missing.
- */
 export function parseRegisterSubmitInput(
   body: unknown,
 ): ParseResult<RegisterSubmitInput> {
@@ -338,14 +363,6 @@ export interface ReportQuery {
   readonly to: string;
 }
 
-/**
- * Parses the per-class report filter.
- *
- * `classId` is required and the window is bounded, because an unbounded
- * attendance aggregation over a whole school is exactly the query
- * docs/AGENTS.md 6 tells us not to allow. An absent window means today, which
- * keeps the endpoint usable with no parameters at all.
- */
 export function parseReportQuery(
   query: QueryReader,
   today: string,
@@ -382,11 +399,6 @@ export function parseReportQuery(
   };
 }
 
-/**
- * Reads a date parameter. Absent or blank falls back to `fallback`, which is
- * `today` for the start of the window and the start date for its end, so a
- * caller who supplies only `from` gets a single-day report.
- */
 function readDate(
   query: QueryReader,
   key: string,

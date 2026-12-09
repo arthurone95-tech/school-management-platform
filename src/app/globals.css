@@ -164,6 +164,8 @@ a {
 /* Full-width dashboard content with only the small top gap from the app shell. */
 .dashboard-shell {
   width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
   padding: 0.25rem 0 3rem;
 }
 
@@ -370,6 +372,43 @@ a {
   color: var(--danger);
 }
 
+.field__password-wrap {
+  position: relative;
+  display: block;
+}
+
+.field__input--password {
+  padding-right: 2.75rem;
+}
+
+.field__password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.field__password-toggle:hover {
+  color: var(--foreground);
+  background: var(--surface-muted);
+}
+
+.field__password-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
 /* ---------- Alerts ---------- */
 
 .alert {
@@ -479,6 +518,23 @@ a {
   border-bottom: 0;
 }
 
+/* Compact rows for dashboard summary lists: the figure sits far right on the
+   same line, so each row stays one line tall. */
+.record--compact {
+  align-items: center;
+  padding: 0.5rem 1.25rem;
+}
+
+.record--compact .record__main {
+  flex: 1 1 auto;
+}
+
+/* Closing total for an enrolment or count list. */
+.record--total {
+  background: var(--surface-muted);
+  font-weight: 600;
+}
+
 .invitation__main,
 .record__main {
   min-width: 0;
@@ -574,9 +630,28 @@ a {
   .cluster--end {
     width: 100%;
   }
+
+  /* Dashboard summary rows keep the figure on the right even on phones. */
+  .record--compact {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .record--compact .record__actions {
+    width: auto;
+    margin-left: auto;
+  }
 }
 
 /* ---------- App shell and sidebar ---------- */
+
+body {
+  --sidebar-width: 240px;
+}
+
+body.sidebar-collapsed {
+  --sidebar-width: 64px;
+}
 
 .app-shell {
   display: block;
@@ -586,8 +661,9 @@ a {
 .app-main {
   min-width: 0;
   min-height: 100vh;
-  margin-left: 240px;
-  padding: 1rem;
+  margin-left: var(--sidebar-width);
+  padding: 1.5rem 2rem 2rem;
+  transition: margin-left 0.15s ease;
 }
 
 .sidebar {
@@ -597,7 +673,7 @@ a {
   z-index: 30;
   display: flex;
   flex-direction: column;
-  width: 240px;
+  width: var(--sidebar-width);
   height: 100vh;
   /* Only the navigation region scrolls; header and footer stay in place. */
   overflow: hidden;
@@ -608,7 +684,7 @@ a {
 
 body.sidebar-collapsed .sidebar,
 .sidebar--collapsed {
-  width: 64px;
+  width: var(--sidebar-width);
 }
 
 .sidebar--placeholder {
@@ -850,7 +926,7 @@ body.sidebar-collapsed .sidebar,
 
   .app-main {
     margin-left: 0;
-    padding-top: 3rem;
+    padding: 3.75rem 1rem 1.5rem;
   }
 
   .modal-backdrop--right {
@@ -1144,6 +1220,284 @@ body.sidebar-collapsed .sidebar,
   margin-top: 1rem;
 }
 
+/* ---------- Dashboard feature cards ---------- */
+
+.dashboard-grid--features {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}
+
+/* The class list is often taller than the stacked student cards. The quick
+   actions now sit under those cards so the column uses that space; aligning to
+   the start stops either card from stretching into a blank block. */
+.dashboard-grid--summary {
+  align-items: start;
+}
+
+.summary-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* Placement donut: a dependency-free SVG that fits the compact card. */
+.status-chart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.status-chart__donut {
+  position: relative;
+  flex: 0 0 auto;
+  width: 7.5rem;
+  height: 7.5rem;
+}
+
+.status-chart__donut svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.status-chart__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+}
+
+.status-chart__total {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.status-chart__unit {
+  font-size: 0.6875rem;
+  color: var(--muted-foreground);
+}
+
+.status-chart__legend {
+  display: flex;
+  flex: 1 1 9rem;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+  list-style: none;
+}
+
+.status-chart__legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.status-chart__legend strong {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-chart__dot {
+  flex: 0 0 auto;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 999px;
+}
+
+.status-chart__dot--success {
+  background: var(--success);
+}
+
+.status-chart__dot--warning {
+  background: var(--warning);
+}
+
+.status-chart__dot--muted {
+  background: var(--border-strong);
+}
+
+.feature-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.feature-card__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+}
+
+.feature-card__link {
+  margin-top: auto;
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.feature-card__link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.feature-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.feature-spotlight {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.feature-spotlight__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.feature-spotlight__meta {
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+.feature-figure {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.feature-figure span {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.feature-progress {
+  width: 100%;
+  height: 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+  appearance: none;
+}
+
+.feature-progress::-webkit-progress-bar {
+  background: var(--surface-muted);
+  border-radius: 999px;
+}
+
+.feature-progress::-webkit-progress-value {
+  background: var(--primary);
+  border-radius: 999px;
+}
+
+.feature-progress::-moz-progress-bar {
+  background: var(--primary);
+  border-radius: 999px;
+}
+
+/* Dashboard Notice Board pills and compact preview rows. Names are prefixed
+   with `notice-preview-` so they cannot collide with the fuller Notice Board
+   tabs on /dashboard/notice-board. */
+.notice-preview-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.notice-preview-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.notice-preview-tab:hover:not([aria-pressed="true"]) {
+  background: var(--surface-muted);
+}
+
+.notice-preview-tab[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.notice-preview-tab[aria-pressed="true"]:hover {
+  background: var(--primary-hover);
+}
+
+.notice-preview-tab__count {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.notice-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  list-style: none;
+}
+
+.notice-preview__row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.notice-preview__date {
+  flex: 0 0 auto;
+  min-width: 3.25rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.notice-preview__main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.notice-preview__title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notice-preview__meta {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .dashboard-card-value {
   font-size: 2rem;
   font-weight: 700;
@@ -1227,6 +1581,12 @@ body.sidebar-collapsed .sidebar,
   font-size: 1.75rem;
   font-weight: 700;
   line-height: 1.1;
+}
+
+.stat__value--compact {
+  font-size: 1.125rem;
+  line-height: 1.3;
+  overflow-wrap: break-word;
 }
 
 .stat__hint {
@@ -1474,6 +1834,28 @@ body.sidebar-collapsed .sidebar,
 
 .quick-action__label {
   font-weight: 600;
+}
+
+.quick-action__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.quick-action__meta {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+/* A read-only tile beside the shortcut links (recent activity). */
+.quick-action--static {
+  cursor: default;
+}
+
+.quick-action--static:hover {
+  background: var(--surface);
 }
 
 /* ---------- Small layout helpers (replaces inline styles) ---------- */
@@ -1968,16 +2350,17 @@ body.sidebar-collapsed .sidebar,
 
 /* Right-side profile panel: stays inside the main content column. */
 .modal-backdrop--right {
-  inset: 0 0 0 240px;
+  inset: 0 0 0 var(--sidebar-width);
   z-index: 28;
   align-items: stretch;
   justify-content: flex-end;
   padding: 0;
   background: rgb(15 23 42 / 35%);
+  transition: left 0.15s ease;
 }
 
 body.sidebar-collapsed .modal-backdrop--right {
-  left: 0;
+  left: var(--sidebar-width);
 }
 
 .modal--right {
@@ -2109,7 +2492,8 @@ body.sidebar-collapsed .modal-backdrop--right {
   color: var(--muted-foreground);
 }
 
-#assessment-grading {
+#assessment-grading,
+#add-term {
   scroll-margin-top: 1.5rem;
 }
 

@@ -1,14 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { SelectField, TextField } from "@/components/ui/form";
+import { SelectField } from "@/components/ui/form";
 import {
   ATTENDANCE_STATUS_LABELS,
   ATTENDANCE_STATUSES,
@@ -19,32 +17,13 @@ import { utcToday } from "@/lib/dates";
 import type {
   AttendanceClassOption,
   AttendanceClassReport,
+  AttendanceRosterEntry,
   AttendanceSessionDetail,
   AttendanceSessionSummary,
   AttendanceStatus,
-  AttendanceSubjectOption,
+  AttendanceTermOption,
+  AttendanceWeek,
 } from "@/lib/attendance/types";
-import { roleLabel } from "@/lib/staff/roles";
-
-/**
- * Attendance (D-030).
- *
- * Two capabilities, shown according to what the gate established:
- *
- *   * **Take attendance** (`attendance.record`). Choose a class, an optional
- *     subject and a date, open a register, then mark every learner. The register
- *     is submitted whole, because a partially submitted register looks the same
- *     as a complete one. A session older than today is read-only for a teacher —
- *     the server enforces that too, and this only avoids offering a control that
- *     would be refused.
- *   * **Class report** (`attendance.report`, administrators only). Status totals
- *     and a per-learner breakdown over a bounded window.
- *
- * The interface reuses the server's own parsers, so it cannot submit something
- * the API would reject. It is still not an authorization boundary: the routes and
- * the `can_access_class` policy decide what is actually allowed
- * (docs/API_DOCUMENTATION.md 14).
- */
 
 const NETWORK_MESSAGE =
   "We could not reach the server. Check your connection and try again.";
@@ -115,6 +94,13 @@ async function postJson(
 
 type Marks = Record<string, { status: AttendanceStatus; note: string }>;
 
+interface PresentCounts {
+  boys: number;
+  girls: number;
+  other: number;
+  total: number;
+}
+
 function shiftIsoDate(value: string, days: number): string {
   const parsed = Date.parse(`${value}T00:00:00Z`);
   return new Date(parsed + days * 86_400_000).toISOString().slice(0, 10);
@@ -131,6 +117,37 @@ function startOfIsoMonth(value: string): string {
   return `${value.slice(0, 7)}-01`;
 }
 
+/** Formats full name as "SURNAME, Given Names". */
+function formatSurnameFirst(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return fullName.trim().toUpperCase();
+  const surname = parts[parts.length - 1]!.toUpperCase();
+  const given = parts.slice(0, -1).join(" ");
+  return `${surname}, ${given}`;
+}
+
+function compareSurnameFirst(
+  a: AttendanceRosterEntry,
+  b: AttendanceRosterEntry,
+): number {
+  return formatSurnameFirst(a.fullName).localeCompare(
+    formatSurnameFirst(b.fullName),
+    undefined,
+    { sensitivity: "base" },
+  );
+}
+
+function seedMarks(roster: readonly AttendanceRosterEntry[]): Marks {
+  const next: Marks = {};
+  for (const learner of roster) {
+    next[learner.learnerId] = {
+      status: learner.status ?? "present",
+      note: learner.note ?? "",
+    };
+  }
+  return next;
+}
+
 export function AttendanceClient({
   email,
   role,
@@ -144,196 +161,297 @@ export function AttendanceClient({
   readonly canTakeAttendance: boolean;
   readonly canViewReport: boolean;
 }) {
-  const router = useRouter();
   const today = useMemo(() => utcToday(), []);
+  const isTeacherOnly = role === "teacher" && !canViewReport;
+  const termStorageKey = `attendance.selectedTerm:${schoolName ?? "default"}:${email}`;
 
   const [classes, setClasses] = useState<AttendanceClassOption[]>([]);
-  const [subjects, setSubjects] = useState<AttendanceSubjectOption[]>([]);
+  const [terms, setTerms] = useState<AttendanceTermOption[]>([]);
+  const [termId, setTermId] = useState("");
+
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [classId, setClassId] = useState("");
-  const [subjectId, setSubjectId] = useState("");
-  const [sessionDate, setSessionDate] = useState(today);
+  const [weekStart, setWeekStart] = useState(() => startOfIsoWeek(today));
 
-  const [sessions, setSessions] = useState<AttendanceSessionSummary[] | null>(
-    null,
-  );
+  const [week, setWeek] = useState<AttendanceWeek | null>(null);
+  const [weekLoading, setWeekLoading] = useState(false);
+  const [activeDate, setActiveDate] = useState<string | null>(null);
   const [register, setRegister] = useState<AttendanceSessionDetail | null>(
     null,
   );
+  // Keep a copy of the class roster so names stay visible while switching weeks.
+  const [cachedRoster, setCachedRoster] = useState<
+    readonly AttendanceRosterEntry[]
+  >([]);
   const [marks, setMarks] = useState<Marks>({});
   const [saving, setSaving] = useState(false);
+  const autoOpenedRef = useRef<string | null>(null);
 
   const [reportFrom, setReportFrom] = useState(today);
   const [reportTo, setReportTo] = useState(today);
   const [report, setReport] = useState<AttendanceClassReport | null>(null);
   const [reportError, setReportError] = useState<string | null>(null);
   const [reportLoading, setReportLoading] = useState(false);
-  const [rosterSearch, setRosterSearch] = useState("");
   const [reportLearnerSearch, setReportLearnerSearch] = useState("");
   const [selectedReportLearnerId, setSelectedReportLearnerId] = useState("");
 
-  const [signingOut, setSigningOut] = useState(false);
-
-  /** Loads the classes the caller may attend, plus subjects for a chosen class. */
-  const loadOptions = useCallback(async (nextClassId: string) => {
-    const params = new URLSearchParams();
-    if (nextClassId) {
-      params.set("classId", nextClassId);
-    }
-    const query = params.toString();
-    let response: Response;
-    try {
-      response = await fetch(
-        `/api/staff/attendance/options${query ? `?${query}` : ""}`,
-        { headers: { Accept: "application/json" } },
-      );
-    } catch {
-      setError(NETWORK_MESSAGE);
-      return;
-    }
-    // This endpoint returns two fields, so read the payload directly instead of
-    // using getJson (which extracts a single named field).
-    const payload = (await response.json().catch(() => ({}))) as {
-      readonly ok?: boolean;
-      readonly error?: string;
-      readonly classes?: AttendanceClassOption[];
-      readonly subjects?: AttendanceSubjectOption[];
-    };
-    if (!response.ok || payload.ok !== true) {
-      setError(
-        typeof payload.error === "string"
-          ? payload.error
-          : "The data could not be loaded.",
-      );
-      return;
-    }
-    setError(null);
-    setClasses(Array.isArray(payload.classes) ? payload.classes : []);
-    setSubjects(Array.isArray(payload.subjects) ? payload.subjects : []);
-  }, []);
-
-  const loadSessions = useCallback(async (date: string) => {
-    const result = await getJson<AttendanceSessionSummary[]>(
-      `/api/staff/attendance/sessions?date=${encodeURIComponent(date)}`,
-      "sessions",
-    );
-    if (!result.ok) {
-      setError(result.message);
-      setSessions(null);
-      return;
-    }
-    setError(null);
-    setSessions(result.value);
-  }, []);
-
-  // Initial load: options and today's registers.
-  useEffect(() => {
-    void (async () => {
-      await loadOptions("");
-      if (canTakeAttendance) {
-        await loadSessions(sessionDate);
+  const loadOptions = useCallback(
+    async (nextClassId: string) => {
+      const params = new URLSearchParams();
+      if (nextClassId) {
+        params.set("classId", nextClassId);
       }
-    })();
-  }, [canTakeAttendance, loadOptions, loadSessions, sessionDate]);
+      const query = params.toString();
+      let response: Response;
+      try {
+        response = await fetch(
+          `/api/staff/attendance/options${query ? `?${query}` : ""}`,
+          { headers: { Accept: "application/json" } },
+        );
+      } catch {
+        setError(NETWORK_MESSAGE);
+        return;
+      }
+      const payload = (await response.json().catch(() => ({}))) as {
+        readonly ok?: boolean;
+        readonly error?: string;
+        readonly classes?: AttendanceClassOption[];
+        readonly terms?: AttendanceTermOption[];
+      };
+      if (!response.ok || payload.ok !== true) {
+        setError(
+          typeof payload.error === "string"
+            ? payload.error
+            : "The data could not be loaded.",
+        );
+        return;
+      }
 
-  function selectClass(nextClassId: string) {
-    setClassId(nextClassId);
-    setSubjectId("");
+      setError(null);
+      const nextClasses = Array.isArray(payload.classes) ? payload.classes : [];
+      const nextTerms = Array.isArray(payload.terms) ? payload.terms : [];
+      setClasses(nextClasses);
+      setTerms(nextTerms);
+
+      if (!nextClassId && nextClasses.length > 0) {
+        setClassId(nextClasses[0]!.id);
+      }
+
+      const savedTermId =
+        typeof window !== "undefined"
+          ? window.localStorage.getItem(termStorageKey)
+          : null;
+      const matchingSaved = nextTerms.find((t) => t.id === savedTermId);
+      const currentTerm = nextTerms.find((t) => t.isCurrent);
+      const defaultTerm = matchingSaved ?? currentTerm ?? nextTerms[0] ?? null;
+
+      if (defaultTerm) {
+        setTermId((prev) => prev || defaultTerm.id);
+        if (defaultTerm.startsOn && today < defaultTerm.startsOn) {
+          setWeekStart(startOfIsoWeek(defaultTerm.startsOn));
+        }
+      }
+    },
+    [termStorageKey, today],
+  );
+
+  const loadWeek = useCallback(
+    async (
+      activeClassId: string,
+      activeTermId: string,
+      nextWeekStart: string,
+    ) => {
+      if (!activeClassId) {
+        setWeek(null);
+        return;
+      }
+      setWeekLoading(true);
+      const params = new URLSearchParams({
+        classId: activeClassId,
+        weekStart: nextWeekStart,
+      });
+      if (activeTermId) {
+        params.set("termId", activeTermId);
+      }
+      const result = await getJson<AttendanceWeek>(
+        `/api/staff/attendance/week?${params.toString()}`,
+        "week",
+      );
+      setWeekLoading(false);
+      if (!result.ok) {
+        setError(result.message);
+        setWeek(null);
+        return;
+      }
+      setError(null);
+      setWeek(result.value);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    void loadOptions("");
+  }, [loadOptions]);
+
+  useEffect(() => {
+    if (!classId) {
+      setWeek(null);
+      return;
+    }
+    void loadWeek(classId, termId, weekStart);
+  }, [classId, termId, weekStart, loadWeek]);
+
+  function clearActiveDay() {
     setRegister(null);
     setMarks({});
+    setActiveDate(null);
+    autoOpenedRef.current = null;
+  }
+
+  function handleSelectTerm(nextTermId: string) {
+    clearActiveDay();
+    setTermId(nextTermId);
+    setNotice(null);
+    if (typeof window !== "undefined" && nextTermId) {
+      window.localStorage.setItem(termStorageKey, nextTermId);
+    }
+    const chosen = terms.find((t) => t.id === nextTermId);
+    if (chosen?.startsOn) {
+      const targetDate =
+        today >= chosen.startsOn && today <= chosen.endsOn
+          ? today
+          : chosen.startsOn;
+      setWeekStart(startOfIsoWeek(targetDate));
+    }
+  }
+
+  function selectClass(nextClassId: string) {
+    clearActiveDay();
+    setClassId(nextClassId);
+    setCachedRoster([]);
     setNotice(null);
     void loadOptions(nextClassId);
   }
 
-  function changeDate(nextDate: string) {
-    setSessionDate(nextDate);
-    setRegister(null);
-    setMarks({});
-    void loadSessions(nextDate);
-  }
-
-  async function handleSignOut() {
-    setSigningOut(true);
-    try {
-      await fetch("/api/staff/sign-out", { method: "POST" });
-    } catch {
-      // Best effort; the redirect below still applies.
-    }
-    router.replace("/sign-in");
-    router.refresh();
-  }
-
-  // --- open a register -------------------------------------------------------
-
-  async function startRegister(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
+  function goToWeek(nextWeekStart: string) {
+    clearActiveDay();
     setNotice(null);
-
-    // The same parser the route runs, so the message matches and nothing
-    // impossible is sent.
-    const parsed = parseSessionCreateInput(
-      { classId, subjectId, sessionDate },
-      today,
-    );
-    if (!parsed.ok) {
-      setError(parsed.message);
-      return;
-    }
-
-    const created = await postJson("/api/staff/attendance/sessions", {
-      classId: parsed.value.classId,
-      subjectId: parsed.value.subjectId,
-      sessionDate: parsed.value.sessionDate,
-    });
-    if (!created.ok) {
-      setError(created.message);
-      return;
-    }
-
-    await loadSessions(sessionDate);
-    setNotice("Register opened. Mark each learner, then save.");
+    setWeekStart(startOfIsoWeek(nextWeekStart));
   }
 
-  async function openRegister(sessionId: string) {
-    setError(null);
-    setNotice(null);
+  const openDay = useCallback(
+    async (date: string) => {
+      if (!classId) return;
+      if (date > today) {
+        setError("Attendance cannot be recorded for a future date.");
+        return;
+      }
+      const dayInfo = week?.days.find((day) => day.date === date) ?? null;
+      if (dayInfo?.isNonSchool) {
+        setError(
+          `${dayInfo.nonSchoolLabel ?? "Non-school day"} — attendance is closed on this date.`,
+        );
+        return;
+      }
 
-    const result = await getJson<AttendanceSessionDetail>(
-      `/api/staff/attendance/register?sessionId=${encodeURIComponent(sessionId)}`,
-      "detail",
-    );
-    if (!result.ok) {
-      setError(result.message);
+      setError(null);
+      setNotice(null);
+      setActiveDate(date);
+      setRegister(null);
+
+      let sessionId = dayInfo?.sessionId ?? null;
+
+      if (!sessionId) {
+        const parsed = parseSessionCreateInput(
+          {
+            classId,
+            subjectId: null,
+            termId: termId || null,
+            sessionDate: date,
+          },
+          today,
+        );
+        if (!parsed.ok) {
+          setError(parsed.message);
+          return;
+        }
+
+        const created = await postJson("/api/staff/attendance/sessions", {
+          classId: parsed.value.classId,
+          subjectId: parsed.value.subjectId,
+          termId: parsed.value.termId,
+          sessionDate: parsed.value.sessionDate,
+        });
+        if (!created.ok) {
+          setError(created.message);
+          return;
+        }
+
+        const list = await getJson<AttendanceSessionSummary[]>(
+          `/api/staff/attendance/sessions?date=${encodeURIComponent(date)}${
+            termId ? `&termId=${encodeURIComponent(termId)}` : ""
+          }`,
+          "sessions",
+        );
+        if (list.ok) {
+          const match =
+            list.value.find(
+              (session) =>
+                session.classId === classId && session.subjectId === null,
+            ) ?? list.value.find((session) => session.classId === classId);
+          sessionId = match?.id ?? null;
+        }
+        void loadWeek(classId, termId, weekStart);
+      }
+
+      if (!sessionId) {
+        setError("Could not open the register for that date.");
+        return;
+      }
+
+      const result = await getJson<AttendanceSessionDetail>(
+        `/api/staff/attendance/register?sessionId=${encodeURIComponent(sessionId)}`,
+        "detail",
+      );
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+
+      setRegister(result.value);
+      if (result.value.roster.length > 0) {
+        setCachedRoster(result.value.roster);
+      }
+      setMarks(seedMarks(result.value.roster));
+    },
+    [classId, termId, today, week, weekStart, loadWeek],
+  );
+
+  // Open today's register once when today falls in the visible week and is an
+  // open school day. Holidays, weekends, and browsed weeks stay untouched until
+  // a day is selected so browsing never creates unwanted sessions.
+  useEffect(() => {
+    if (!week || !classId || activeDate) return;
+    const key = `${classId}:${week.weekStart}`;
+    if (autoOpenedRef.current === key) return;
+
+    autoOpenedRef.current = key;
+    const todayDay = week.days.find((day) => day.date === today);
+    if (!todayDay || todayDay.isNonSchool || todayDay.isFuture) {
       return;
     }
+    void openDay(todayDay.date);
+  }, [week, classId, activeDate, openDay, today]);
 
-    setRegister(result.value);
-
-    // Seed from what is recorded, defaulting unmarked learners to present.
-    const seeded: Marks = {};
-    for (const learner of result.value.roster) {
-      seeded[learner.learnerId] = {
-        status: learner.status ?? "present",
-        note: learner.note ?? "",
-      };
-    }
-    setMarks(seeded);
-  }
-
-  function setStatus(learnerId: string, status: AttendanceStatus) {
+  function togglePresentCheckbox(learnerId: string, checked: boolean) {
     setMarks((current) => ({
       ...current,
-      [learnerId]: { status, note: current[learnerId]?.note ?? "" },
-    }));
-  }
-
-  function setNote(learnerId: string, note: string) {
-    setMarks((current) => ({
-      ...current,
-      [learnerId]: { status: current[learnerId]?.status ?? "present", note },
+      [learnerId]: {
+        status: checked ? "present" : "absent",
+        note: current[learnerId]?.note ?? "",
+      },
     }));
   }
 
@@ -354,19 +472,75 @@ export function AttendanceClient({
         note: marks[learner.learnerId]?.note.trim() || null,
       })),
     });
-    setSaving(false);
 
     if (!saved.ok) {
+      setSaving(false);
       setError(saved.message);
       return;
     }
 
     setNotice("Register saved.");
-    await loadSessions(sessionDate);
-    await openRegister(register.session.id);
+    const refreshed = await getJson<AttendanceSessionDetail>(
+      `/api/staff/attendance/register?sessionId=${encodeURIComponent(register.session.id)}`,
+      "detail",
+    );
+    if (refreshed.ok) {
+      setRegister(refreshed.value);
+      setMarks(seedMarks(refreshed.value.roster));
+    }
+    await loadWeek(classId, termId, weekStart);
+    setSaving(false);
   }
 
-  // --- report ----------------------------------------------------------------
+  const activeRoster = useMemo(() => {
+    if (register && register.roster.length > 0) return register.roster;
+    return cachedRoster;
+  }, [register, cachedRoster]);
+
+  const { boysList, girlsList, unspecifiedList } = useMemo(() => {
+    const boys: AttendanceRosterEntry[] = [];
+    const girls: AttendanceRosterEntry[] = [];
+    const unspecified: AttendanceRosterEntry[] = [];
+    for (const learner of activeRoster) {
+      if (learner.gender === "male") {
+        boys.push(learner);
+      } else if (learner.gender === "female") {
+        girls.push(learner);
+      } else {
+        unspecified.push(learner);
+      }
+    }
+    boys.sort(compareSurnameFirst);
+    girls.sort(compareSurnameFirst);
+    unspecified.sort(compareSurnameFirst);
+    return { boysList: boys, girlsList: girls, unspecifiedList: unspecified };
+  }, [activeRoster]);
+
+  // Weekly totals come strictly from saved marks in the active week.
+  // An untouched or unsaved week reads 0.
+  const weeklySummary = useMemo<PresentCounts>(() => {
+    let boys = 0;
+    let girls = 0;
+    let other = 0;
+    for (const day of week?.days ?? []) {
+      if (day.isNonSchool || day.recordedCount === 0) continue;
+      boys += day.presentBoys;
+      girls += day.presentGirls;
+      other += day.presentOther;
+    }
+    return { boys, girls, other, total: boys + girls + other };
+  }, [week]);
+
+  const weekNumber = useMemo(() => {
+    if (!week?.termStartsOn) return null;
+    const termMonday = startOfIsoWeek(week.termStartsOn);
+    const diffDays = Math.round(
+      (Date.parse(`${week.weekStart}T00:00:00Z`) -
+        Date.parse(`${termMonday}T00:00:00Z`)) /
+        86_400_000,
+    );
+    return Math.max(1, Math.floor(diffDays / 7) + 1);
+  }, [week]);
 
   async function buildReport(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -411,523 +585,773 @@ export function AttendanceClient({
     (learner) => learner.learnerId === selectedReportLearnerId,
   );
 
-  return (
-    <>
-      <div className="dashboard-shell stack">
-        <PageHeader
-          title="Attendance"
-          description="Take a register for a class you are assigned to. You can change it while the date is still today; ask an administrator for an earlier one."
-        />
+  const activeClassName =
+    week?.className || classes.find((c) => c.id === classId)?.name || "";
 
-        {error ? <Alert variant="error">{error}</Alert> : null}
-        {notice ? <Alert variant="success">{notice}</Alert> : null}
-
-        {canTakeAttendance ? (
-          <>
-            <Card>
-              <CardHeader
-                title="Take attendance"
-                description="Choose a class, an optional subject and the date, then mark each learner."
-              />
-              <CardBody>
-                <form className="stack" onSubmit={startRegister}>
-                  <div className="form-grid">
-                    <SelectField
-                      label="Class"
-                      required
-                      value={classId}
-                      onChange={(event) => selectClass(event.target.value)}
-                      options={[
-                        { value: "", label: "Choose a class" },
-                        ...(classes ?? []).map((klass) => ({
-                          value: klass.id,
-                          label: klass.isActive
-                            ? klass.name
-                            : `${klass.name} (inactive)`,
-                        })),
-                      ]}
-                      hint="You only see the classes you are assigned to."
-                    />
-                    <SelectField
-                      label="Subject"
-                      value={subjectId}
-                      onChange={(event) => setSubjectId(event.target.value)}
-                      options={[
-                        { value: "", label: "Whole class" },
-                        ...(subjects ?? []).map((subject) => ({
-                          value: subject.id,
-                          label: subject.name,
-                        })),
-                      ]}
-                      hint="Optional. Use it when the register is for one subject."
-                    />
-                    <div className="field">
-                      <label className="field__label" htmlFor="attendance-date">
-                        Date<span className="field__required"> *</span>
-                      </label>
-                      <input
-                        id="attendance-date"
-                        className="field__input"
-                        type="date"
-                        required
-                        max={today}
-                        value={sessionDate}
-                        onChange={(event) => changeDate(event.target.value)}
-                      />
-                      <p className="field__hint">
-                        Registers for today can still be corrected by a teacher.
-                      </p>
-                    </div>
-                  </div>
-                  <Button type="submit" variant="primary" disabled={!classId}>
-                    Open register
-                  </Button>
-                </form>
-              </CardBody>
-            </Card>
-
-            <Card>
-              <CardHeader
-                title={`Registers on ${sessionDate}`}
-                description="Open one to mark or correct it."
-              />
-              <CardBody>
-                {sessions === null ? (
-                  <p className="muted">Loading registers…</p>
-                ) : sessions.length === 0 ? (
-                  <Alert variant="info">
-                    No registers have been opened for this date yet.
-                  </Alert>
-                ) : (
-                  <ul className="record-list">
-                    {sessions.map((session) => (
-                      <li key={session.id} className="record">
-                        <div className="record__main">
-                          <p className="record__title">
-                            {session.className}
-                            {session.subjectName
-                              ? ` — ${session.subjectName}`
-                              : ""}
-                          </p>
-                          <p className="record__meta">
-                            {session.recordedCount} of{" "}
-                            {register?.session.id === session.id
-                              ? register.roster.length
-                              : "?"}{" "}
-                            learners marked
-                            {!session.isCorrectable
-                              ? " · closed for teachers"
-                              : ""}
-                          </p>
-                        </div>
-                        <div className="record__actions">
-                          <Button
-                            size="sm"
-                            variant={
-                              session.recordedCount > 0
-                                ? "secondary"
-                                : "primary"
-                            }
-                            onClick={() => void openRegister(session.id)}
-                          >
-                            {session.recordedCount > 0
-                              ? "View register"
-                              : "Mark register"}
-                          </Button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardBody>
-            </Card>
-
-            {register ? (
-              <Card>
-                <CardHeader
-                  title={`Register — ${register.session.className}${
-                    register.session.subjectName
-                      ? ` (${register.session.subjectName})`
-                      : ""
-                  }`}
-                  description={
-                    register.session.isCorrectable
-                      ? `${register.session.sessionDate} · change it and save`
-                      : `${register.session.sessionDate} · closed for teachers. Ask an administrator to change it.`
+  function renderLearnerRow(
+    learner: AttendanceRosterEntry,
+    rowNumber: number,
+  ) {
+    const isPresent =
+      (marks[learner.learnerId]?.status ?? learner.status ?? "present") ===
+      "present";
+    return (
+      <tr
+        key={learner.learnerId}
+        style={{ borderBottom: "1px solid #e2e8f0" }}
+      >
+        <td
+          style={{
+            padding: "10px",
+            textAlign: "center",
+            color: "#475569",
+            borderRight: "1px solid #e2e8f0",
+          }}
+        >
+          {rowNumber}
+        </td>
+        <td
+          style={{
+            padding: "10px 14px",
+            borderRight: "2px solid #cbd5e1",
+            wordBreak: "break-word",
+          }}
+        >
+          <strong>{formatSurnameFirst(learner.fullName)}</strong>
+        </td>
+        {(week?.days ?? []).map((day) => {
+          const isActiveDay =
+            register !== null &&
+            activeDate === day.date &&
+            register.session.sessionDate === day.date;
+          const canOpen = !day.isFuture && !day.isNonSchool;
+          const checked = isActiveDay ? isPresent : false;
+          return (
+            <td
+              key={day.date}
+              style={{
+                padding: "10px 8px",
+                textAlign: "center",
+                borderRight: "1px solid #e2e8f0",
+                background: isActiveDay ? "#f8fafc" : undefined,
+              }}
+            >
+              {day.isNonSchool ? (
+                <span className="muted" title={day.nonSchoolTitle ?? undefined}>
+                  —
+                </span>
+              ) : (
+                <input
+                  type="checkbox"
+                  style={{
+                    width: "18px",
+                    height: "18px",
+                    cursor: canOpen ? "pointer" : "not-allowed",
+                  }}
+                  aria-label={`Present ${learner.fullName} on ${day.weekdayLabel} ${day.date}`}
+                  checked={checked}
+                  disabled={
+                    !canOpen ||
+                    (isActiveDay &&
+                      register !== null &&
+                      !register.session.isCorrectable)
                   }
-                  actions={
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => window.print()}
-                    >
-                      Print register
-                    </Button>
-                  }
+                  onChange={(event) => {
+                    if (!isActiveDay) {
+                      void openDay(day.date);
+                      return;
+                    }
+                    togglePresentCheckbox(
+                      learner.learnerId,
+                      event.target.checked,
+                    );
+                  }}
                 />
-                <CardBody className="stack stack--sm">
-                  <Alert variant="info">
-                    A teacher may correct today&rsquo;s register. Earlier dates
-                    need an administrator with report permission. Corrections
-                    are written to the school&rsquo;s audit trail.
-                  </Alert>
-                  {register.roster.length === 0 ? (
-                    <Alert variant="info">
-                      No learners are currently in this class, so there is
-                      nothing to mark.
-                    </Alert>
-                  ) : (
-                    <form className="stack" onSubmit={saveRegister}>
-                      <TextField
-                        label="Search learners"
-                        name="roster-search"
-                        type="search"
-                        placeholder="Name or registration number"
-                        value={rosterSearch}
-                        onChange={(event) =>
-                          setRosterSearch(event.target.value)
-                        }
-                      />
-                      <ul className="record-list">
-                        {register.roster
-                          .filter(
-                            (learner) =>
-                              rosterSearch.trim() === "" ||
-                              learner.fullName
-                                .toLowerCase()
-                                .includes(rosterSearch.toLowerCase()) ||
-                              learner.registrationNumber
-                                .toLowerCase()
-                                .includes(rosterSearch.toLowerCase()),
-                          )
-                          .map((learner) => {
-                            const current =
-                              marks[learner.learnerId]?.status ?? "present";
-                            return (
-                              <li key={learner.learnerId} className="record">
-                                <div className="record__main">
-                                  <p className="record__title">
-                                    {learner.fullName}
-                                  </p>
-                                  <p className="record__meta">
-                                    {learner.registrationNumber}
-                                  </p>
-                                  <fieldset className="stack--sm fieldset--plain">
-                                    <legend className="visually-hidden">
-                                      Attendance for {learner.fullName}
-                                    </legend>
-                                    <div className="cluster">
-                                      {ATTENDANCE_STATUSES.map((status) => {
-                                        const inputId = `attendance-${learner.learnerId}-${status}`;
-                                        return (
-                                          <span
-                                            key={status}
-                                            className="cluster"
-                                          >
-                                            <input
-                                              id={inputId}
-                                              type="radio"
-                                              name={`attendance-${learner.learnerId}`}
-                                              value={status}
-                                              checked={current === status}
-                                              disabled={
-                                                !register.session.isCorrectable
-                                              }
-                                              onChange={() =>
-                                                setStatus(
-                                                  learner.learnerId,
-                                                  status,
-                                                )
-                                              }
-                                            />
-                                            <label htmlFor={inputId}>
-                                              {ATTENDANCE_STATUS_LABELS[status]}
-                                            </label>
-                                          </span>
-                                        );
-                                      })}
-                                    </div>
-                                  </fieldset>
-                                  <div className="field">
-                                    <label
-                                      className="field__label"
-                                      htmlFor={`attendance-note-${learner.learnerId}`}
-                                    >
-                                      Note
-                                    </label>
-                                    <input
-                                      id={`attendance-note-${learner.learnerId}`}
-                                      className="field__input"
-                                      type="text"
-                                      maxLength={200}
-                                      disabled={!register.session.isCorrectable}
-                                      value={
-                                        marks[learner.learnerId]?.note ?? ""
-                                      }
-                                      onChange={(event) =>
-                                        setNote(
-                                          learner.learnerId,
-                                          event.target.value,
-                                        )
-                                      }
-                                    />
-                                  </div>
-                                </div>
-                              </li>
-                            );
-                          })}
-                      </ul>
-                      <div className="form-grid__actions">
-                        <Button
-                          type="submit"
-                          variant="primary"
-                          loading={saving}
-                          disabled={!register.session.isCorrectable}
-                        >
-                          {register.session.recordedCount > 0
-                            ? "Save corrections"
-                            : "Save register"}
-                        </Button>
-                      </div>
-                    </form>
-                  )}
-                </CardBody>
-              </Card>
-            ) : null}
-          </>
-        ) : null}
+              )}
+            </td>
+          );
+        })}
+      </tr>
+    );
+  }
 
-        {canViewReport ? (
-          <Card>
-            <CardHeader
-              title="Class report"
-              description="Attendance totals for one class over a date range. Percentage thresholds and repeated-absentee rules are not defined yet, so raw counts are shown."
-              actions={
-                report ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => window.print()}
-                  >
-                    Print report
-                  </Button>
-                ) : null
-              }
-            />
-            <CardBody>
-              <form className="stack" onSubmit={buildReport}>
-                <div className="form-grid">
-                  <SelectField
-                    label="Class"
-                    required
-                    value={classId}
-                    onChange={(event) => selectClass(event.target.value)}
-                    options={[
-                      { value: "", label: "Choose a class" },
-                      ...(classes ?? []).map((klass) => ({
-                        value: klass.id,
-                        label: klass.name,
-                      })),
-                    ]}
-                  />
-                  <div className="field">
-                    <label className="field__label" htmlFor="report-from">
-                      From
-                    </label>
-                    <input
-                      id="report-from"
-                      className="field__input"
-                      type="date"
-                      required
-                      max={today}
-                      value={reportFrom}
-                      onChange={(event) => setReportFrom(event.target.value)}
-                    />
-                  </div>
-                  <div className="field">
-                    <label className="field__label" htmlFor="report-to">
-                      To
-                    </label>
-                    <input
-                      id="report-to"
-                      className="field__input"
-                      type="date"
-                      required
-                      max={today}
-                      value={reportTo}
-                      onChange={(event) => setReportTo(event.target.value)}
-                    />
-                  </div>
-                </div>
-                <div className="cluster cluster--tight">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      setReportFrom(today);
-                      setReportTo(today);
-                    }}
-                  >
-                    Today
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      setReportFrom(startOfIsoWeek(today));
-                      setReportTo(today);
-                    }}
-                  >
-                    This week
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      setReportFrom(startOfIsoMonth(today));
-                      setReportTo(today);
-                    }}
-                  >
-                    This month
-                  </Button>
-                </div>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={!classId || reportLoading}
-                >
-                  Build report
-                </Button>
-              </form>
+  const days = week?.days ?? [];
+  const hasOther = unspecifiedList.length > 0 || weeklySummary.other > 0;
 
-              {reportError ? (
-                <Alert variant="error">{reportError}</Alert>
-              ) : null}
+  return (
+    <div className="dashboard-shell stack">
+      <PageHeader
+        title="Attendance"
+        description={
+          isTeacherOnly
+            ? "Check present learners for each day of the week and save. Holidays and midterms are closed."
+            : "Take and review class attendance. Holidays and midterms are closed."
+        }
+      />
 
-              {report ? (
-                <div className="stack">
-                  <p className="muted">
-                    {report.className} · {report.from} to {report.to} ·{" "}
-                    {report.sessionCount} register
-                    {report.sessionCount === 1 ? "" : "s"}
-                  </p>
-                  <ul className="record-list">
-                    {report.totals.map((total) => (
-                      <li key={total.status} className="record">
-                        <div className="record__main">
-                          <p className="record__title">
-                            {ATTENDANCE_STATUS_LABELS[total.status]}
-                          </p>
-                        </div>
-                        <div className="record__actions">
-                          <span className="badge badge--active">
-                            {total.count}
-                          </span>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                  {report.learners.length === 0 ? (
-                    <Alert variant="info">
-                      No learners are currently in this class.
-                    </Alert>
-                  ) : (
-                    <div className="stack stack--sm">
-                      <TextField
-                        label="Find a learner"
-                        name="report-learner-search"
-                        type="search"
-                        placeholder="Name or registration number"
-                        value={reportLearnerSearch}
-                        onChange={(event) =>
-                          setReportLearnerSearch(event.target.value)
-                        }
-                      />
-                      {/* A list rather than a wide table: on a phone the columns
-                          would scroll sideways, and each learner is one row of
-                          counts either way (docs/UI_UX_DOCUMENTATION.md 11). */}
-                      <ul className="record-list">
-                        {report.learners
-                          .filter(
-                            (learner) =>
-                              reportLearnerSearch.trim() === "" ||
-                              learner.fullName
-                                .toLowerCase()
-                                .includes(reportLearnerSearch.toLowerCase()) ||
-                              learner.registrationNumber
-                                .toLowerCase()
-                                .includes(reportLearnerSearch.toLowerCase()),
-                          )
-                          .map((learner) => (
-                            <li key={learner.learnerId} className="record">
-                              <div className="record__main">
-                                <p className="record__title">
-                                  {learner.fullName}
-                                </p>
-                                <p className="record__meta mono">
-                                  {learner.registrationNumber}
-                                </p>
-                                <ul className="cluster">
-                                  {ATTENDANCE_STATUSES.map((status) => (
-                                    <li key={status} className="badge">
-                                      {ATTENDANCE_STATUS_LABELS[status]}:{" "}
-                                      {learner[status]}
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                              <div className="record__actions">
-                                <Button
-                                  size="sm"
-                                  variant="secondary"
-                                  onClick={() =>
-                                    setSelectedReportLearnerId(
-                                      learner.learnerId,
-                                    )
-                                  }
-                                >
-                                  View learner
-                                </Button>
-                              </div>
-                            </li>
-                          ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              ) : null}
-            </CardBody>
-          </Card>
-        ) : null}
+      {error ? <Alert variant="error">{error}</Alert> : null}
+      {notice ? <Alert variant="success">{notice}</Alert> : null}
 
-        {selectedReportLearner ? (
-          <Card>
-            <CardHeader
-              title={`Individual attendance — ${selectedReportLearner.fullName}`}
-              description={`${selectedReportLearner.registrationNumber} · raw counts for the selected date range`}
-              actions={
+      {canTakeAttendance ? (
+        <Card>
+          <CardHeader
+            title={
+              activeClassName
+                ? `${activeClassName} — Attendance Register`
+                : "Attendance Register"
+            }
+            description={
+              week
+                ? `${weekNumber ? `Week ${weekNumber} · ` : ""}${week.weekStart} to ${week.weekEnd} · Times Open: ${week.timesOpen}`
+                : `${weekStart} to ${shiftIsoDate(weekStart, 4)}`
+            }
+            actions={
+              <div className="cluster cluster--tight">
                 <Button
                   size="sm"
-                  variant="ghost"
-                  onClick={() => setSelectedReportLearnerId("")}
+                  variant="secondary"
+                  onClick={() => goToWeek(shiftIsoDate(weekStart, -7))}
                 >
-                  Close
+                  Previous week
                 </Button>
-              }
-            />
-            <CardBody>
-              <ul className="cluster">
-                {ATTENDANCE_STATUSES.map((status) => (
-                  <li key={status} className="badge">
-                    {ATTENDANCE_STATUS_LABELS[status]}:{" "}
-                    {selectedReportLearner[status]}
-                  </li>
-                ))}
-              </ul>
-            </CardBody>
-          </Card>
-        ) : null}
-      </div>
-    </>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => goToWeek(startOfIsoWeek(today))}
+                >
+                  This week
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => goToWeek(shiftIsoDate(weekStart, 7))}
+                >
+                  Next week
+                </Button>
+              </div>
+            }
+          />
+          <CardBody className="stack">
+            <div className="form-grid">
+              <SelectField
+                label="Term"
+                value={termId}
+                onChange={(event) => handleSelectTerm(event.target.value)}
+                options={[
+                  { value: "", label: "Current / Default Term" },
+                  ...terms.map((term) => ({
+                    value: term.id,
+                    label: `${term.name} (${term.academicYearName})`,
+                  })),
+                ]}
+                hint="Your selected term is remembered for next time."
+              />
+
+              {!isTeacherOnly ? (
+                <SelectField
+                  label="Class"
+                  required
+                  value={classId}
+                  onChange={(event) => selectClass(event.target.value)}
+                  options={[
+                    { value: "", label: "Choose a class" },
+                    ...classes.map((klass) => ({
+                      value: klass.id,
+                      label: klass.isActive
+                        ? klass.name
+                        : `${klass.name} (inactive)`,
+                    })),
+                  ]}
+                />
+              ) : null}
+            </div>
+
+            {!classId ? (
+              <Alert variant="info">No assigned class found yet.</Alert>
+            ) : weekLoading && !week ? (
+              <p className="muted" role="status">
+                Loading register…
+              </p>
+            ) : !week ? (
+              <Alert variant="info">The register could not be loaded.</Alert>
+            ) : (
+              <form className="stack" onSubmit={saveRegister}>
+                <div
+                  className="table-wrap"
+                  style={{
+                    width: "100%",
+                    overflowX: "auto",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "8px",
+                  }}
+                >
+                  <table
+                    style={{
+                      width: "100%",
+                      minWidth: "680px",
+                      borderCollapse: "collapse",
+                      tableLayout: "fixed",
+                    }}
+                  >
+                    <thead>
+                      <tr
+                        style={{
+                          background: "#f8fafc",
+                          borderBottom: "2px solid #cbd5e1",
+                        }}
+                      >
+                        <th
+                          style={{
+                            width: "56px",
+                            padding: "12px 10px",
+                            textAlign: "center",
+                            borderRight: "1px solid #e2e8f0",
+                          }}
+                        >
+                          #
+                        </th>
+                        <th
+                          style={{
+                            width: "38%",
+                            padding: "12px 14px",
+                            textAlign: "left",
+                            borderRight: "2px solid #cbd5e1",
+                          }}
+                        >
+                          Name (Surname first)
+                        </th>
+                        {days.map((day) => {
+                          const isSelected = activeDate === day.date;
+                          const locked = day.isNonSchool || day.isFuture;
+                          return (
+                            <th
+                              key={day.date}
+                              style={{
+                                padding: "10px 8px",
+                                textAlign: "center",
+                                borderRight: "1px solid #e2e8f0",
+                                background: isSelected
+                                  ? "#eff6ff"
+                                  : day.isNonSchool
+                                    ? "#fef3c7"
+                                    : undefined,
+                              }}
+                            >
+                              <button
+                                type="button"
+                                disabled={locked}
+                                onClick={() => void openDay(day.date)}
+                                style={{
+                                  background: "none",
+                                  border: "none",
+                                  cursor: locked ? "not-allowed" : "pointer",
+                                  fontWeight: 700,
+                                  color: isSelected ? "#1d4ed8" : "inherit",
+                                  width: "100%",
+                                }}
+                                title={
+                                  day.isNonSchool
+                                    ? `${day.nonSchoolLabel ?? "Closed"}${day.nonSchoolTitle ? `: ${day.nonSchoolTitle}` : ""}`
+                                    : day.isFuture
+                                      ? "Future date"
+                                      : `Open register for ${day.date}`
+                                }
+                              >
+                                <div>{day.weekdayLabel}</div>
+                                <div
+                                  style={{
+                                    fontSize: "0.78rem",
+                                    fontWeight: 500,
+                                    color: isSelected
+                                      ? "#1d4ed8"
+                                      : "#64748b",
+                                  }}
+                                >
+                                  {day.date.slice(5)}
+                                </div>
+                                {day.isNonSchool ? (
+                                  <div
+                                    style={{
+                                      marginTop: "4px",
+                                      fontSize: "0.72rem",
+                                      fontWeight: 700,
+                                      color: "#92400e",
+                                    }}
+                                  >
+                                    {day.nonSchoolLabel}
+                                  </div>
+                                ) : null}
+                              </button>
+                            </th>
+                          );
+                        })}
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      <tr>
+                        <td
+                          colSpan={7}
+                          style={{
+                            padding: "8px 14px",
+                            background: "#f1f5f9",
+                            fontWeight: 700,
+                            fontSize: "0.85rem",
+                            letterSpacing: "0.03em",
+                            textTransform: "uppercase",
+                            color: "#334155",
+                            borderBottom: "1px solid #cbd5e1",
+                          }}
+                        >
+                          Boys ({boysList.length})
+                        </td>
+                      </tr>
+                      {boysList.map((learner, index) =>
+                        renderLearnerRow(learner, index + 1),
+                      )}
+
+                      <tr>
+                        <td
+                          colSpan={7}
+                          style={{
+                            padding: "8px 14px",
+                            background: "#f1f5f9",
+                            fontWeight: 700,
+                            fontSize: "0.85rem",
+                            letterSpacing: "0.03em",
+                            textTransform: "uppercase",
+                            color: "#334155",
+                            borderTop: "2px solid #94a3b8",
+                            borderBottom: "1px solid #cbd5e1",
+                          }}
+                        >
+                          Girls ({girlsList.length})
+                        </td>
+                      </tr>
+                      {girlsList.map((learner, index) =>
+                        renderLearnerRow(learner, boysList.length + index + 1),
+                      )}
+
+                      {unspecifiedList.length > 0 ? (
+                        <>
+                          <tr>
+                            <td
+                              colSpan={7}
+                              style={{
+                                padding: "8px 14px",
+                                background: "#f1f5f9",
+                                fontWeight: 700,
+                                fontSize: "0.85rem",
+                                letterSpacing: "0.03em",
+                                textTransform: "uppercase",
+                                color: "#334155",
+                                borderTop: "2px solid #94a3b8",
+                                borderBottom: "1px solid #cbd5e1",
+                              }}
+                            >
+                              Unspecified gender ({unspecifiedList.length})
+                            </td>
+                          </tr>
+                          {unspecifiedList.map((learner, index) =>
+                            renderLearnerRow(
+                              learner,
+                              boysList.length + girlsList.length + index + 1,
+                            ),
+                          )}
+                        </>
+                      ) : null}
+
+                      {activeRoster.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={7}
+                            style={{
+                              padding: "16px",
+                              textAlign: "center",
+                              color: "#64748b",
+                            }}
+                          >
+                            No learners are currently in this class.
+                          </td>
+                        </tr>
+                      ) : null}
+                    </tbody>
+
+                    <tfoot>
+                      <tr
+                        style={{
+                          borderTop: "2px solid #94a3b8",
+                          borderBottom: "1px solid #e2e8f0",
+                        }}
+                      >
+                        <td
+                          colSpan={2}
+                          style={{
+                            padding: "10px 14px",
+                            borderRight: "2px solid #cbd5e1",
+                          }}
+                        >
+                          <strong>Morning — Boys Present</strong>
+                        </td>
+                        {days.map((day) => (
+                          <td
+                            key={day.date}
+                            style={{
+                              padding: "10px 8px",
+                              textAlign: "center",
+                              borderRight: "1px solid #e2e8f0",
+                              color: day.isNonSchool ? "#92400e" : undefined,
+                            }}
+                          >
+                            <strong>
+                              {day.isNonSchool
+                                ? "—"
+                                : day.recordedCount > 0
+                                  ? day.presentBoys
+                                  : "—"}
+                            </strong>
+                          </td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td
+                          colSpan={2}
+                          style={{
+                            padding: "10px 14px",
+                            borderRight: "2px solid #cbd5e1",
+                          }}
+                        >
+                          <strong>Morning — Girls Present</strong>
+                        </td>
+                        {days.map((day) => (
+                          <td
+                            key={day.date}
+                            style={{
+                              padding: "10px 8px",
+                              textAlign: "center",
+                              borderRight: "1px solid #e2e8f0",
+                              color: day.isNonSchool ? "#92400e" : undefined,
+                            }}
+                          >
+                            <strong>
+                              {day.isNonSchool
+                                ? "—"
+                                : day.recordedCount > 0
+                                  ? day.presentGirls
+                                  : "—"}
+                            </strong>
+                          </td>
+                        ))}
+                      </tr>
+                      {hasOther ? (
+                        <tr>
+                          <td
+                            colSpan={2}
+                            style={{
+                              padding: "10px 14px",
+                              borderRight: "2px solid #cbd5e1",
+                            }}
+                          >
+                            <strong>Morning — Unspecified Present</strong>
+                          </td>
+                          {days.map((day) => (
+                            <td
+                              key={day.date}
+                              style={{
+                                padding: "10px 8px",
+                                textAlign: "center",
+                                borderRight: "1px solid #e2e8f0",
+                              }}
+                            >
+                              <strong>
+                                {day.isNonSchool
+                                  ? "—"
+                                  : day.recordedCount > 0
+                                    ? day.presentOther
+                                    : "—"}
+                              </strong>
+                            </td>
+                          ))}
+                        </tr>
+                      ) : null}
+                    </tfoot>
+                  </table>
+                </div>
+
+                <div
+                  style={{
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "8px",
+                    padding: "14px 18px",
+                    background: "#f8fafc",
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "12px",
+                  }}
+                >
+                  <div>
+                    <strong>Weekly Totals</strong>
+                    <div className="muted">
+                      Times Open: <strong>{week.timesOpen}</strong>{" "}
+                      <span>
+                        (school-wide, from term start through this week)
+                      </span>
+                    </div>
+                  </div>
+                  <div className="cluster">
+                    <span className="badge">Boys: {weeklySummary.boys}</span>
+                    <span className="badge">Girls: {weeklySummary.girls}</span>
+                    {hasOther ? (
+                      <span className="badge">
+                        Unspecified: {weeklySummary.other}
+                      </span>
+                    ) : null}
+                    <span className="badge badge--active">
+                      Total: {weeklySummary.total}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="form-grid__actions">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    loading={saving}
+                    disabled={
+                      !register ||
+                      !register.session.isCorrectable ||
+                      register.roster.length === 0
+                    }
+                  >
+                    {register && register.session.recordedCount > 0
+                      ? "Save corrections"
+                      : "Save register"}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </CardBody>
+        </Card>
+      ) : null}
+
+      {canViewReport ? (
+        <Card>
+          <CardHeader
+            title="Class report"
+            description="Attendance totals for one class over a date range."
+            actions={
+              report ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => window.print()}
+                >
+                  Print report
+                </Button>
+              ) : null
+            }
+          />
+          <CardBody>
+            <form className="stack" onSubmit={buildReport}>
+              <div className="form-grid">
+                <SelectField
+                  label="Class"
+                  required
+                  value={classId}
+                  onChange={(event) => selectClass(event.target.value)}
+                  options={[
+                    { value: "", label: "Choose a class" },
+                    ...classes.map((klass) => ({
+                      value: klass.id,
+                      label: klass.name,
+                    })),
+                  ]}
+                />
+                <div className="field">
+                  <label className="field__label" htmlFor="report-from">
+                    From
+                  </label>
+                  <input
+                    id="report-from"
+                    className="field__input"
+                    type="date"
+                    required
+                    max={today}
+                    value={reportFrom}
+                    onChange={(event) => setReportFrom(event.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label className="field__label" htmlFor="report-to">
+                    To
+                  </label>
+                  <input
+                    id="report-to"
+                    className="field__input"
+                    type="date"
+                    required
+                    max={today}
+                    value={reportTo}
+                    onChange={(event) => setReportTo(event.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="cluster cluster--tight">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setReportFrom(today);
+                    setReportTo(today);
+                  }}
+                >
+                  Today
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setReportFrom(startOfIsoWeek(today));
+                    setReportTo(today);
+                  }}
+                >
+                  This week
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setReportFrom(startOfIsoMonth(today));
+                    setReportTo(today);
+                  }}
+                >
+                  This month
+                </Button>
+              </div>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={!classId || reportLoading}
+              >
+                Build report
+              </Button>
+            </form>
+
+            {reportError ? <Alert variant="error">{reportError}</Alert> : null}
+
+            {report ? (
+              <div className="stack">
+                <p className="muted">
+                  {report.className} · {report.from} to {report.to} ·{" "}
+                  {report.sessionCount} register
+                  {report.sessionCount === 1 ? "" : "s"}
+                </p>
+                <ul className="record-list">
+                  {report.totals.map((total) => (
+                    <li key={total.status} className="record">
+                      <div className="record__main">
+                        <p className="record__title">
+                          {ATTENDANCE_STATUS_LABELS[total.status]}
+                        </p>
+                      </div>
+                      <div className="record__actions">
+                        <span className="badge badge--active">
+                          {total.count}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {report.learners.length > 0 ? (
+                  <div className="stack stack--sm">
+                    <input
+                      type="search"
+                      className="field__input"
+                      placeholder="Find a learner"
+                      value={reportLearnerSearch}
+                      onChange={(e) => setReportLearnerSearch(e.target.value)}
+                    />
+                    <ul className="record-list">
+                      {report.learners
+                        .filter(
+                          (learner) =>
+                            reportLearnerSearch.trim() === "" ||
+                            learner.fullName
+                              .toLowerCase()
+                              .includes(reportLearnerSearch.toLowerCase()) ||
+                            learner.registrationNumber
+                              .toLowerCase()
+                              .includes(reportLearnerSearch.toLowerCase()),
+                        )
+                        .map((learner) => (
+                          <li key={learner.learnerId} className="record">
+                            <div className="record__main">
+                              <p className="record__title">
+                                {learner.fullName}
+                              </p>
+                              <p className="record__meta mono">
+                                {learner.registrationNumber}
+                              </p>
+                              <ul className="cluster">
+                                {ATTENDANCE_STATUSES.map((status) => (
+                                  <li key={status} className="badge">
+                                    {ATTENDANCE_STATUS_LABELS[status]}:{" "}
+                                    {learner[status]}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                            <div className="record__actions">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() =>
+                                  setSelectedReportLearnerId(learner.learnerId)
+                                }
+                              >
+                                View learner
+                              </Button>
+                            </div>
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </CardBody>
+        </Card>
+      ) : null}
+
+      {selectedReportLearner ? (
+        <Card>
+          <CardHeader
+            title={`Individual attendance — ${selectedReportLearner.fullName}`}
+            description={`${selectedReportLearner.registrationNumber} · raw counts for the selected date range`}
+            actions={
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setSelectedReportLearnerId("")}
+              >
+                Close
+              </Button>
+            }
+          />
+          <CardBody>
+            <ul className="cluster">
+              {ATTENDANCE_STATUSES.map((status) => (
+                <li key={status} className="badge">
+                  {ATTENDANCE_STATUS_LABELS[status]}:{" "}
+                  {selectedReportLearner[status]}
+                </li>
+              ))}
+            </ul>
+          </CardBody>
+        </Card>
+      ) : null}
+    </div>
   );
 }

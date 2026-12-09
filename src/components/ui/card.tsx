@@ -4,12 +4,17 @@ import type { ReactNode } from "react";
 export function Card({
   children,
   className,
+  id,
 }: {
   readonly children: ReactNode;
   readonly className?: string;
+  readonly id?: string;
 }) {
   return (
-    <section className={["card", className ?? ""].filter(Boolean).join(" ")}>
+    <section
+      id={id}
+      className={["card", className ?? ""].filter(Boolean).join(" ")}
+    >
       {children}
     </section>
   );

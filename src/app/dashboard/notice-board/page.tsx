@@ -17,11 +17,20 @@ function NoticeBoardLoading() {
   );
 }
 
-export default function NoticeBoardPage() {
+export default async function NoticeBoardPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<{
+    tab?: string | string[] | undefined;
+  }>;
+}) {
+  const params = await searchParams;
+  const tab = Array.isArray(params.tab) ? params.tab[0] : params.tab;
+
   return (
     <main className="page" id="main">
       <Suspense fallback={<NoticeBoardLoading />}>
-        <NoticeBoardGate />
+        <NoticeBoardGate initialCategory={tab} />
       </Suspense>
     </main>
   );

@@ -20,6 +20,9 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * listing is an ordinary read on the caller's session client, and the
  * `attendance_sessions_select_scoped` policy filters on `can_access_class`. The
  * school id comes from the caller's own membership, never from the request.
+ *
+ * A session on a `HOLIDAY` or `MIDTERM` is refused with `non_school_day` by the
+ * server operation and again by the database policy (D-039).
  */
 
 const REASON_STATUS: Record<string, number> = {
@@ -27,6 +30,7 @@ const REASON_STATUS: Record<string, number> = {
   duplicate: 409,
   invalid: 400,
   closed_for_teacher: 409,
+  non_school_day: 409,
   other: 500,
 };
 
@@ -38,8 +42,6 @@ export async function GET(request: Request): Promise<NextResponse> {
     return json({ ok: false, error: access.message }, access.status);
   }
 
-  // Holding attendance.report is what allows correcting any past date, so it is
-  // checked rather than inferred from the role name.
   const canCorrectAnyDate = await hasSchoolPermission(
     supabase,
     access.schoolId,
@@ -60,6 +62,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     schoolId: access.schoolId,
     sessionDate: parsed.value.sessionDate,
     classId: parsed.value.classId,
+    termId: parsed.value.termId,
     canCorrectAnyDate,
     today,
   });
@@ -102,6 +105,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     schoolId: access.schoolId,
     classId: parsed.value.classId,
     subjectId: parsed.value.subjectId,
+    termId: parsed.value.termId,
     sessionDate: parsed.value.sessionDate,
     notes: parsed.value.notes,
     canCorrectAnyDate,
@@ -118,7 +122,6 @@ export async function POST(request: Request): Promise<NextResponse> {
   return json({ ok: true, session: result.session }, 201);
 }
 
-/** Whether the caller holds `permission` in their own school. Fails closed. */
 async function hasSchoolPermission(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   schoolId: string,

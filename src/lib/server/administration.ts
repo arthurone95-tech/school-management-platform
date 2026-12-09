@@ -1,4 +1,3 @@
-import { defaultTermsForYear } from "@/lib/academics/default-terms";
 import "server-only";
 
 import type {
@@ -13,21 +12,6 @@ import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
-/**
- * Trusted Phase 3 administration operations (D-029): the school profile,
- * academic years and terms, subjects, and staff assignments.
- *
- * Every read and write runs on the caller's *session* client, exactly like the
- * enrolment operations (D-018, D-028). The school id is resolved from the
- * caller's own membership before these are called, so Row Level Security — not
- * this module — is the enforcement boundary: a cross-school id simply matches no
- * row, and a caller without the required permission is refused by the policy.
- *
- * Membership *status* changes (suspend / restore / revoke) live in
- * `staff-members.ts` because listing members needs the server-only secret key to
- * resolve account emails.
- */
-
 export type FailureReason = "not_found" | "duplicate" | "invalid" | "other";
 
 export interface Failure {
@@ -36,7 +20,6 @@ export interface Failure {
   readonly message: string;
 }
 
-/** Maps a PostgreSQL error code onto a caller-facing reason. */
 function classify(error: unknown): "duplicate" | "invalid" | "other" {
   const code = (error as { code?: string } | null)?.code;
   switch (code) {
@@ -50,15 +33,6 @@ function classify(error: unknown): "duplicate" | "invalid" | "other" {
   }
 }
 
-// ---------------------------------------------------------------------------
-// School profile
-// ---------------------------------------------------------------------------
-
-/**
- * Legacy databases may still hold the removed `image` value until migration 20
- * is applied. Preserve a configured signature as a drawn signature; otherwise
- * use the stamp so the settings form always has a valid active mode.
- */
 function readSignOffMode(
   value: unknown,
   signatureUrl: string | null,
@@ -214,10 +188,6 @@ export async function updateSchoolProfile(options: {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Academic years and terms
-// ---------------------------------------------------------------------------
-
 interface TermRow {
   readonly id: string;
   readonly name: string;
@@ -230,6 +200,7 @@ interface TermRow {
   readonly exam_start: string | null;
   readonly exam_end: string | null;
 }
+
 interface AcademicYearRow {
   readonly id: string;
   readonly name: string;
@@ -273,7 +244,6 @@ function toAcademicYear(row: AcademicYearRow): AcademicYearSummary {
   };
 }
 
-/** Lists a school's academic years, newest first, each with its terms. */
 export async function listAcademicYears(
   supabase: ServerClient,
   schoolId: string,
@@ -316,18 +286,143 @@ function failureMessage(
   }
 }
 
+/** Adds whole days to an ISO `YYYY-MM-DD` date without local-time drift. */
+function addIsoDays(value: string, days: number): string {
+  const date = new Date(`${value}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** A date-only label used when the school leaves the academic-year name blank. */
+function defaultAcademicYearName(startsOn: string, endsOn: string): string {
+  return `${startsOn} to ${endsOn}`;
+}
+
+interface TermCalendarValues {
+  readonly startsOn: string;
+  readonly endsOn: string;
+  readonly vacationStart: string | null;
+  readonly vacationEnd: string | null;
+  readonly examStart: string | null;
+  readonly examEnd: string | null;
+}
+
+/**
+ * Enforces the calendar shape (D-040): exams stay inside the term, while
+ * vacation begins on the closing day or the day after.
+ */
+function termCalendarIssue(values: TermCalendarValues): string | null {
+  const { startsOn, endsOn, vacationStart, vacationEnd, examStart, examEnd } =
+    values;
+  if (endsOn < startsOn) {
+    return "The end date must be on or after the start date.";
+  }
+  if (examStart !== null && examStart < startsOn) {
+    return "The exam period cannot start before the term.";
+  }
+  if (examEnd !== null && examEnd > endsOn) {
+    return "The exam period cannot end after the term.";
+  }
+  if (examStart !== null && examEnd !== null && examEnd < examStart) {
+    return "The exam period end date must be on or after its start date.";
+  }
+  if (vacationStart !== null && vacationStart < endsOn) {
+    return "Vacation cannot start before the term ends. It begins on the term's closing day or the day after.";
+  }
+  if (vacationStart !== null && vacationStart > addIsoDays(endsOn, 1)) {
+    return "Vacation must begin on the term's closing day or the day after it ends.";
+  }
+  if (vacationEnd !== null && vacationEnd < (vacationStart ?? endsOn)) {
+    return "The vacation end date must be on or after its start date.";
+  }
+  return null;
+}
+
+interface SiblingTermRow {
+  readonly id: string;
+  readonly name: string;
+  readonly starts_on: string;
+  readonly ends_on: string;
+  readonly vacation_start: string | null;
+  readonly vacation_end: string | null;
+}
+
+function rangesOverlap(
+  aStart: string,
+  aEnd: string,
+  bStart: string,
+  bEnd: string,
+): boolean {
+  return aStart <= bEnd && bStart <= aEnd;
+}
+
+/**
+ * Rejects a term that runs into another term's vacation in the same year, and
+ * a vacation that runs into another term.
+ */
+async function termCalendarConflict(
+  supabase: ServerClient,
+  schoolId: string,
+  academicYearId: string,
+  values: TermCalendarValues,
+  excludeTermId?: string,
+): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("terms")
+    .select("id, name, starts_on, ends_on, vacation_start, vacation_end")
+    .eq("school_id", schoolId)
+    .eq("academic_year_id", academicYearId);
+
+  if (error || !data) {
+    return "The term calendar could not be checked. Please try again.";
+  }
+
+  for (const sibling of data as SiblingTermRow[]) {
+    if (excludeTermId !== undefined && sibling.id === excludeTermId) {
+      continue;
+    }
+    if (
+      sibling.vacation_start !== null &&
+      sibling.vacation_end !== null &&
+      rangesOverlap(
+        values.startsOn,
+        values.endsOn,
+        sibling.vacation_start,
+        sibling.vacation_end,
+      )
+    ) {
+      return `This term overlaps ${sibling.name}'s vacation (${sibling.vacation_start} to ${sibling.vacation_end}). Adjust the term dates or that vacation period.`;
+    }
+    if (
+      values.vacationStart !== null &&
+      values.vacationEnd !== null &&
+      rangesOverlap(
+        values.vacationStart,
+        values.vacationEnd,
+        sibling.starts_on,
+        sibling.ends_on,
+      )
+    ) {
+      return `This vacation overlaps ${sibling.name} (${sibling.starts_on} to ${sibling.ends_on}). Adjust the vacation or term dates.`;
+    }
+  }
+  return null;
+}
+
 export async function createAcademicYear(input: {
   readonly supabase: ServerClient;
   readonly schoolId: string;
-  readonly name: string;
+  readonly name?: string;
   readonly startsOn: string;
   readonly endsOn: string;
 }): Promise<AcademicYearResult> {
+  const name =
+    input.name ?? defaultAcademicYearName(input.startsOn, input.endsOn);
   const { data, error } = await input.supabase
     .from("academic_years")
     .insert({
       school_id: input.schoolId,
-      name: input.name,
+      name,
       starts_on: input.startsOn,
       ends_on: input.endsOn,
     })
@@ -341,22 +436,6 @@ export async function createAcademicYear(input: {
       reason,
       message: failureMessage(reason, "Academic year"),
     };
-  }
-
-  const year = (data as AcademicYearRow).id;
-  // Three terms are created automatically, always inside the year's own dates.
-  for (const def of defaultTermsForYear(input.startsOn, input.endsOn)) {
-    const created = await createTerm({
-      supabase: input.supabase,
-      schoolId: input.schoolId,
-      academicYearId: year,
-      name: def.name,
-      startsOn: def.startsOn,
-      endsOn: def.endsOn,
-    });
-    if (!created.ok) {
-      console.error("Default term could not be created", def.name, created.reason);
-    }
   }
 
   return {
@@ -377,16 +456,14 @@ export async function updateAcademicYear(input: {
 }): Promise<AcademicYearResult> {
   const { supabase, schoolId, academicYearId } = input;
 
-  // At most one current year per school (migration 0005). Clearing the previous
-  // current row first keeps the partial unique index satisfied.
-  if (input.isCurrent === true) {
-    const { error: clearError } = await supabase
+  if (input.isCurrent === true || input.status === "ACTIVE") {
+    const { error: clearCurrentError } = await supabase
       .from("academic_years")
       .update({ is_current: false })
       .eq("school_id", schoolId)
       .eq("is_current", true)
       .neq("id", academicYearId);
-    if (clearError) {
+    if (clearCurrentError) {
       return {
         ok: false,
         reason: "other",
@@ -395,15 +472,14 @@ export async function updateAcademicYear(input: {
     }
   }
 
-  // When activating, also set status to ACTIVE and deactivate other active years
   if (input.status === "ACTIVE") {
-    const { error: clearError } = await supabase
+    const { error: clearActiveError } = await supabase
       .from("academic_years")
       .update({ status: "UPCOMING", is_active: false })
       .eq("school_id", schoolId)
       .eq("status", "ACTIVE")
       .neq("id", academicYearId);
-    if (clearError) {
+    if (clearActiveError) {
       return {
         ok: false,
         reason: "other",
@@ -420,6 +496,10 @@ export async function updateAcademicYear(input: {
   if (input.status !== undefined) {
     patch.status = input.status;
     patch.is_active = input.status === "ACTIVE";
+    if (input.status === "ACTIVE") patch.is_current = true;
+    if (input.status === "CLOSED" || input.status === "UPCOMING") {
+      patch.is_current = false;
+    }
   }
 
   const { data, error } = await supabase
@@ -470,6 +550,28 @@ export async function createTerm(input: {
   readonly examStart?: string | null;
   readonly examEnd?: string | null;
 }): Promise<TermResult> {
+  const calendar: TermCalendarValues = {
+    startsOn: input.startsOn,
+    endsOn: input.endsOn,
+    vacationStart: input.vacationStart ?? null,
+    vacationEnd: input.vacationEnd ?? null,
+    examStart: input.examStart ?? null,
+    examEnd: input.examEnd ?? null,
+  };
+  const calendarIssue = termCalendarIssue(calendar);
+  if (calendarIssue !== null) {
+    return { ok: false, reason: "invalid", message: calendarIssue };
+  }
+  const conflict = await termCalendarConflict(
+    input.supabase,
+    input.schoolId,
+    input.academicYearId,
+    calendar,
+  );
+  if (conflict !== null) {
+    return { ok: false, reason: "invalid", message: conflict };
+  }
+
   const { data, error } = await input.supabase
     .from("terms")
     .insert({
@@ -478,10 +580,10 @@ export async function createTerm(input: {
       name: input.name,
       starts_on: input.startsOn,
       ends_on: input.endsOn,
-      vacation_start: input.vacationStart ?? null,
-      vacation_end: input.vacationEnd ?? null,
-      exam_start: input.examStart ?? null,
-      exam_end: input.examEnd ?? null,
+      vacation_start: calendar.vacationStart,
+      vacation_end: calendar.vacationEnd,
+      exam_start: calendar.examStart,
+      exam_end: calendar.examEnd,
     })
     .select(
       "id, name, starts_on, ends_on, is_current, status, vacation_start, vacation_end, exam_start, exam_end",
@@ -511,15 +613,84 @@ export async function updateTerm(input: {
 }): Promise<TermResult> {
   const { supabase, schoolId, termId } = input;
 
-  // At most one current term per school. Clear previous first.
-  if (input.isCurrent === true) {
-    const { error: clearError } = await supabase
+  const { data: current, error: currentError } = await supabase
+    .from("terms")
+    .select(
+      "academic_year_id, starts_on, ends_on, vacation_start, vacation_end, exam_start, exam_end",
+    )
+    .eq("id", termId)
+    .eq("school_id", schoolId)
+    .maybeSingle();
+
+  if (currentError) {
+    return {
+      ok: false,
+      reason: "other",
+      message: "The term could not be updated.",
+    };
+  }
+  if (!current) {
+    return {
+      ok: false,
+      reason: "not_found",
+      message: failureMessage("not_found", "Term"),
+    };
+  }
+
+  const calendar: TermCalendarValues = {
+    startsOn: input.startsOn ?? (current.starts_on as string),
+    endsOn: input.endsOn ?? (current.ends_on as string),
+    vacationStart:
+      input.vacationStart !== undefined
+        ? input.vacationStart
+        : (current.vacation_start as string | null),
+    vacationEnd:
+      input.vacationEnd !== undefined
+        ? input.vacationEnd
+        : (current.vacation_end as string | null),
+    examStart:
+      input.examStart !== undefined
+        ? input.examStart
+        : (current.exam_start as string | null),
+    examEnd:
+      input.examEnd !== undefined
+        ? input.examEnd
+        : (current.exam_end as string | null),
+  };
+
+  const calendarChanged =
+    input.startsOn !== undefined ||
+    input.endsOn !== undefined ||
+    input.vacationStart !== undefined ||
+    input.vacationEnd !== undefined ||
+    input.examStart !== undefined ||
+    input.examEnd !== undefined;
+
+  if (calendarChanged) {
+    const calendarIssue = termCalendarIssue(calendar);
+    if (calendarIssue !== null) {
+      return { ok: false, reason: "invalid", message: calendarIssue };
+    }
+    const conflict = await termCalendarConflict(
+      supabase,
+      schoolId,
+      current.academic_year_id as string,
+      calendar,
+      termId,
+    );
+    if (conflict !== null) {
+      return { ok: false, reason: "invalid", message: conflict };
+    }
+  }
+
+  if (input.isCurrent === true || input.status === "ACTIVE") {
+    const { error: clearCurrentError } = await supabase
       .from("terms")
       .update({ is_current: false })
       .eq("school_id", schoolId)
       .eq("is_current", true)
       .neq("id", termId);
-    if (clearError) {
+    if (clearCurrentError) {
       return {
         ok: false,
         reason: "other",
@@ -528,15 +699,14 @@ export async function updateTerm(input: {
     }
   }
 
-  // When activating, deactivate other active terms
   if (input.status === "ACTIVE") {
-    const { error: clearError } = await supabase
+    const { error: clearActiveError } = await supabase
       .from("terms")
       .update({ status: "UPCOMING", is_current: false })
       .eq("school_id", schoolId)
       .eq("status", "ACTIVE")
       .neq("id", termId);
-    if (clearError) {
+    if (clearActiveError) {
       return {
         ok: false,
         reason: "other",
@@ -553,7 +723,9 @@ export async function updateTerm(input: {
   if (input.status !== undefined) {
     patch.status = input.status;
     if (input.status === "ACTIVE") patch.is_current = true;
-    if (input.status === "CLOSED") patch.is_current = false;
+    if (input.status === "CLOSED" || input.status === "UPCOMING") {
+      patch.is_current = false;
+    }
   }
   if (input.vacationStart !== undefined)
     patch.vacation_start = input.vacationStart;
@@ -572,6 +744,14 @@ export async function updateTerm(input: {
     .maybeSingle();
 
   if (error) {
+    if (error.code === "23505" && input.name === undefined) {
+      return {
+        ok: false,
+        reason: "duplicate",
+        message:
+          "Could not activate this term due to an active-term state conflict. Please try again.",
+      };
+    }
     const reason = classify(error);
     return { ok: false, reason, message: failureMessage(reason, "Term") };
   }
@@ -585,14 +765,6 @@ export async function updateTerm(input: {
   return { ok: true, term: toTerm(data as TermRow) };
 }
 
-// ---------------------------------------------------------------------------
-// Closed-period lock check
-// ---------------------------------------------------------------------------
-
-/**
- * Returns true when the given term is CLOSED, meaning no mutations should be
- * allowed on assessment results or attendance for that period.
- */
 export async function isTermClosed(
   supabase: ServerClient,
   schoolId: string,
@@ -611,9 +783,6 @@ export async function isTermClosed(
   return data?.status === "CLOSED";
 }
 
-/**
- * Returns true when the given academic year is CLOSED.
- */
 export async function isAcademicYearClosed(
   supabase: ServerClient,
   schoolId: string,
@@ -631,10 +800,6 @@ export async function isAcademicYearClosed(
 
   return data?.status === "CLOSED";
 }
-
-// ---------------------------------------------------------------------------
-// Subjects
-// ---------------------------------------------------------------------------
 
 interface SubjectRow {
   readonly id: string;
@@ -828,7 +993,6 @@ export async function deleteAssessmentComponent(input: {
   };
 }
 
-/** Assessment component view types. */
 export interface AssessmentComponentSummary {
   readonly id: string;
   readonly schoolId: string;
@@ -919,10 +1083,6 @@ export async function updateSubject(input: {
   return { ok: true, subject: toSubject(data as SubjectRow) };
 }
 
-// ---------------------------------------------------------------------------
-// Staff assignments
-// ---------------------------------------------------------------------------
-
 interface AssignmentRow {
   readonly id: string;
   readonly membership_id: string;
@@ -930,7 +1090,6 @@ interface AssignmentRow {
   readonly subject_id: string | null;
 }
 
-/** Raw assignments for a school; names are joined by the members operation. */
 export async function listAssignmentRows(
   supabase: ServerClient,
   schoolId: string,
@@ -1018,5 +1177,4 @@ export async function deleteAssignment(input: {
   return { ok: true };
 }
 
-/** Exposed for the members operation to reuse the view shape. */
 export type { StaffAssignmentSummary };

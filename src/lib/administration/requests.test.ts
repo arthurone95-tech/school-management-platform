@@ -56,6 +56,16 @@ describe("parseAcademicYearCreateInput", () => {
     expect(result.ok).toBe(true);
   });
 
+  it("accepts a year with no name", () => {
+    const result = parseAcademicYearCreateInput({
+      startsOn: valid.startsOn,
+      endsOn: valid.endsOn,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.name).toBeUndefined();
+  });
+
   it("requires both dates in ISO form", () => {
     expect(parseAcademicYearCreateInput({ ...valid, startsOn: "" }).ok).toBe(
       false,
@@ -141,6 +151,57 @@ describe("parseTermCreateInput", () => {
         ...valid,
         startsOn: "2026-09-10",
         endsOn: "2026-09-01",
+      }).ok,
+    ).toBe(false);
+  });
+
+  it("keeps exams inside the term", () => {
+    expect(
+      parseTermCreateInput({
+        ...valid,
+        examStart: "2026-08-20",
+        examEnd: "2026-09-05",
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseTermCreateInput({
+        ...valid,
+        examStart: "2026-09-10",
+        examEnd: "2026-12-20",
+      }).ok,
+    ).toBe(false);
+  });
+
+  it("accepts vacation on the closing day or the day after", () => {
+    expect(
+      parseTermCreateInput({
+        ...valid,
+        vacationStart: "2026-12-15",
+        vacationEnd: "2026-12-31",
+      }).ok,
+    ).toBe(true);
+    expect(
+      parseTermCreateInput({
+        ...valid,
+        vacationStart: "2026-12-16",
+        vacationEnd: "2026-12-31",
+      }).ok,
+    ).toBe(true);
+  });
+
+  it("rejects vacation inside the term or later than the day after", () => {
+    expect(
+      parseTermCreateInput({
+        ...valid,
+        vacationStart: "2026-12-01",
+        vacationEnd: "2026-12-20",
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseTermCreateInput({
+        ...valid,
+        vacationStart: "2026-12-17",
+        vacationEnd: "2026-12-31",
       }).ok,
     ).toBe(false);
   });

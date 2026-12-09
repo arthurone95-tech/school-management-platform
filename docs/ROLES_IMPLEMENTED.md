@@ -21,10 +21,12 @@ There is no `headmaster` role in code. The approved school-level administrator r
 - See the total number of registered students
 - See the total number of teachers and staff
 - Male, female and other student counts
-- Active and inactive student counts
+- Active, inactive and not-placed student counts
 - Enrolment by class
-- Upcoming school events
-- Upcoming examinations and assessments
+- A Notice Board preview of upcoming events, announcements and news, with a
+  direct link to the full board
+- The active or next examination window
+- Today's attendance register completion
 - Shortcuts to frequent functions (quick actions)
 
 ### B. Student Management
@@ -70,8 +72,8 @@ There is no `headmaster` role in code. The approved school-level administrator r
 
 ### E2. Examination Management (internal examinations)
 
-- Create exam schedules
-- Set exam dates
+- Set the term's examination dates (the timetable follows them automatically)
+- Add exam timetable slots
 - Assign subjects
 - Assign venues/rooms
 - Assign exam supervisors

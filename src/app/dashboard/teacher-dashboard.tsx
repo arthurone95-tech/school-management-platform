@@ -8,7 +8,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StatCard, StatGrid } from "@/components/ui/stat";
 import {
   BookOpen,
-  ClipboardCheck,
   ClipboardList,
   GraduationCap,
 } from "lucide-react";
@@ -215,13 +214,6 @@ export function TeacherDashboard({
           )}
         </CardBody>
       </Card>
-
-      <div className="quick-actions">
-        <Link href="/dashboard/results" className="quick-action">
-          <ClipboardCheck className="quick-action__icon" />
-          <span className="quick-action__label">Enter marks</span>
-        </Link>
-      </div>
     </div>
   );
 }

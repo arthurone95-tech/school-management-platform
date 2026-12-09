@@ -6,11 +6,16 @@
  *
  * Least privilege note: a teacher sees the classes they are assigned to and
  * their own subjects within them. No learner personal data other than the
- * learner's id, registration number and name (needed to mark a register) is
- * exposed anywhere in these types.
+ * learner's id, registration number, name and gender (needed to mark and
+ * organize a register) is exposed anywhere in these types.
  */
 
 export type AttendanceStatus = "present" | "absent" | "late" | "excused";
+
+export type LearnerGender = "male" | "female" | "other" | null;
+
+/** The non-school kinds the calendar can hold (docs/DECISIONS.md D-039). */
+export type NonSchoolKind = "holiday" | "midterm";
 
 export interface AttendanceClassOption {
   readonly id: string;
@@ -24,12 +29,24 @@ export interface AttendanceSubjectOption {
   readonly code: string | null;
 }
 
+export interface AttendanceTermOption {
+  readonly id: string;
+  readonly name: string;
+  readonly academicYearName: string;
+  readonly startsOn: string;
+  readonly endsOn: string;
+  readonly status: string;
+  readonly isCurrent: boolean;
+}
+
 export interface AttendanceSessionSummary {
   readonly id: string;
   readonly classId: string;
   readonly className: string;
   readonly subjectId: string | null;
   readonly subjectName: string | null;
+  readonly termId: string | null;
+  readonly termName: string | null;
   readonly sessionDate: string;
   readonly notes: string | null;
   readonly recordedCount: number;
@@ -41,6 +58,7 @@ export interface AttendanceRosterEntry {
   readonly learnerId: string;
   readonly registrationNumber: string;
   readonly fullName: string;
+  readonly gender?: LearnerGender;
   /** Null until the register is submitted for this learner. */
   readonly status: AttendanceStatus | null;
   readonly note: string | null;
@@ -49,6 +67,46 @@ export interface AttendanceRosterEntry {
 export interface AttendanceSessionDetail {
   readonly session: AttendanceSessionSummary;
   readonly roster: readonly AttendanceRosterEntry[];
+}
+
+/** One weekday column of a register week. */
+export interface AttendanceWeekDay {
+  readonly date: string;
+  readonly weekdayLabel: string;
+  readonly isNonSchool: boolean;
+  readonly nonSchoolKind: NonSchoolKind | null;
+  /** "Holiday" or "Midterm" when the day is closed. */
+  readonly nonSchoolLabel: string | null;
+  /** The calendar event's own title, shown as a hint. */
+  readonly nonSchoolTitle: string | null;
+  readonly isFuture: boolean;
+  /** The register session for this class/day, once one has been opened. */
+  readonly sessionId: string | null;
+  /** How many attendance records the session holds; 0 means never saved. */
+  readonly recordedCount: number;
+  readonly presentBoys: number;
+  readonly presentGirls: number;
+  /** Learners whose gender is "other" or missing. Normally zero. */
+  readonly presentOther: number;
+  readonly presentTotal: number;
+}
+
+/**
+ * A school week of one class's register. `timesOpen` is school-wide and
+ * cumulative from the start of the term, excluding non-school days.
+ */
+export interface AttendanceWeek {
+  readonly classId: string;
+  readonly className: string;
+  readonly termId: string | null;
+  readonly termName: string | null;
+  readonly termStartsOn: string | null;
+  readonly termEndsOn: string | null;
+  readonly weekStart: string;
+  readonly weekEnd: string;
+  readonly today: string;
+  readonly days: readonly AttendanceWeekDay[];
+  readonly timesOpen: number;
 }
 
 export interface AttendanceStatusCount {

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -9,20 +9,31 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SelectField, TextField } from "@/components/ui/form";
-import type { AssessmentSummary } from "@/lib/academics/types";
-import { utcToday } from "@/lib/dates";
 
-const NETWORK_MESSAGE = "We could not reach the server. Check your connection and try again.";
+const NETWORK_MESSAGE =
+  "We could not reach the server. Check your connection and try again.";
+
+const TERM_CHOICES = ["First Term", "Second Term", "Third Term"] as const;
 
 const EVENT_TYPES = [
   "GENERAL",
   "HOLIDAY",
-  "EXAM",
+  "MIDTERM",
   "MEETING",
   "SPORTS",
   "CULTURAL",
   "OTHER",
 ] as const;
+
+const EVENT_TYPE_LABELS: Readonly<Record<string, string>> = {
+  GENERAL: "General",
+  HOLIDAY: "Holiday",
+  MIDTERM: "Midterm",
+  MEETING: "Meeting",
+  SPORTS: "Sports",
+  CULTURAL: "Cultural",
+  OTHER: "Other",
+};
 
 interface TermSummary {
   readonly id: string;
@@ -61,6 +72,7 @@ interface AcademicEvent {
 
 interface ExamSchedule {
   readonly id: string;
+  readonly termId: string;
   readonly name: string;
   readonly startsOn: string;
   readonly endsOn: string;
@@ -87,7 +99,8 @@ interface StaffOption {
   }[];
 }
 
-type PostResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
+type PostResult =
+  { readonly ok: true } | { readonly ok: false; readonly message: string };
 
 async function postJson(url: string, body: unknown): Promise<PostResult> {
   let response: Response;
@@ -105,7 +118,10 @@ async function postJson(url: string, body: unknown): Promise<PostResult> {
     readonly error?: string;
   };
   if (!response.ok || payload.ok !== true) {
-    return { ok: false, message: payload.error ?? "The change could not be saved." };
+    return {
+      ok: false,
+      message: payload.error ?? "The change could not be saved.",
+    };
   }
   return { ok: true };
 }
@@ -120,11 +136,18 @@ async function getJson<T>(
   } catch {
     return { ok: false, message: NETWORK_MESSAGE };
   }
-  const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  const payload = (await response.json().catch(() => ({}))) as Record<
+    string,
+    unknown
+  >;
   const value = pick(payload);
   if (!response.ok || payload["ok"] !== true || value === null) {
     const error = payload["error"];
-    return { ok: false, message: typeof error === "string" ? error : "The data could not be loaded." };
+    return {
+      ok: false,
+      message:
+        typeof error === "string" ? error : "The data could not be loaded.",
+    };
   }
   return { ok: true, value };
 }
@@ -132,15 +155,12 @@ async function getJson<T>(
 export function AcademicsClient({
   canReadAcademic,
   canManageAcademic,
-  canExportReport,
 }: {
   readonly canReadAcademic: boolean;
   readonly canManageAcademic: boolean;
-  readonly canExportReport: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  // The tab is held in the URL so the sidebar shortcut can open it directly.
   const tab = searchParams.get("tab") === "exams" ? "exams" : "years";
 
   function selectTab(next: "years" | "exams") {
@@ -162,21 +182,29 @@ export function AcademicsClient({
       <div className="stack stack--sm">
         <PageHeader
           title="Academics"
-          description="Manage academic years, terms, calendar events, and examination schedules."
+          description="Manage academic years, terms, school calendar events and examination timetables."
         />
       </div>
 
       <div className="cluster cluster--tight">
         <button
           type="button"
-          className={tab === "years" ? "btn btn--primary btn--sm" : "btn btn--secondary btn--sm"}
+          className={
+            tab === "years"
+              ? "btn btn--primary btn--sm"
+              : "btn btn--secondary btn--sm"
+          }
           onClick={() => selectTab("years")}
         >
-          Academic Years &amp; Terms
+          Academic Years & Terms
         </button>
         <button
           type="button"
-          className={tab === "exams" ? "btn btn--primary btn--sm" : "btn btn--secondary btn--sm"}
+          className={
+            tab === "exams"
+              ? "btn btn--primary btn--sm"
+              : "btn btn--secondary btn--sm"
+          }
           onClick={() => selectTab("exams")}
         >
           Examinations
@@ -184,12 +212,14 @@ export function AcademicsClient({
       </div>
 
       {tab === "years" ? (
-        <AcademicYearsTab canRead={canReadAcademic} canManage={canManageAcademic} />
+        <AcademicYearsTab
+          canRead={canReadAcademic}
+          canManage={canManageAcademic}
+        />
       ) : (
         <ExaminationsTab
           canRead={canReadAcademic}
           canManage={canManageAcademic}
-          canExportReport={canExportReport}
         />
       )}
     </div>
@@ -215,21 +245,26 @@ function AcademicYearsTab({
   const [yearName, setYearName] = useState("");
   const [yearStart, setYearStart] = useState("");
   const [yearEnd, setYearEnd] = useState("");
-  const [creating, setCreating] = useState(false);
+  const [creatingYear, setCreatingYear] = useState(false);
+
   const [editingYearId, setEditingYearId] = useState<string | null>(null);
   const [editYearName, setEditYearName] = useState("");
   const [editYearStart, setEditYearStart] = useState("");
   const [editYearEnd, setEditYearEnd] = useState("");
-  const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Track which exact button action is loading so other buttons stay idle.
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const [termYearId, setTermYearId] = useState("");
-  const [termName, setTermName] = useState("");
+  const [termName, setTermName] = useState<string>("First Term");
   const [termStart, setTermStart] = useState("");
   const [termEnd, setTermEnd] = useState("");
   const [termVacationStart, setTermVacationStart] = useState("");
   const [termVacationEnd, setTermVacationEnd] = useState("");
   const [termExamStart, setTermExamStart] = useState("");
   const [termExamEnd, setTermExamEnd] = useState("");
+  const [creatingTerm, setCreatingTerm] = useState(false);
+
   const [editingTermId, setEditingTermId] = useState<string | null>(null);
   const [editTermName, setEditTermName] = useState("");
   const [editTermStart, setEditTermStart] = useState("");
@@ -252,8 +287,23 @@ function AcademicYearsTab({
     year.terms.map((term) => ({ ...term, yearName: year.name })),
   );
 
+  const termAdditionalOptions = (() => {
+    if (TERM_CHOICES.includes(editTermName as (typeof TERM_CHOICES)[number])) {
+      return [
+        {
+          value: editTermName,
+          label: editTermName,
+        },
+      ];
+    }
+    return [];
+  })();
+
   async function refreshYears(): Promise<void> {
-    const result = await getJson("/api/staff/academic-years", (p) => (p["academicYears"] as AcademicYear[]) ?? null);
+    const result = await getJson(
+      "/api/staff/academic-years",
+      (p) => (p["academicYears"] as AcademicYear[]) ?? null,
+    );
     if (result.ok) {
       setYears(result.value);
     } else {
@@ -262,7 +312,10 @@ function AcademicYearsTab({
   }
 
   async function refreshEvents(): Promise<void> {
-    const result = await getJson("/api/staff/academic-events", (p) => (p["events"] as AcademicEvent[]) ?? null);
+    const result = await getJson(
+      "/api/staff/academic-events",
+      (p) => (p["events"] as AcademicEvent[]) ?? null,
+    );
     if (result.ok) {
       setEvents(result.value);
     } else {
@@ -274,8 +327,14 @@ function AcademicYearsTab({
     if (!canRead) return;
     void (async () => {
       const [yearsResult, eventsResult] = await Promise.all([
-        getJson("/api/staff/academic-years", (p) => (p["academicYears"] as AcademicYear[]) ?? null),
-        getJson("/api/staff/academic-events", (p) => (p["events"] as AcademicEvent[]) ?? null),
+        getJson(
+          "/api/staff/academic-years",
+          (p) => (p["academicYears"] as AcademicYear[]) ?? null,
+        ),
+        getJson(
+          "/api/staff/academic-events",
+          (p) => (p["events"] as AcademicEvent[]) ?? null,
+        ),
       ]);
       if (yearsResult.ok) {
         setYears(yearsResult.value);
@@ -313,18 +372,21 @@ function AcademicYearsTab({
     if (!canManage) return;
     setError(null);
     setNotice(null);
-    setCreating(true);
-    const result = await postJson("/api/staff/academic-years", {
-      name: yearName,
+    setCreatingYear(true);
+    const payload: Record<string, unknown> = {
       startsOn: yearStart,
       endsOn: yearEnd,
-    });
-    setCreating(false);
+    };
+    if (yearName.trim().length > 0) payload.name = yearName.trim();
+    const result = await postJson("/api/staff/academic-years", payload);
+    setCreatingYear(false);
     if (!result.ok) {
       setError(result.message);
       return;
     }
-    setNotice("Academic year created.");
+    setNotice(
+      "Academic year created. You can now add your terms below and activate the current year and term.",
+    );
     setYearName("");
     setYearStart("");
     setYearEnd("");
@@ -335,14 +397,15 @@ function AcademicYearsTab({
     if (!canManage) return;
     setError(null);
     setNotice(null);
-    setBusyId(yearId);
+    const key = `year-save-${yearId}`;
+    setBusyKey(key);
     const result = await postJson("/api/staff/academic-years/update", {
       academicYearId: yearId,
-      name: editYearName,
+      ...(editYearName.trim().length > 0 ? { name: editYearName.trim() } : {}),
       startsOn: editYearStart,
       endsOn: editYearEnd,
     });
-    setBusyId(null);
+    setBusyKey(null);
     if (!result.ok) {
       setError(result.message);
       return;
@@ -352,22 +415,32 @@ function AcademicYearsTab({
     await refreshYears();
   }
 
-  async function setYearStatus(yearId: string, status: "ACTIVE" | "CLOSED") {
+  async function setYearStatus(
+    yearId: string,
+    status: "UPCOMING" | "ACTIVE" | "CLOSED",
+  ) {
     if (!canManage) return;
     setError(null);
     setNotice(null);
-    setBusyId(yearId);
+    const key = `year-${status.toLowerCase()}-${yearId}`;
+    setBusyKey(key);
     const result = await postJson("/api/staff/academic-years/update", {
       academicYearId: yearId,
       status,
-      ...(status === "ACTIVE" ? { isCurrent: true } : {}),
+      isCurrent: status === "ACTIVE",
     });
-    setBusyId(null);
+    setBusyKey(null);
     if (!result.ok) {
       setError(result.message);
       return;
     }
-    setNotice(status === "ACTIVE" ? "Academic year activated." : "Academic year closed.");
+    setNotice(
+      status === "ACTIVE"
+        ? "Academic year activated."
+        : status === "UPCOMING"
+          ? "Academic year deactivated."
+          : "Academic year closed.",
+    );
     await refreshYears();
   }
 
@@ -376,6 +449,7 @@ function AcademicYearsTab({
     if (!canManage || !termYearId) return;
     setError(null);
     setNotice(null);
+    setCreatingTerm(true);
     const result = await postJson("/api/staff/terms", {
       academicYearId: termYearId,
       name: termName,
@@ -386,12 +460,12 @@ function AcademicYearsTab({
       examStart: termExamStart || null,
       examEnd: termExamEnd || null,
     });
+    setCreatingTerm(false);
     if (!result.ok) {
       setError(result.message);
       return;
     }
-    setNotice("Term created.");
-    setTermName("");
+    setNotice(`${termName} created.`);
     setTermStart("");
     setTermEnd("");
     setTermVacationStart("");
@@ -405,7 +479,8 @@ function AcademicYearsTab({
     if (!canManage) return;
     setError(null);
     setNotice(null);
-    setBusyId(termId);
+    const key = `term-save-${termId}`;
+    setBusyKey(key);
     const result = await postJson("/api/staff/terms/update", {
       termId,
       name: editTermName,
@@ -416,7 +491,7 @@ function AcademicYearsTab({
       examStart: editExamStart || null,
       examEnd: editExamEnd || null,
     });
-    setBusyId(null);
+    setBusyKey(null);
     if (!result.ok) {
       setError(result.message);
       return;
@@ -426,22 +501,32 @@ function AcademicYearsTab({
     await refreshYears();
   }
 
-  async function setTermStatus(termId: string, status: "ACTIVE" | "CLOSED") {
+  async function setTermStatus(
+    termId: string,
+    status: "UPCOMING" | "ACTIVE" | "CLOSED",
+  ) {
     if (!canManage) return;
     setError(null);
     setNotice(null);
-    setBusyId(termId);
+    const key = `term-${status.toLowerCase()}-${termId}`;
+    setBusyKey(key);
     const result = await postJson("/api/staff/academics/status", {
       entityType: "term",
       id: termId,
       status,
     });
-    setBusyId(null);
+    setBusyKey(null);
     if (!result.ok) {
       setError(result.message);
       return;
     }
-    setNotice(status === "ACTIVE" ? "Term activated." : "Term closed.");
+    setNotice(
+      status === "ACTIVE"
+        ? "Term activated."
+        : status === "UPCOMING"
+          ? "Term deactivated."
+          : "Term closed.",
+    );
     await refreshYears();
   }
 
@@ -476,12 +561,13 @@ function AcademicYearsTab({
     if (!canManage) return;
     setError(null);
     setNotice(null);
-    setBusyId(eventId);
+    const key = `event-delete-${eventId}`;
+    setBusyKey(key);
     const result = await postJson("/api/staff/academic-events/update", {
       eventId,
       action: "delete",
     });
-    setBusyId(null);
+    setBusyKey(null);
     if (!result.ok) {
       setError(result.message);
       return;
@@ -491,10 +577,15 @@ function AcademicYearsTab({
   }
 
   if (!canRead) {
-    return <Alert variant="warning">You do not have permission to view academic data.</Alert>;
+    return (
+      <Alert variant="warning">
+        You do not have permission to view academic data.
+      </Alert>
+    );
   }
 
-  const visibleYears = showHistory ? years : (years ?? []).filter((year) => year.status !== "CLOSED");
+  const activeYears = (years ?? []).filter((year) => year.status !== "CLOSED");
+  const closedYears = (years ?? []).filter((year) => year.status === "CLOSED");
 
   return (
     <div className="stack">
@@ -503,146 +594,56 @@ function AcademicYearsTab({
 
       {canManage ? (
         <Card>
-          <CardHeader title="Create academic year" description="Set the opening and closing dates for the year." />
+          <CardHeader
+            title="Create academic year"
+            description="Set the opening and closing dates for the academic year, then add terms below."
+          />
           <CardBody>
-            <form className="inline-form" onSubmit={handleCreateYear} noValidate>
-              <TextField label="Name" value={yearName} onChange={(e) => setYearName(e.target.value)} required />
-              <TextField label="Opens" type="date" value={yearStart} onChange={(e) => setYearStart(e.target.value)} required />
-              <TextField label="Closes" type="date" value={yearEnd} onChange={(e) => setYearEnd(e.target.value)} required />
-              <Button type="submit" loading={creating}>Create</Button>
+            <form
+              className="inline-form"
+              onSubmit={handleCreateYear}
+              noValidate
+            >
+              <TextField
+                label="Name"
+                value={yearName}
+                onChange={(e) => setYearName(e.target.value)}
+                hint="Optional. Leave blank to use the date range."
+              />
+              <TextField
+                label="Opens"
+                type="date"
+                value={yearStart}
+                onChange={(e) => setYearStart(e.target.value)}
+                required
+              />
+              <TextField
+                label="Closes"
+                type="date"
+                value={yearEnd}
+                onChange={(e) => setYearEnd(e.target.value)}
+                required
+              />
+              <Button type="submit" loading={creatingYear}>
+                Create
+              </Button>
             </form>
           </CardBody>
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader
-          title="Academic years and terms"
-          description="Activate the current year and term, record vacation and exam windows, and close completed periods."
-          actions={
-            <label className="cluster">
-              <input
-                type="checkbox"
-                checked={showHistory}
-                onChange={(event) => setShowHistory(event.target.checked)}
-              />
-              Show history
-            </label>
-          }
-        />
-        <CardBody>
-          {years === null ? (
-            <p className="muted" role="status">Loading…</p>
-          ) : (visibleYears ?? []).length === 0 ? (
-            <EmptyState
-              title={showHistory ? "No archived periods" : "No academic years yet"}
-              description={showHistory ? "Closed years will appear here." : "Create a year to begin the academic calendar."}
-            />
-          ) : (
-            <ul className="record-list">
-              {(visibleYears ?? []).map((year) => (
-                <li className="record" key={year.id}>
-                  <div className="record__main">
-                    {editingYearId === year.id ? (
-                      <form
-                        className="inline-form"
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          void handleSaveYear(year.id);
-                        }}
-                        noValidate
-                      >
-                        <TextField label="Name" value={editYearName} onChange={(e) => setEditYearName(e.target.value)} required />
-                        <TextField label="Opens" type="date" value={editYearStart} onChange={(e) => setEditYearStart(e.target.value)} required />
-                        <TextField label="Closes" type="date" value={editYearEnd} onChange={(e) => setEditYearEnd(e.target.value)} required />
-                        <Button type="submit" size="sm" loading={busyId === year.id}>Save</Button>
-                        <Button type="button" size="sm" variant="ghost" onClick={() => setEditingYearId(null)}>Cancel</Button>
-                      </form>
-                    ) : (
-                      <>
-                        <p className="record__title">{year.name}</p>
-                        <p className="record__meta">
-                          <span>{year.startsOn} → {year.endsOn}</span>
-                          <span>Status: {year.status ?? "UPCOMING"}</span>
-                          {year.isCurrent ? <span className="badge badge--accepted">Current</span> : null}
-                          {year.status === "CLOSED" ? <span className="badge">History</span> : null}
-                        </p>
-                      </>
-                    )}
-                    <ul className="record-list list--spaced">
-                      {year.terms.map((term) => (
-                        <li className="record" key={term.id}>
-                          <div className="record__main">
-                            {editingTermId === term.id ? (
-                              <form
-                                className="inline-form"
-                                onSubmit={(event) => {
-                                  event.preventDefault();
-                                  void handleSaveTerm(term.id);
-                                }}
-                                noValidate
-                              >
-                                <TextField label="Name" value={editTermName} onChange={(e) => setEditTermName(e.target.value)} required />
-                                <TextField label="Opens" type="date" value={editTermStart} onChange={(e) => setEditTermStart(e.target.value)} required />
-                                <TextField label="Closes" type="date" value={editTermEnd} onChange={(e) => setEditTermEnd(e.target.value)} required />
-                                <TextField label="Vacation from" type="date" value={editVacationStart} onChange={(e) => setEditVacationStart(e.target.value)} />
-                                <TextField label="Vacation to" type="date" value={editVacationEnd} onChange={(e) => setEditVacationEnd(e.target.value)} />
-                                <TextField label="Exams from" type="date" value={editExamStart} onChange={(e) => setEditExamStart(e.target.value)} />
-                                <TextField label="Exams to" type="date" value={editExamEnd} onChange={(e) => setEditExamEnd(e.target.value)} />
-                                <Button type="submit" size="sm" loading={busyId === term.id}>Save</Button>
-                                <Button type="button" size="sm" variant="ghost" onClick={() => setEditingTermId(null)}>Cancel</Button>
-                              </form>
-                            ) : (
-                              <>
-                                <p className="record__title">{term.name}</p>
-                                <p className="record__meta">
-                                  <span>{term.startsOn} → {term.endsOn}</span>
-                                  <span>Status: {term.status}</span>
-                                  {term.vacationStart && term.vacationEnd ? (
-                                    <span>Vacation: {term.vacationStart} → {term.vacationEnd}</span>
-                                  ) : null}
-                                  {term.examStart && term.examEnd ? (
-                                    <span>Exams: {term.examStart} → {term.examEnd}</span>
-                                  ) : null}
-                                  {term.isCurrent ? <span className="badge badge--accepted">Current</span> : null}
-                                  {term.status === "CLOSED" ? <span className="badge">History</span> : null}
-                                </p>
-                              </>
-                            )}
-                          </div>
-                          {canManage && editingTermId !== term.id ? (
-                            <div className="record__actions">
-                              <Button size="sm" variant="secondary" loading={busyId === term.id} onClick={() => startEditTerm(term)}>Edit</Button>
-                              <Button size="sm" variant="secondary" loading={busyId === term.id} onClick={() => void setTermStatus(term.id, "ACTIVE")}>Activate</Button>
-                              <Button size="sm" variant="ghost" loading={busyId === term.id} onClick={() => void setTermStatus(term.id, "CLOSED")}>Close</Button>
-                            </div>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  {canManage && editingYearId !== year.id ? (
-                    <div className="record__actions">
-                      <Button size="sm" variant="secondary" onClick={() => startEditYear(year)}>Edit</Button>
-                      <Button size="sm" variant="secondary" loading={busyId === year.id} onClick={() => void setYearStatus(year.id, "ACTIVE")}>Activate</Button>
-                      <Button size="sm" variant="ghost" loading={busyId === year.id} onClick={() => void setYearStatus(year.id, "CLOSED")}>Close</Button>
-                    </div>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardBody>
-      </Card>
-
       {canManage ? (
-        <Card>
+        <Card id="add-term">
+          <CardHeader
+            title="Add academic term"
+            description="Select the academic year and term. Exams stay inside the term; vacation begins on the closing day or the day after."
+          />
           <CardBody>
-            <details>
-              <summary>
-                Add an extra term (Terms 1 to 3 are created automatically with each academic year)
-              </summary>
-            <form className="inline-form" onSubmit={handleCreateTerm} noValidate>
+            <form
+              className="inline-form"
+              onSubmit={handleCreateTerm}
+              noValidate
+            >
               <SelectField
                 label="Academic year"
                 required
@@ -650,78 +651,578 @@ function AcademicYearsTab({
                 onChange={(e) => setTermYearId(e.target.value)}
                 options={[
                   { value: "", label: "Choose a year" },
-                  ...(years ?? []).filter((year) => year.status !== "CLOSED").map((year) => ({ value: year.id, label: year.name })),
+                  ...activeYears.map((year) => ({
+                    value: year.id,
+                    label: year.name,
+                  })),
                 ]}
               />
-              <TextField label="Name" value={termName} onChange={(e) => setTermName(e.target.value)} required />
-              <TextField label="Opens" type="date" value={termStart} onChange={(e) => setTermStart(e.target.value)} required />
-              <TextField label="Closes" type="date" value={termEnd} onChange={(e) => setTermEnd(e.target.value)} required />
-              <TextField label="Vacation from" type="date" value={termVacationStart} onChange={(e) => setTermVacationStart(e.target.value)} />
-              <TextField label="Vacation to" type="date" value={termVacationEnd} onChange={(e) => setTermVacationEnd(e.target.value)} />
-              <TextField label="Exams from" type="date" value={termExamStart} onChange={(e) => setTermExamStart(e.target.value)} />
-              <TextField label="Exams to" type="date" value={termExamEnd} onChange={(e) => setTermExamEnd(e.target.value)} />
-              <Button type="submit" disabled={!termYearId}>Create</Button>
+              <SelectField
+                label="Term"
+                required
+                value={termName}
+                onChange={(e) => setTermName(e.target.value)}
+                options={[
+                  ...TERM_CHOICES.map((choice) => ({
+                    value: choice,
+                    label: choice,
+                  })),
+                  ...termAdditionalOptions,
+                ]}
+              />
+              <TextField
+                label="Opens"
+                type="date"
+                value={termStart}
+                onChange={(e) => setTermStart(e.target.value)}
+                required
+              />
+              <TextField
+                label="Closes"
+                type="date"
+                value={termEnd}
+                onChange={(e) => setTermEnd(e.target.value)}
+                required
+              />
+              <TextField
+                label="Exams from"
+                type="date"
+                value={termExamStart}
+                onChange={(e) => setTermExamStart(e.target.value)}
+                hint="Must fall inside the term."
+              />
+              <TextField
+                label="Exams to"
+                type="date"
+                value={termExamEnd}
+                onChange={(e) => setTermExamEnd(e.target.value)}
+              />
+              <TextField
+                label="Vacation from"
+                type="date"
+                value={termVacationStart}
+                onChange={(e) => setTermVacationStart(e.target.value)}
+                hint="The term's closing day or the day after."
+              />
+              <TextField
+                label="Vacation to"
+                type="date"
+                value={termVacationEnd}
+                onChange={(e) => setTermVacationEnd(e.target.value)}
+              />
+              <Button
+                type="submit"
+                loading={creatingTerm}
+                disabled={!termYearId}
+              >
+                Add term
+              </Button>
             </form>
-            </details>
           </CardBody>
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader title="Academic calendar" description="Scheduled school activities, holidays and examination periods." />
-        <CardBody className="stack stack--sm">
-          {canManage ? (
-            <form className="inline-form" onSubmit={handleCreateEvent} noValidate>
-              <TextField label="Activity" value={eventTitle} onChange={(e) => setEventTitle(e.target.value)} required />
-              <SelectField
-                label="Type"
-                value={eventType}
-                onChange={(e) => setEventType(e.target.value)}
-                options={EVENT_TYPES.map((type) => ({ value: type, label: type }))}
-              />
-              <SelectField
-                label="Term"
-                value={eventTermId}
-                onChange={(e) => setEventTermId(e.target.value)}
-                options={[
-                  { value: "", label: "Whole year" },
-                  ...allTerms.map((term) => ({ value: term.id, label: `${term.yearName ?? ""} — ${term.name}` })),
-                ]}
-              />
-              <TextField label="From" type="date" value={eventStart} onChange={(e) => setEventStart(e.target.value)} required />
-              <TextField label="To" type="date" value={eventEnd} onChange={(e) => setEventEnd(e.target.value)} required />
-              <TextField label="Details" value={eventDescription} onChange={(e) => setEventDescription(e.target.value)} />
-              <Button type="submit" loading={creatingEvent}>Add activity</Button>
-            </form>
-          ) : null}
+      {canManage ? (
+        <div className="stack">
+          <Card>
+            <CardHeader
+              title="Academic years and terms"
+              description="Activate the current academic year and term so attendance and school calendars use them."
+            />
+            <CardBody>
+              <form
+                className="inline-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setShowHistory((prev) => !prev);
+                }}
+              >
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setShowHistory((prev) => !prev)}
+                >
+                  {showHistory
+                    ? "Hide history"
+                    : `Show history (${closedYears.length})`}
+                </Button>
+              </form>
+              <CardBody className="stack">
+                {years === null ? (
+                  <p className="muted" role="status">
+                    Loading…
+                  </p>
+                ) : activeYears.length === 0 ? (
+                  <EmptyState
+                    title="No active academic years"
+                    description="Create an academic year above to get started."
+                  />
+                ) : (
+                  <ul className="record-list">
+                    {activeYears.map((year) => (
+                      <li className="record" key={year.id}>
+                        <div className="record__main">
+                          {editingYearId === year.id ? (
+                            <form
+                              className="inline-form"
+                              onSubmit={(event) => {
+                                event.preventDefault();
+                                void handleSaveYear(year.id);
+                              }}
+                              noValidate
+                            >
+                              <TextField
+                                label="Name"
+                                value={editYearName}
+                                onChange={(e) =>
+                                  setEditYearName(e.target.value)
+                                }
+                                hint="Optional. Leave blank to keep the current name."
+                              />
+                              <TextField
+                                label="Opens"
+                                type="date"
+                                value={editYearStart}
+                                onChange={(e) =>
+                                  setEditYearStart(e.target.value)
+                                }
+                                required
+                              />
+                              <Button
+                                type="submit"
+                                size="sm"
+                                loading={busyKey === `year-save-${year.id}`}
+                              >
+                                Save
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setEditingYearId(null)}
+                              >
+                                Cancel
+                              </Button>
+                            </form>
+                          ) : (
+                            <>
+                              <p className="record__title">{year.name}</p>
+                              <p className="record__meta">
+                                <span>
+                                  {year.startsOn} → {year.endsOn}
+                                </span>
+                                <span
+                                  className={
+                                    year.status === "ACTIVE"
+                                      ? "badge badge--accepted"
+                                      : "badge"
+                                  }
+                                >
+                                  {year.status ?? "UPCOMING"}
+                                </span>
+                              </p>
+                            </>
+                          )}
 
-          {events === null ? (
-            <p className="muted" role="status">Loading activities…</p>
-          ) : events.length === 0 ? (
-            <EmptyState title="No activities scheduled" description="Add a date to the academic calendar when one is confirmed." />
-          ) : (
-            <ul className="record-list">
-              {events.map((event) => (
-                <li className="record" key={event.id}>
-                  <div className="record__main">
-                    <p className="record__title">{event.title}</p>
-                    <p className="record__meta">
-                      <span>{event.eventType}</span>
-                      <span>{event.startsOn} → {event.endsOn}</span>
-                      {event.description ? <span>{event.description}</span> : null}
-                    </p>
+                          {year.terms.length > 0 ? (
+                            <ul className="record-list list--spaced">
+                              {year.terms.map((term) => (
+                                <li className="record" key={term.id}>
+                                  <div className="record__main">
+                                    {editingTermId === term.id ? (
+                                      <form
+                                        className="inline-form"
+                                        onSubmit={(event) => {
+                                          event.preventDefault();
+                                          void handleSaveTerm(term.id);
+                                        }}
+                                        noValidate
+                                      >
+                                        <SelectField
+                                          label="Term"
+                                          value={editTermName}
+                                          onChange={(e) =>
+                                            setEditTermName(e.target.value)
+                                          }
+                                          options={[
+                                            ...TERM_CHOICES.map((choice) => ({
+                                              value: choice,
+                                              label: choice,
+                                            })),
+                                            ...termAdditionalOptions,
+                                          ]}
+                                        />
+                                        <TextField
+                                          label="Opens"
+                                          type="date"
+                                          value={editTermStart}
+                                          onChange={(e) =>
+                                            setEditTermStart(e.target.value)
+                                          }
+                                          required
+                                        />
+                                        <TextField
+                                          label="Closes"
+                                          type="date"
+                                          value={editTermEnd}
+                                          onChange={(e) =>
+                                            setEditTermEnd(e.target.value)
+                                          }
+                                          required
+                                        />
+                                        <TextField
+                                          label="Exams from"
+                                          type="date"
+                                          value={editExamStart}
+                                          onChange={(e) =>
+                                            setEditExamStart(e.target.value)
+                                          }
+                                        />
+                                        <TextField
+                                          label="Exams to"
+                                          type="date"
+                                          value={editExamEnd}
+                                          onChange={(e) =>
+                                            setEditExamEnd(e.target.value)
+                                          }
+                                        />
+                                        <TextField
+                                          label="Vacation from"
+                                          type="date"
+                                          value={editVacationStart}
+                                          onChange={(e) =>
+                                            setEditVacationStart(e.target.value)
+                                          }
+                                        />
+                                        <TextField
+                                          label="Vacation to"
+                                          type="date"
+                                          value={editVacationEnd}
+                                          onChange={(e) =>
+                                            setEditVacationEnd(e.target.value)
+                                          }
+                                        />
+                                        <Button
+                                          type="submit"
+                                          size="sm"
+                                          loading={
+                                            busyKey === `term-save-${term.id}`
+                                          }
+                                        >
+                                          Save
+                                        </Button>
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant="ghost"
+                                          onClick={() => setEditingTermId(null)}
+                                        >
+                                          Cancel
+                                        </Button>
+                                      </form>
+                                    ) : (
+                                      <>
+                                        <p className="record__title">
+                                          {term.name}
+                                        </p>
+                                        <p className="record__meta">
+                                          <span>
+                                            {term.startsOn} → {term.endsOn}
+                                          </span>
+                                          <span
+                                            className={
+                                              term.status === "ACTIVE"
+                                                ? "badge badge--accepted"
+                                                : "badge"
+                                            }
+                                          >
+                                            {term.status}
+                                          </span>
+                                          {term.examStart && term.examEnd ? (
+                                            <span>
+                                              Exams: {term.examStart} →{" "}
+                                              {term.examEnd}
+                                            </span>
+                                          ) : null}
+                                          {term.vacationStart &&
+                                          term.vacationEnd ? (
+                                            <span>
+                                              Vacation: {term.vacationStart} →{" "}
+                                              {term.vacationEnd}
+                                            </span>
+                                          ) : null}
+                                        </p>
+                                      </>
+                                    )}
+                                  </div>
+                                  {canManage && editingTermId !== term.id ? (
+                                    <div className="record__actions">
+                                      <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        onClick={() => startEditTerm(term)}
+                                      >
+                                        Edit
+                                      </Button>
+                                      {term.status === "ACTIVE" ? (
+                                        <Button
+                                          size="sm"
+                                          variant="secondary"
+                                          loading={
+                                            busyKey ===
+                                            `term-upcoming-${term.id}`
+                                          }
+                                          onClick={() =>
+                                            void setTermStatus(
+                                              term.id,
+                                              "UPCOMING",
+                                            )
+                                          }
+                                        >
+                                          Deactivate
+                                        </Button>
+                                      ) : (
+                                        <Button
+                                          size="sm"
+                                          variant="secondary"
+                                          loading={
+                                            busyKey === `term-active-${term.id}`
+                                          }
+                                          onClick={() =>
+                                            void setTermStatus(
+                                              term.id,
+                                              "ACTIVE",
+                                            )
+                                          }
+                                        >
+                                          Activate
+                                        </Button>
+                                      )}
+                                      {term.status !== "CLOSED" ? (
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          loading={
+                                            busyKey === `term-closed-${term.id}`
+                                          }
+                                          onClick={() =>
+                                            void setTermStatus(
+                                              term.id,
+                                              "CLOSED",
+                                            )
+                                          }
+                                        >
+                                          Close
+                                        </Button>
+                                      ) : null}
+                                    </div>
+                                  ) : null}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="muted">
+                              No terms added yet for this academic year.
+                            </p>
+                          )}
+                        </div>
+                        {canManage && editingYearId !== year.id ? (
+                          <div className="record__actions">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => startEditYear(year)}
+                            >
+                              Edit
+                            </Button>
+                            {year.status === "ACTIVE" ? (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                loading={busyKey === `year-upcoming-${year.id}`}
+                                onClick={() =>
+                                  void setYearStatus(year.id, "UPCOMING")
+                                }
+                              >
+                                Deactivate
+                              </Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                loading={busyKey === `year-active-${year.id}`}
+                                onClick={() =>
+                                  void setYearStatus(year.id, "ACTIVE")
+                                }
+                              >
+                                Activate
+                              </Button>
+                            )}
+                            {year.status !== "CLOSED" ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                loading={busyKey === `year-closed-${year.id}`}
+                                onClick={() =>
+                                  void setYearStatus(year.id, "CLOSED")
+                                }
+                              >
+                                Close
+                              </Button>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {showHistory ? (
+                  <div className="stack stack--sm">
+                    <h3 style={{ margin: 0, fontSize: "1rem" }}>
+                      Closed Academic Years History
+                    </h3>
+                    {closedYears.length === 0 ? (
+                      <p className="muted">
+                        No closed academic years in history.
+                      </p>
+                    ) : (
+                      <ul className="record-list">
+                        {closedYears.map((year) => (
+                          <li className="record" key={year.id}>
+                            <div className="record__main">
+                              <p className="record__title">{year.name}</p>
+                              <p className="record__meta">
+                                <span>
+                                  {year.startsOn} → {year.endsOn}
+                                </span>
+                                <span className="badge">Closed</span>
+                              </p>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
-                  {canManage ? (
-                    <div className="record__actions">
-                      <Button size="sm" variant="ghost" loading={busyId === event.id} onClick={() => void handleDeleteEvent(event.id)}>Remove</Button>
-                    </div>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardBody>
-      </Card>
+                ) : null}
+              </CardBody>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="Academic calendar"
+              description="Schedule holidays, midterms, and school events. Holidays and midterms close attendance for every class."
+            />
+            <CardBody className="stack stack--sm">
+              {canManage ? (
+                <form
+                  className="inline-form"
+                  onSubmit={handleCreateEvent}
+                  noValidate
+                >
+                  <TextField
+                    label="Activity"
+                    value={eventTitle}
+                    onChange={(e) => setEventTitle(e.target.value)}
+                    required
+                  />
+                  <SelectField
+                    label="Type"
+                    value={eventType}
+                    onChange={(e) => setEventType(e.target.value)}
+                    hint="Examinations are set on the term and in the Examinations tab."
+                    options={EVENT_TYPES.map((type) => ({
+                      value: type,
+                      label: EVENT_TYPE_LABELS[type] ?? type,
+                    }))}
+                  />
+                  <SelectField
+                    label="Term"
+                    value={eventTermId}
+                    onChange={(e) => setEventTermId(e.target.value)}
+                    options={[
+                      { value: "", label: "Whole year" },
+                      ...allTerms.map((term) => ({
+                        value: term.id,
+                        label: `${term.yearName ?? ""} — ${term.name}`,
+                      })),
+                    ]}
+                  />
+                  <TextField
+                    label="From"
+                    type="date"
+                    value={eventStart}
+                    onChange={(e) => setEventStart(e.target.value)}
+                    required
+                  />
+                  <TextField
+                    label="To"
+                    type="date"
+                    value={eventEnd}
+                    onChange={(e) => setEventEnd(e.target.value)}
+                    required
+                  />
+                  <TextField
+                    label="Details"
+                    value={eventDescription}
+                    onChange={(e) => setEventDescription(e.target.value)}
+                  />
+                  <Button type="submit" loading={creatingEvent}>
+                    Add activity
+                  </Button>
+                </form>
+              ) : null}
+
+              {events === null ? (
+                <p className="muted" role="status">
+                  Loading activities…
+                </p>
+              ) : events.length === 0 ? (
+                <EmptyState
+                  title="No activities scheduled"
+                  description="Add a date to the academic calendar when one is confirmed."
+                />
+              ) : (
+                <ul className="record-list">
+                  {events.map((event) => (
+                    <li className="record" key={event.id}>
+                      <div className="record__main">
+                        <p className="record__title">{event.title}</p>
+                        <p className="record__meta">
+                          <span>
+                            {EVENT_TYPE_LABELS[event.eventType] ??
+                              event.eventType}
+                          </span>
+                          <span>
+                            {event.startsOn} → {event.endsOn}
+                          </span>
+                          {event.description ? (
+                            <span>{event.description}</span>
+                          ) : null}
+                        </p>
+                      </div>
+                      {canManage ? (
+                        <div className="record__actions">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            loading={busyKey === `event-delete-${event.id}`}
+                            onClick={() => void handleDeleteEvent(event.id)}
+                          >
+                            Remove
+                          </Button>
+                        </div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardBody>
+          </Card>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -733,19 +1234,13 @@ function AcademicYearsTab({
 function ExaminationsTab({
   canRead,
   canManage,
-  canExportReport,
 }: {
   readonly canRead: boolean;
   readonly canManage: boolean;
-  readonly canExportReport: boolean;
 }) {
   const [schedules, setSchedules] = useState<ExamSchedule[] | null>(null);
   const [terms, setTerms] = useState<TermSummary[]>([]);
   const [selectedTermId, setSelectedTermId] = useState("");
-  const [scheduleName, setScheduleName] = useState("");
-  const [scheduleStart, setScheduleStart] = useState("");
-  const [scheduleEnd, setScheduleEnd] = useState("");
-  const [creating, setCreating] = useState(false);
 
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
   const [subjects, setSubjects] = useState<{ id: string; name: string }[]>([]);
@@ -763,28 +1258,29 @@ function ExaminationsTab({
   const [creatingSlot, setCreatingSlot] = useState(false);
   const [busySlotId, setBusySlotId] = useState<string | null>(null);
 
-  const [assessments, setAssessments] = useState<AssessmentSummary[] | null>(null);
-  const [examReportClassId, setExamReportClassId] = useState("");
-  const [examReportFrom, setExamReportFrom] = useState(() =>
-    new Date(Date.parse(`${utcToday()}T00:00:00Z`) - 90 * 86_400_000)
-      .toISOString()
-      .slice(0, 10),
-  );
-  const [examReportTo, setExamReportTo] = useState(() => utcToday());
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function refreshSchedules(): Promise<void> {
-    const result = await getJson("/api/staff/exam-schedules", (p) => (p["schedules"] as ExamSchedule[]) ?? null);
+  async function refreshSchedules(): Promise<ExamSchedule[] | null> {
+    const result = await getJson(
+      "/api/staff/exam-schedules",
+      (p) => (p["schedules"] as ExamSchedule[]) ?? null,
+    );
     if (result.ok) {
       setSchedules(result.value);
-    } else {
-      setError(result.message);
+      return result.value;
     }
+    setError(result.message);
+    return null;
   }
 
   async function loadSlots(scheduleId: string) {
-    const result = await getJson(`/api/staff/exam-timetable-slots?scheduleId=${encodeURIComponent(scheduleId)}`, (p) => (p["slots"] as ExamSlot[]) ?? null);
+    const result = await getJson(
+      `/api/staff/exam-timetable-slots?scheduleId=${encodeURIComponent(
+        scheduleId,
+      )}`,
+      (p) => (p["slots"] as ExamSlot[]) ?? null,
+    );
     if (result.ok) {
       setSlots(result.value);
     } else {
@@ -793,28 +1289,37 @@ function ExaminationsTab({
     }
   }
 
-  function downloadExamReport() {
-    if (!examReportClassId) return;
-    const params = new URLSearchParams({
-      kind: "results",
-      classId: examReportClassId,
-      from: examReportFrom,
-      to: examReportTo,
-    });
-    window.location.assign(`/api/staff/export?${params.toString()}`);
-  }
-
   useEffect(() => {
     if (!canRead) return;
     let cancelled = false;
     void (async () => {
-      const [schedResult, yearsResult, classesResult, subjectsResult, staffResult, assessmentsResult] = await Promise.all([
-        getJson("/api/staff/exam-schedules", (p) => (p["schedules"] as ExamSchedule[]) ?? null),
-        getJson("/api/staff/academic-years", (p) => (p["academicYears"] as AcademicYear[]) ?? null),
-        getJson("/api/staff/classes", (p) => (p["classes"] as { id: string; name: string }[]) ?? null),
-        getJson("/api/staff/subjects", (p) => (p["subjects"] as { id: string; name: string }[]) ?? null),
-        getJson("/api/staff/members", (p) => (p["members"] as StaffOption[]) ?? null),
-        getJson("/api/staff/assessments", (p) => (p["assessments"] as AssessmentSummary[]) ?? null),
+      const [
+        schedResult,
+        yearsResult,
+        classesResult,
+        subjectsResult,
+        staffResult,
+      ] = await Promise.all([
+        getJson(
+          "/api/staff/exam-schedules",
+          (p) => (p["schedules"] as ExamSchedule[]) ?? null,
+        ),
+        getJson(
+          "/api/staff/academic-years",
+          (p) => (p["academicYears"] as AcademicYear[]) ?? null,
+        ),
+        getJson(
+          "/api/staff/classes",
+          (p) => (p["classes"] as { id: string; name: string }[]) ?? null,
+        ),
+        getJson(
+          "/api/staff/subjects",
+          (p) => (p["subjects"] as { id: string; name: string }[]) ?? null,
+        ),
+        getJson(
+          "/api/staff/members",
+          (p) => (p["members"] as StaffOption[]) ?? null,
+        ),
       ]);
       if (cancelled) return;
       if (schedResult.ok) setSchedules(schedResult.value);
@@ -832,36 +1337,11 @@ function ExaminationsTab({
       if (subjectsResult.ok) setSubjects(subjectsResult.value ?? []);
       if (staffResult.ok) setStaff(staffResult.value ?? []);
       else setStaffError(staffResult.message);
-      if (assessmentsResult.ok) setAssessments(assessmentsResult.value);
     })();
     return () => {
       cancelled = true;
     };
   }, [canRead]);
-
-  async function handleCreateSchedule(e: FormEvent) {
-    e.preventDefault();
-    if (!canManage || !selectedTermId) return;
-    setError(null);
-    setNotice(null);
-    setCreating(true);
-    const result = await postJson("/api/staff/exam-schedules", {
-      termId: selectedTermId,
-      name: scheduleName,
-      startsOn: scheduleStart,
-      endsOn: scheduleEnd,
-    });
-    setCreating(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
-    }
-    setNotice("Exam schedule created.");
-    setScheduleName("");
-    setScheduleStart("");
-    setScheduleEnd("");
-    await refreshSchedules();
-  }
 
   async function handlePublish(scheduleId: string) {
     if (!canManage) return;
@@ -881,12 +1361,12 @@ function ExaminationsTab({
 
   async function handleCreateSlot(e: FormEvent) {
     e.preventDefault();
-    if (!canManage || !selectedScheduleId) return;
+    if (!canManage || !selectedTermId) return;
     setError(null);
     setNotice(null);
     setCreatingSlot(true);
     const result = await postJson("/api/staff/exam-timetable-slots", {
-      examScheduleId: selectedScheduleId,
+      termId: selectedTermId,
       subjectId: slotSubjectId,
       classId: slotClassId,
       examDate: slotDate,
@@ -900,7 +1380,9 @@ function ExaminationsTab({
       setError(result.message);
       return;
     }
-    setNotice("Timetable slot created. You can now assign or change its supervisor.");
+    setNotice(
+      "Timetable slot created. You can now assign or change its supervisor.",
+    );
     setSlotSubjectId("");
     setSlotClassId("");
     setSlotSupervisorId("");
@@ -908,7 +1390,12 @@ function ExaminationsTab({
     setSlotStart("");
     setSlotEnd("");
     setSlotRoom("");
-    await loadSlots(selectedScheduleId);
+    const refreshed = await refreshSchedules();
+    const schedule = refreshed?.find((item) => item.termId === selectedTermId);
+    if (schedule) {
+      setSelectedScheduleId(schedule.id);
+      await loadSlots(schedule.id);
+    }
   }
 
   async function handleAssignSupervisor(slot: ExamSlot, supervisorId: string) {
@@ -948,12 +1435,24 @@ function ExaminationsTab({
   }
 
   if (!canRead) {
-    return <Alert variant="warning">You do not have permission to view academic data.</Alert>;
+    return (
+      <Alert variant="warning">
+        You do not have permission to view academic data.
+      </Alert>
+    );
   }
 
   const activeSlots = slots ?? [];
-  const assignedSlots = activeSlots.filter((slot) => slot.supervisorId !== null).length;
-  const rooms = new Set(activeSlots.map((slot) => slot.roomName).filter((room): room is string => room !== null)).size;
+  const assignedSlots = activeSlots.filter(
+    (slot) => slot.supervisorId !== null,
+  ).length;
+  const rooms = new Set(
+    activeSlots
+      .map((slot) => slot.roomName)
+      .filter((room): room is string => room !== null),
+  ).size;
+
+  const selectedTerm = terms.find((term) => term.id === selectedTermId) ?? null;
 
   return (
     <div className="stack">
@@ -962,9 +1461,16 @@ function ExaminationsTab({
 
       {canManage ? (
         <Card>
-          <CardHeader title="Create exam schedule" description="Choose the term and the examination window." />
+          <CardHeader
+            title="Exam timetable slots"
+            description="Add each subject and class sitting. The term's examination dates are used automatically."
+          />
           <CardBody>
-            <form className="inline-form" onSubmit={handleCreateSchedule} noValidate>
+            <form
+              className="inline-form"
+              onSubmit={handleCreateSlot}
+              noValidate
+            >
               <SelectField
                 label="Term"
                 required
@@ -972,128 +1478,10 @@ function ExaminationsTab({
                 onChange={(e) => setSelectedTermId(e.target.value)}
                 options={[
                   { value: "", label: "Choose a term" },
-                  ...terms.map((term) => ({ value: term.id, label: `${term.yearName ?? ""} — ${term.name}` })),
-                ]}
-              />
-              <TextField label="Name" value={scheduleName} onChange={(e) => setScheduleName(e.target.value)} required />
-              <TextField label="From" type="date" value={scheduleStart} onChange={(e) => setScheduleStart(e.target.value)} required />
-              <TextField label="To" type="date" value={scheduleEnd} onChange={(e) => setScheduleEnd(e.target.value)} required />
-              <Button type="submit" loading={creating} disabled={!selectedTermId}>Create</Button>
-            </form>
-          </CardBody>
-        </Card>
-      ) : null}
-
-      <Card>
-        <CardHeader
-          title="Exam schedules and preparation"
-          description="Select a schedule to see its timetable, supervisor coverage and room bookings."
-          actions={
-            selectedScheduleId ? (
-              <Button size="sm" variant="secondary" onClick={() => window.print()}>Print timetable</Button>
-            ) : null
-          }
-        />
-        <CardBody className="stack stack--sm">
-          {schedules === null ? (
-            <p className="muted" role="status">Loading schedules…</p>
-          ) : schedules.length === 0 ? (
-            <EmptyState title="No exam schedules yet" description="Create a schedule, then add its timetable slots." />
-          ) : (
-            <ul className="record-list">
-              {schedules.map((schedule) => (
-                <li className="record" key={schedule.id}>
-                  <div className="record__main">
-                    <p className="record__title">{schedule.name}</p>
-                    <p className="record__meta">
-                      <span>{schedule.startsOn} → {schedule.endsOn}</span>
-                      <span>Status: {schedule.status}</span>
-                    </p>
-                  </div>
-                  <div className="record__actions">
-                    <Button
-                      size="sm"
-                      variant={selectedScheduleId === schedule.id ? "primary" : "secondary"}
-                      onClick={() => {
-                        setSelectedScheduleId(schedule.id);
-                        void loadSlots(schedule.id);
-                      }}
-                    >
-                      View timetable
-                    </Button>
-                    {canManage && schedule.status !== "PUBLISHED" ? (
-                      <Button size="sm" variant="ghost" onClick={() => void handlePublish(schedule.id)}>Publish</Button>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {selectedScheduleId ? (
-            <div className="stack stack--sm">
-              <p className="muted">
-                Preparation: {activeSlots.length} slot{activeSlots.length === 1 ? "" : "s"} · {assignedSlots} with supervisors · {rooms} room{rooms === 1 ? "" : "s"} booked.
-              </p>
-              {slots === null ? (
-                <p className="muted" role="status">Loading timetable…</p>
-              ) : slots.length === 0 ? (
-                <EmptyState title="No slots yet" description="Add the subjects, classes, dates and rooms for this examination." />
-              ) : (
-                <ul className="record-list">
-                  {slots.map((slot) => (
-                    <li className="record" key={slot.id}>
-                      <div className="record__main">
-                        <p className="record__title">{slot.subjectName ?? "Subject"} — {slot.className ?? "Class"}</p>
-                        <p className="record__meta">
-                          <span>{slot.examDate}</span>
-                          <span>{slot.startTime} → {slot.endTime}</span>
-                          {slot.roomName ? <span>Room: {slot.roomName}</span> : <span>Room not set</span>}
-                        </p>
-                      </div>
-                      <div className="record__actions">
-                        <SelectField
-                          label="Supervisor"
-                          value={slot.supervisorId ?? ""}
-                          disabled={!canManage || busySlotId === slot.id}
-                          onChange={(event) => void handleAssignSupervisor(slot, event.target.value)}
-                          options={[
-                            { value: "", label: "No supervisor" },
-                            ...staff
-                              .filter((member) => member.status === "active")
-                              .map((member) => ({ value: member.membershipId, label: member.role })),
-                          ]}
-                          hint={staffError ?? "Supervisors come from the school's staff list."}
-                        />
-                        {canManage ? (
-                          <Button size="sm" variant="ghost" loading={busySlotId === slot.id} onClick={() => void handleDeleteSlot(slot.id)}>Remove</Button>
-                        ) : null}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ) : null}
-        </CardBody>
-      </Card>
-
-      {canManage ? (
-        <Card>
-          <CardHeader title="Exam timetable slots" description="Add individual examinations to a published or draft schedule." />
-          <CardBody>
-            <form className="inline-form" onSubmit={handleCreateSlot} noValidate>
-              <SelectField
-                label="Schedule"
-                required
-                value={selectedScheduleId}
-                onChange={(e) => {
-                  setSelectedScheduleId(e.target.value);
-                  if (e.target.value) void loadSlots(e.target.value);
-                }}
-                options={[
-                  { value: "", label: "Choose a schedule" },
-                  ...(schedules ?? []).map((s) => ({ value: s.id, label: s.name })),
+                  ...terms.map((term) => ({
+                    value: term.id,
+                    label: `${term.yearName ?? ""} — ${term.name}`,
+                  })),
                 ]}
               />
               <SelectField
@@ -1124,14 +1512,52 @@ function ExaminationsTab({
                   { value: "", label: "Assign later" },
                   ...staff
                     .filter((member) => member.status === "active")
-                    .map((member) => ({ value: member.membershipId, label: member.role })),
+                    .map((member) => ({
+                      value: member.membershipId,
+                      label: member.role,
+                    })),
                 ]}
               />
-              <TextField label="Date" type="date" value={slotDate} onChange={(e) => setSlotDate(e.target.value)} required />
-              <TextField label="Start time" type="time" value={slotStart} onChange={(e) => setSlotStart(e.target.value)} required />
-              <TextField label="End time" type="time" value={slotEnd} onChange={(e) => setSlotEnd(e.target.value)} required />
-              <TextField label="Room" value={slotRoom} onChange={(e) => setSlotRoom(e.target.value)} />
-              <Button type="submit" loading={creatingSlot} disabled={!selectedScheduleId}>Add slot</Button>
+              <TextField
+                label="Date"
+                type="date"
+                value={slotDate}
+                onChange={(e) => setSlotDate(e.target.value)}
+                min={selectedTerm?.examStart ?? undefined}
+                max={selectedTerm?.examEnd ?? undefined}
+                hint={
+                  selectedTerm?.examStart && selectedTerm?.examEnd
+                    ? `Within the term's exams: ${selectedTerm.examStart} to ${selectedTerm.examEnd}.`
+                    : "Set the examination dates on the term first."
+                }
+                required
+              />
+              <TextField
+                label="Start time"
+                type="time"
+                value={slotStart}
+                onChange={(e) => setSlotStart(e.target.value)}
+                required
+              />
+              <TextField
+                label="End time"
+                type="time"
+                value={slotEnd}
+                onChange={(e) => setSlotEnd(e.target.value)}
+                required
+              />
+              <TextField
+                label="Room"
+                value={slotRoom}
+                onChange={(e) => setSlotRoom(e.target.value)}
+              />
+              <Button
+                type="submit"
+                loading={creatingSlot}
+                disabled={!selectedTermId}
+              >
+                Add slot
+              </Button>
             </form>
           </CardBody>
         </Card>
@@ -1139,78 +1565,152 @@ function ExaminationsTab({
 
       <Card>
         <CardHeader
-          title="Marks submission and completion"
-          description="Progress across recorded assessments. Published result approval remains a separate, unbuilt workflow."
+          title="Exam schedules and preparation"
+          description="Select a term's timetable to check supervisor coverage and room bookings, then publish it for learners."
           actions={
-            <Button size="sm" variant="secondary" onClick={() => window.print()}>
-              Print marks summary
-            </Button>
+            selectedScheduleId ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => window.print()}
+              >
+                Print timetable
+              </Button>
+            ) : null
           }
         />
         <CardBody className="stack stack--sm">
-          {canExportReport ? (
-            <form
-              className="inline-form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                downloadExamReport();
-              }}
-            >
-              <SelectField
-                label="Report class"
-                required
-                value={examReportClassId}
-                onChange={(e) => setExamReportClassId(e.target.value)}
-                options={[
-                  { value: "", label: "Choose a class" },
-                  ...classes.map((c) => ({ value: c.id, label: c.name })),
-                ]}
-              />
-              <TextField
-                label="From"
-                type="date"
-                required
-                value={examReportFrom}
-                onChange={(e) => setExamReportFrom(e.target.value)}
-              />
-              <TextField
-                label="To"
-                type="date"
-                required
-                value={examReportTo}
-                onChange={(e) => setExamReportTo(e.target.value)}
-              />
-              <Button type="submit" variant="secondary" disabled={!examReportClassId}>
-                Download examination report
-              </Button>
-            </form>
-          ) : null}
-
-          {assessments === null ? (
-            <p className="muted" role="status">Loading assessment progress…</p>
-          ) : assessments.length === 0 ? (
-            <EmptyState title="No assessments recorded" description="Marks progress appears once an assessment is set." />
+          {schedules === null ? (
+            <p className="muted" role="status">
+              Loading schedules…
+            </p>
+          ) : schedules.length === 0 ? (
+            <EmptyState
+              title="No examination timetable yet"
+              description="Add a timetable slot above. It uses the examination dates set on the term."
+            />
           ) : (
             <ul className="record-list">
-              {assessments.map((assessment) => (
-                <li className="record" key={assessment.id}>
+              {schedules.map((schedule) => (
+                <li className="record" key={schedule.id}>
                   <div className="record__main">
-                    <p className="record__title">{assessment.name}</p>
+                    <p className="record__title">{schedule.name}</p>
                     <p className="record__meta">
-                      <span>{assessment.className}</span>
-                      {assessment.subjectName ? <span>{assessment.subjectName}</span> : null}
-                      <span>{assessment.assessedOn}</span>
+                      <span>
+                        {schedule.startsOn} → {schedule.endsOn}
+                      </span>
+                      <span>Status: {schedule.status}</span>
                     </p>
                   </div>
                   <div className="record__actions">
-                    <span className="badge">
-                      {assessment.markedCount} of {assessment.learnerCount} marked
-                    </span>
+                    <Button
+                      size="sm"
+                      variant={
+                        selectedScheduleId === schedule.id
+                          ? "primary"
+                          : "secondary"
+                      }
+                      onClick={() => {
+                        setSelectedScheduleId(schedule.id);
+                        void loadSlots(schedule.id);
+                      }}
+                    >
+                      View timetable
+                    </Button>
+                    {canManage && schedule.status !== "PUBLISHED" ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void handlePublish(schedule.id)}
+                      >
+                        Publish
+                      </Button>
+                    ) : null}
                   </div>
                 </li>
               ))}
             </ul>
           )}
+
+          {selectedScheduleId ? (
+            <div className="stack stack--sm">
+              <p className="muted">
+                Preparation: {activeSlots.length} slot
+                {activeSlots.length === 1 ? "" : "s"} · {assignedSlots} with
+                supervisors · {rooms} room{rooms === 1 ? "" : "s"} booked.
+              </p>
+              {slots === null ? (
+                <p className="muted" role="status">
+                  Loading timetable…
+                </p>
+              ) : slots.length === 0 ? (
+                <EmptyState
+                  title="No slots yet"
+                  description="Add the subjects, classes, dates and rooms for this examination."
+                />
+              ) : (
+                <ul className="record-list">
+                  {slots.map((slot) => (
+                    <li className="record" key={slot.id}>
+                      <div className="record__main">
+                        <p className="record__title">
+                          {slot.subjectName ?? "Subject"} —{" "}
+                          {slot.className ?? "Class"}
+                        </p>
+                        <p className="record__meta">
+                          <span>{slot.examDate}</span>
+                          <span>
+                            {slot.startTime} → {slot.endTime}
+                          </span>
+                          {slot.roomName ? (
+                            <span>Room: {slot.roomName}</span>
+                          ) : (
+                            <span>Room not set</span>
+                          )}
+                        </p>
+                      </div>
+                      <div className="record__actions">
+                        <SelectField
+                          label="Supervisor"
+                          value={slot.supervisorId ?? ""}
+                          disabled={!canManage || busySlotId === slot.id}
+                          onChange={(event) =>
+                            void handleAssignSupervisor(
+                              slot,
+                              event.target.value,
+                            )
+                          }
+                          options={[
+                            { value: "", label: "No supervisor" },
+                            ...staff
+                              .filter((member) => member.status === "active")
+                              .map((member) => ({
+                                value: member.membershipId,
+                                label: member.role,
+                              })),
+                          ]}
+                          hint={
+                            staffError ??
+                            "Supervisors come from the school's staff list."
+                          }
+                        />
+                        {canManage ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            loading={busySlotId === slot.id}
+                            onClick={() => void handleDeleteSlot(slot.id)}
+                          >
+                            Remove
+                          </Button>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : null}
         </CardBody>
       </Card>
     </div>

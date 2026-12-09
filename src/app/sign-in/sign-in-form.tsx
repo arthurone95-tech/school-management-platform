@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { TextField } from "@/components/ui/form";
+import { PasswordField, TextField } from "@/components/ui/form";
 import { parseStaffSignInInput } from "@/lib/staff/requests";
 
 interface StaffSignInResponse {
@@ -78,10 +78,9 @@ export function SignInForm() {
         onChange={(event) => setEmail(event.target.value)}
       />
 
-      <TextField
+      <PasswordField
         label="Password"
         name="password"
-        type="password"
         autoComplete="current-password"
         required
         value={password}

@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { TextField } from "@/components/ui/form";
+import { PasswordField, TextField } from "@/components/ui/form";
 
 interface PortalActivateResponse {
   readonly ok?: boolean;
@@ -82,10 +82,9 @@ export function ActivateForm() {
         onChange={(event) => setCode(event.target.value)}
       />
 
-      <TextField
+      <PasswordField
         label="New password"
         name="newPassword"
-        type="password"
         autoComplete="new-password"
         minLength={8}
         maxLength={72}
@@ -95,10 +94,9 @@ export function ActivateForm() {
         onChange={(event) => setNewPassword(event.target.value)}
       />
 
-      <TextField
+      <PasswordField
         label="Confirm password"
         name="confirmPassword"
-        type="password"
         autoComplete="new-password"
         minLength={8}
         maxLength={72}

@@ -32,7 +32,7 @@ with `docs/DECISIONS.md` or `docs/SECURITY_AND_PRIVACY.md`, **stop and ask** ins
 | Headmaster sign-off | Built: school-level `sign_off_mode` (`stamp` or `draw`), headmaster name/title/signature, copied onto each report card when confirmed. `TerminalReportCard` already renders it. | **Reuse as is.** The head teacher's remark and signature belong to this flow; the class teacher never writes them. |
 | `TerminalReportCard` | Updated: accepts sign-off props, `reportStatus`, `nextTermFee`, bills, early-years flag. | Feed it real data (Phase 3). Keep its props. |
 | Custom framework page | Now has Subjects, Classes, **Assessment components shown read-only** ("changing weighting rules requires an approved grading decision") and Grading bands. | Phase 8 must respect that rule: see 5.1 and the open question there. |
-| Academics page | Rewritten: years, terms (manual "Create a term"), calendar, exam schedules, timetable slots, marks-submission progress. | Phase 1c adds automatic terms on top; keep the existing screens. |
+| Academics page | Rewritten: years, terms (manual "Create a term"), calendar, exam schedules, timetable slots. | Phase 1c adds automatic terms on top; keep the existing screens. |
 
 ---
 
@@ -232,7 +232,7 @@ The relationships (identical in both modes):
   start derived from the next term.
 - Teacher score-entry screen `ges-results.tsx`; `TerminalReportCard.tsx` (with sign-off rendering).
 - `report_cards` table and `/api/staff/reports/confirm`; headmaster sign-off configuration and storage.
-- Academics (years, terms, calendar, exam schedules, timetable slots, marks-completion progress).
+- Academics (years, terms, calendar, exam schedules, timetable slots).
 - Notice Board (staff and portal). Portal sign-in, activation, account.
 - Full-page student profile. Staff profile pages.
 

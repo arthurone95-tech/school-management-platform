@@ -71,7 +71,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const result = await createAcademicYear({
     supabase,
     schoolId: access.schoolId,
-    name: parsed.value.name,
+    ...(parsed.value.name !== undefined ? { name: parsed.value.name } : {}),
     startsOn: parsed.value.startsOn,
     endsOn: parsed.value.endsOn,
   });

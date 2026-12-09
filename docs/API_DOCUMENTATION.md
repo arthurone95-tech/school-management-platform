@@ -517,10 +517,10 @@ Document actual implemented behavior. Do not describe planned endpoints as opera
 
 ### 14.25 `POST /api/staff/academic-years` — create an academic year (implemented 2026-10-16; D-029)
 
-- **Purpose:** creates a school-defined academic year with a label and start/end dates. Periods are stored, never assumed from a hard-coded calendar.
+- **Purpose:** creates a school-defined academic year with optional label and start/end dates (D-040). Periods are stored, never assumed from a hard-coded calendar.
 - **Authentication:** Supabase session required. No session → `401`.
 - **Required permission:** `academic.manage`. Missing permission → `403`.
-- **Request schema (JSON):** `{ "name": string (1–80, trimmed), "startsOn": "YYYY-MM-DD", "endsOn": "YYYY-MM-DD" }`. A malformed date, an impossible calendar date, or an end before the start → `400`. A new year is created **not current**.
+- **Request schema (JSON):** `{ "name"?: string (1–80, trimmed), "startsOn": "YYYY-MM-DD", "endsOn": "YYYY-MM-DD" }`. A blank or omitted name stores a `start to end` date label. A malformed date, an impossible calendar date, or an end before the start → `400`. A new year is created **not current**.
 - **Response schema (201):** `{ "ok": true, "academicYear": { "id": uuid, "name": string, "startsOn": "YYYY-MM-DD", "endsOn": "YYYY-MM-DD", "isCurrent": false, "terms": [] } }`.
 - **Errors:** `400` invalid body; `409` a year with that label already exists in the school; `403`; `401`.
 - **Authorization boundary:** the insert runs on the caller's session client (`academic_years_insert_managers`, which requires `academic.manage`), scoped to the caller's school.
@@ -532,7 +532,7 @@ Document actual implemented behavior. Do not describe planned endpoints as opera
 - **Purpose:** renames a year, changes its dates, and/or marks it current. Setting `isCurrent` true clears any other current year for the school first, so the partial unique index `academic_years_one_current_idx` is never violated.
 - **Authentication:** Supabase session required. No session → `401`.
 - **Required permission:** `academic.manage`. Missing permission → `403`.
-- **Request schema (JSON):** `{ "academicYearId": uuid, "name"?: string (1–80), "startsOn"?: "YYYY-MM-DD", "endsOn"?: "YYYY-MM-DD", "isCurrent"?: boolean }`. At least one change must be present → otherwise `400`.
+- **Request schema (JSON):** `{ "academicYearId": uuid, "name"?: string (1–80), "startsOn"?: "YYYY-MM-DD", "endsOn"?: "YYYY-MM-DD", "isCurrent"?: boolean, "status"?: "UPCOMING" | "ACTIVE" | "CLOSED" }`. At least one change must be present → otherwise `400`.
 - **Response schema (200):** `{ "ok": true, "academicYear": AcademicYearSummary }` (the updated year with its terms).
 - **Errors:** `400` invalid body, no change, malformed date or end before start; `404` the year does not exist in the caller's school (another school's year is indistinguishable); `409` the new label collides; `403`; `401`.
 - **Authorization boundary and audit:** the writes run on the caller's session client (`academic_years_update_managers`), scoped to the caller's school; the `academic_years` audit trigger records the change.
@@ -544,24 +544,24 @@ Document actual implemented behavior. Do not describe planned endpoints as opera
 - **Purpose:** adds a term with a label and dates to one of the school's academic years.
 - **Authentication:** Supabase session required. No session → `401`.
 - **Required permission:** `academic.manage`. Missing permission → `403`.
-- **Request schema (JSON):** `{ "academicYearId": uuid, "name": string (1–40, trimmed), "startsOn": "YYYY-MM-DD", "endsOn": "YYYY-MM-DD" }`. A malformed date, an impossible calendar date, or an end before the start → `400`.
+- **Request schema (JSON):** `{ "academicYearId": uuid, "name": string (1–40, trimmed), "startsOn": "YYYY-MM-DD", "endsOn": "YYYY-MM-DD", "vacationStart"?: "YYYY-MM-DD" | null, "vacationEnd"?: "YYYY-MM-DD" | null, "examStart"?: "YYYY-MM-DD" | null, "examEnd"?: "YYYY-MM-DD" | null }`. Exams must lie inside the term. Vacation must begin on the term's closing day or the day after (D-040); a vacation inside the term, a term inside another term's vacation, or a vacation overlapping another term → `400` with a message naming the conflict. A malformed date, an impossible calendar date, or an end before the start → `400`.
 - **Response schema (201):** `{ "ok": true, "term": { "id": uuid, "name": string, "startsOn": "YYYY-MM-DD", "endsOn": "YYYY-MM-DD" } }`.
 - **Errors:** `400` invalid body, or an `academicYearId` that is not in the caller's school (the composite foreign key `terms_year_school_fkey` rejects it); `409` a term with that label already exists in the year; `403`; `401`.
 - **Authorization boundary:** the insert runs on the caller's session client (`terms_insert_managers`); the term's `school_id` must equal the caller's school via the composite foreign key.
 - **Database tables:** `school_members` (read), `terms` (insert). Audit + `updated_at` triggers fire.
-- **Tests:** `tests/live/13-administration-settings.mjs` (201 create, 409 duplicate label, 403 for a teacher); the composite foreign key is checked against PGlite (`tests/database/administration.test.ts`).
+- **Tests:** `tests/live/13-administration-settings.mjs` (201 create, 409 duplicate label, 403 for a teacher); the composite foreign key is checked against PGlite (`tests/database/administration.test.ts`). The D-040 window and sibling-overlap rules are also enforced by database constraints and triggers (D-044), covered by `tests/database/academic-integrity.test.ts`.
 
 ### 14.28 `POST /api/staff/terms/update` — rename or re-date a term (implemented 2026-10-16; D-029)
 
 - **Purpose:** renames a term or changes its dates.
 - **Authentication:** Supabase session required. No session → `401`.
 - **Required permission:** `academic.manage`. Missing permission → `403`.
-- **Request schema (JSON):** `{ "termId": uuid, "name"?: string (1–40), "startsOn"?: "YYYY-MM-DD", "endsOn"?: "YYYY-MM-DD" }`. At least one change must be present → otherwise `400`.
+- **Request schema (JSON):** `{ "termId": uuid, "name"?: string (1–40), "startsOn"?: "YYYY-MM-DD", "endsOn"?: "YYYY-MM-DD", "isCurrent"?: boolean, "status"?: "UPCOMING" | "ACTIVE" | "CLOSED", "vacationStart"?: "YYYY-MM-DD" | null, "vacationEnd"?: "YYYY-MM-DD" | null, "examStart"?: "YYYY-MM-DD" | null, "examEnd"?: "YYYY-MM-DD" | null }`. At least one change must be present → otherwise `400`. Calendar changes are checked with D-040 rules against the effective dates and sibling terms.
 - **Response schema (200):** `{ "ok": true, "term": { "id": uuid, "name": string, "startsOn": "YYYY-MM-DD", "endsOn": "YYYY-MM-DD" } }`.
 - **Errors:** `400` invalid body, no change, malformed date or end before start; `404` the term does not exist in the caller's school; `409` the new label collides within the year; `403`; `401`.
 - **Authorization boundary and audit:** the update runs on the caller's session client (`terms_update_managers`), scoped in the query and by RLS to the caller's school; the `terms` audit trigger records the change.
 - **Database tables:** `school_members` (read), `terms` (read + update).
-- **Tests:** `tests/live/13-administration-settings.mjs` (200 rename, 404 another school's administrator).
+- **Tests:** `tests/live/13-administration-settings.mjs` (200 rename, 404 another school's administrator); D-044 database constraints and triggers are covered by `tests/database/academic-integrity.test.ts`.
 
 ### 14.29 `GET /api/staff/subjects` — list a school's subjects (implemented 2026-10-16; D-029)
 
@@ -910,6 +910,17 @@ Document actual implemented behavior. Do not describe planned endpoints as opera
 - **Request:** no body and no school identifier; the school is resolved from the caller's verified active membership.
 - **Response schema (200):** `{ "ok": true, "ownership": { "owner": SchoolOwnerSummary | null, "administrators": readonly SchoolAdministratorSummary[] } }`. Owner details are read-only in the UI.
 - **Database tables:** `schools`, `school_members` (read on the caller's session client) and Auth `users` (email only, via the server-only client for ids already read in that school).
+
+### 14.64 `GET /api/staff/attendance/week` — one class's weekly register book (implemented 2026-12-08; D-039)
+
+- **Purpose:** returns one Monday–Friday week for a class: each weekday's holiday/midterm state, whether a register is open, the saved present counts, and the school-wide cumulative **Times Open** for the term through that week.
+- **Authentication:** Supabase session required. No session → `401`.
+- **Required permission:** `attendance.read` in the caller's own school. Missing permission → `403`. Class scope is still enforced by the register and session operations and by `can_access_class` in the database.
+- **Request schema (query):** `classId` (uuid, required), `weekStart` (`YYYY-MM-DD`, required; any day in the week is accepted and normalised to that Monday), `termId` (uuid, optional; defaults to the current term).
+- **Response schema (200):** `{ "ok": true, "week": { "classId": uuid, "className": string, "termId": uuid | null, "termName": string | null, "termStartsOn": "YYYY-MM-DD" | null, "termEndsOn": "YYYY-MM-DD" | null, "weekStart": "YYYY-MM-DD", "weekEnd": "YYYY-MM-DD", "today": "YYYY-MM-DD", "timesOpen": number, "days": [ { "date": "YYYY-MM-DD", "weekdayLabel": "Mon"…"Fri", "isNonSchool": boolean, "nonSchoolKind": "holiday" | "midterm" | null, "nonSchoolLabel": "Holiday" | "Midterm" | null, "nonSchoolTitle": string | null, "isFuture": boolean, "sessionId": uuid | null, "recordedCount": number, "presentBoys": number, "presentGirls": number, "presentOther": number, "presentTotal": number } ] } }`.
+- **Counting rules:** `presentBoys`, `presentGirls`, `presentOther` and `presentTotal` count saved `present` records only for the whole-class session (subject null) when present, otherwise the single subject session. `recordedCount` distinguishes a saved register from an opened-but-unsaved one. `timesOpen` excludes `HOLIDAY` and `MIDTERM` dates.
+- **Database functions:** `attendance_non_school_days`, `attendance_terms`, `class_roster` and `is_non_school_day` from migration `20261208000001_attendance_calendar.sql`. Until that migration is applied, the weekly endpoint still returns the week but with no closed days and `timesOpen: 0`; the options endpoint reports the missing terms because the register's term selector depends on it.
+- **Errors:** `400` invalid `classId`, `weekStart` or `termId`; `403` missing `attendance.read`; `404` the class is not one the caller may access; `401` no session.
 
 ## 15. Implementation Gate
 

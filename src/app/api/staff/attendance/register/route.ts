@@ -29,6 +29,7 @@ const REASON_STATUS: Record<string, number> = {
   duplicate: 409,
   invalid: 400,
   closed_for_teacher: 409,
+  non_school_day: 409,
   other: 500,
 };
 

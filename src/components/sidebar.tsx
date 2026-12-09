@@ -40,7 +40,6 @@ export interface SidebarProps {
   readonly canViewNotices: boolean;
   readonly canManageNotices: boolean;
   readonly canReadAudit: boolean;
-  readonly canViewSchemes: boolean;
 }
 
 interface NavItem {
@@ -184,7 +183,9 @@ export function Sidebar(props: SidebarProps) {
       href: "/dashboard/scheme",
       label: "Scheme",
       icon: BookOpen,
-      show: props.role === "teacher" || props.canViewSchemes,
+      // Scheme of Work is teacher-only; the page itself redirects every other
+      // role to the dashboard.
+      show: props.role === "teacher",
     },
   ];
 
@@ -193,9 +194,7 @@ export function Sidebar(props: SidebarProps) {
   const teacherPlaceholders: ReadonlyArray<{
     readonly label: string;
     readonly icon: React.ComponentType<{ className?: string }>;
-  }> = [
-    { label: "Lesson Plan", icon: ClipboardList },
-  ];
+  }> = [{ label: "Lesson Plan", icon: ClipboardList }];
 
   return (
     <>

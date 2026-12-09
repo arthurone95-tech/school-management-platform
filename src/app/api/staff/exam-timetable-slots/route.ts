@@ -3,6 +3,7 @@ import type { NextResponse } from "next/server";
 import { parseExamTimetableSlotCreateInput } from "@/lib/administration/requests";
 import {
   createExamTimetableSlot,
+  ensureExamScheduleForTerm,
   listExamTimetableSlots,
 } from "@/lib/server/academics-exams";
 import { json } from "@/lib/server/http";
@@ -33,9 +34,16 @@ export async function GET(request: Request): Promise<NextResponse> {
     return json({ ok: false, error: "Choose an exam schedule." }, 400);
   }
 
-  const slots = await listExamTimetableSlots(supabase, access.schoolId, scheduleId.trim());
+  const slots = await listExamTimetableSlots(
+    supabase,
+    access.schoolId,
+    scheduleId.trim(),
+  );
   if (slots === null) {
-    return json({ ok: false, error: "The timetable slots could not be loaded." }, 500);
+    return json(
+      { ok: false, error: "The timetable slots could not be loaded." },
+      500,
+    );
   }
 
   return json({ ok: true, slots });
@@ -61,10 +69,35 @@ export async function POST(request: Request): Promise<NextResponse> {
     return json({ ok: false, error: parsed.message }, 400);
   }
 
+  const schedule = await ensureExamScheduleForTerm({
+    supabase,
+    schoolId: access.schoolId,
+    termId: parsed.value.termId,
+  });
+  if (!schedule.ok) {
+    return json(
+      { ok: false, error: schedule.message },
+      REASON_STATUS[schedule.reason],
+    );
+  }
+
+  if (
+    parsed.value.examDate < schedule.schedule.startsOn ||
+    parsed.value.examDate > schedule.schedule.endsOn
+  ) {
+    return json(
+      {
+        ok: false,
+        error: `The exam date must fall inside the term's examination window (${schedule.schedule.startsOn} to ${schedule.schedule.endsOn}).`,
+      },
+      400,
+    );
+  }
+
   const result = await createExamTimetableSlot({
     supabase,
     schoolId: access.schoolId,
-    examScheduleId: parsed.value.examScheduleId,
+    examScheduleId: schedule.schedule.id,
     subjectId: parsed.value.subjectId,
     classId: parsed.value.classId,
     examDate: parsed.value.examDate,
@@ -75,7 +108,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   });
 
   if (!result.ok) {
-    return json({ ok: false, error: result.message }, REASON_STATUS[result.reason]);
+    return json(
+      { ok: false, error: result.message },
+      REASON_STATUS[result.reason],
+    );
   }
 
   return json({ ok: true, slot: result.slot }, 201);

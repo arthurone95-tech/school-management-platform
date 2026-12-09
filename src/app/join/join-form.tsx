@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { TextField } from "@/components/ui/form";
+import { PasswordField } from "@/components/ui/form";
 import { parseInvitationTokenFragment } from "@/lib/staff/invitations";
 
 interface InvitationPreview {
@@ -66,6 +66,7 @@ export function JoinForm() {
   const [preview, setPreview] = useState<InvitationPreview | null>(null);
   const [invalidMessage, setInvalidMessage] = useState<string | null>(null);
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [accepted, setAccepted] = useState(false);
@@ -117,6 +118,10 @@ export function JoinForm() {
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token) {
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("The two passwords do not match.");
       return;
     }
     setSubmitting(true);
@@ -223,10 +228,9 @@ export function JoinForm() {
 
       {error ? <Alert variant="error">{error}</Alert> : null}
 
-      <TextField
+      <PasswordField
         label="Password"
         name="password"
-        type="password"
         autoComplete="new-password"
         minLength={8}
         maxLength={72}
@@ -234,6 +238,17 @@ export function JoinForm() {
         required
         value={password}
         onChange={(event) => setPassword(event.target.value)}
+      />
+
+      <PasswordField
+        label="Confirm password"
+        name="confirmPassword"
+        autoComplete="new-password"
+        minLength={8}
+        maxLength={72}
+        required
+        value={confirmPassword}
+        onChange={(event) => setConfirmPassword(event.target.value)}
       />
 
       <div>

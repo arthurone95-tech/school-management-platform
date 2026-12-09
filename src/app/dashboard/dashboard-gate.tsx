@@ -3,7 +3,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
-import { utcDaysAgo, utcToday } from "@/lib/dates";
+import { utcDaysAgo } from "@/lib/dates";
 import { listAssessments } from "@/lib/server/academics";
 import {
   listAttendanceClasses,
@@ -134,7 +134,7 @@ export async function DashboardGate() {
     { count: totalStudents },
     { count: totalTeachers },
     { count: totalClasses },
-    { data: currentYear },
+    { data: currentTermRows },
   ] = await Promise.all([
     supabase
       .from("learners")
@@ -151,31 +151,23 @@ export async function DashboardGate() {
       .select("id", { count: "exact", head: true })
       .eq("school_id", schoolId)
       .eq("is_active", true),
+    // The dashboard shows the term the administrator actually activated, not
+    // whichever term happens to contain today's date.
     supabase
-      .from("academic_years")
-      .select("id, name, terms ( id, name, starts_on, ends_on )")
+      .from("terms")
+      .select("name, academic_years ( name )")
       .eq("school_id", schoolId)
       .eq("is_current", true)
-      .maybeSingle(),
+      .order("starts_on", { ascending: true })
+      .limit(1),
   ]);
 
-  const today = utcToday();
-  let activeTerm: string | null = null;
-  if (currentYear) {
-    const terms = (currentYear.terms ?? []) as {
-      name: string;
-      starts_on: string;
-      ends_on: string;
-    }[];
-    const current = terms.find(
-      (t) => t.starts_on <= today && today <= t.ends_on,
-    );
-    activeTerm = current
-      ? `${current.name} (${currentYear.name as string})`
-      : terms.length > 0
-        ? `${terms[0].name} (${currentYear.name as string})`
-        : (currentYear.name as string);
-  }
+  const currentTerm = currentTermRows?.[0] ?? null;
+  const activeTerm = currentTerm ? (currentTerm.name as string) : null;
+  const activeTermYear = currentTerm
+    ? ((currentTerm.academic_years as { name: string }[] | null)?.[0]?.name ??
+      null)
+    : null;
 
   const sevenDaysAgo = utcDaysAgo(7);
   const { count: recentActivityCount } = await supabase
@@ -192,6 +184,7 @@ export async function DashboardGate() {
     totalTeachers: totalTeachers ?? 0,
     totalClasses: totalClasses ?? 0,
     activeTerm,
+    activeTermYear,
     recentActivityCount: recentActivityCount ?? 0,
   };
 

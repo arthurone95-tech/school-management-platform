@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { TextField } from "@/components/ui/form";
+import { PasswordField, TextField } from "@/components/ui/form";
 import { useRouter } from "next/navigation";
 
 /**
@@ -20,6 +20,7 @@ export function SignupForm() {
   const [schoolName, setSchoolName] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -41,6 +42,11 @@ export function SignupForm() {
     }
     if (typeof adminPassword !== "string" || adminPassword.trim().length < 6) {
       setError("Administrator password must be at least 6 characters.");
+      setLoading(false);
+      return;
+    }
+    if (adminPassword !== confirmPassword) {
+      setError("The two passwords do not match.");
       setLoading(false);
       return;
     }
@@ -113,14 +119,24 @@ export function SignupForm() {
         required
       />
 
-      <TextField
+      <PasswordField
         label="Administrator password"
         name="adminPassword"
-        type="password"
+        autoComplete="new-password"
         placeholder="e.g. TempPass123!"
         value={adminPassword}
         onChange={(e) => setAdminPassword(e.target.value)}
         hint="Minimum 6 characters"
+        required
+      />
+
+      <PasswordField
+        label="Confirm password"
+        name="confirmPassword"
+        autoComplete="new-password"
+        placeholder="Repeat the password"
+        value={confirmPassword}
+        onChange={(e) => setConfirmPassword(e.target.value)}
         required
       />
 

@@ -2,7 +2,7 @@
 
 **Project:** School Management Platform\
 **Document status:** Living decision record\
-**Version:** 1.6
+**Version:** 1.12
 
 **Note on D-031 and D-032:** these two decisions were taken during an unattended
 autonomous session on 2026-10-18, without owner approval, under a standing
@@ -562,6 +562,101 @@ Evaluate costs, credentials, reliability, security, and alternatives before intr
 - **Alternatives:** Removing the school code was rejected because it would require changing D-020 student sign-in. Owner-chosen codes were rejected because they cause format mistakes and collision errors. Storing the code in client-side JavaScript was rejected in favour of an HttpOnly cookie that the server can read and the browser cannot script.
 - **Consequences:** The sign-up API no longer accepts a meaningful `schoolCode`; its response still carries the generated code. Returning students on the same browser normally type only username and password. On shared devices the code remains present, which is acceptable because it is not a credential; the password is never remembered. Secret-gated platform provisioning routes are unchanged by this decision.
 - **Dependencies:** `src/lib/server/school-code.ts`, `src/lib/portal/school-code-cookie.ts`, signup and portal sign-in routes, school profile UI, student home API/UI, and documentation updates.
+
+### D-039: Weekly attendance register, school-wide "Times Open" and non-school days
+
+- **Status:** Confirmed, implemented and applied 2026-12-08; migration `20261208000001_attendance_calendar.sql` must be applied to each environment before the weekly endpoint works there.
+- **Date:** 2026-12-08
+- **Context:** The first attendance slice (D-030) records one class/date/subject register but presents a single day. Teachers need the physical class register shape: one row per learner and one column per school day, with boys and girls separated, daily and weekly present totals, and a cumulative count of how many times the class has opened during the term. The school calendar already stores holidays, but nothing prevented a register from being opened or marked on a holiday, and there was no midterm break type.
+- **Decision:**
+  - The register is shown as independent Monday–Friday weeks. Each week computes from its own saved marks; a week with nothing saved shows daily `—` and weekly `0`, and does not borrow from another week.
+  - Daily totals show the saved **present** count for boys and girls on each marked day, and `—` for an unopened or unsaved day. Weekly totals sum the saved present marks in that week. Opening a day without saving it does not count as marked.
+  - **"Times Open"** is school-wide and cumulative: every Monday–Friday from the term's start through the end of the week being viewed, capped at today and at the term's end, minus `HOLIDAY` and `MIDTERM` dates. It is identical for every class and independent of any assessment or grading framework.
+  - `HOLIDAY` and `MIDTERM` are the non-school event types and close attendance. All other event types remain school days; D-044 later removed the unused `EXAM` calendar type. Closure is per date, so a partial-week break locks only those dates and the remaining weekdays stay open and continue the cumulative count.
+  - Administrators set or update holidays and midterms through the existing academic-events/calendar setup. `MIDTERM` is added to the permitted event types in the database, the server parser and the events/academics interfaces, with guidance that Holiday and Midterm close attendance.
+  - Non-school columns are locked and unmarkable in the register and are labelled `Holiday` or `Midterm`. The lock is enforced in trusted server operations and again in the database RLS policies, not only in the browser.
+  - `class_roster` now returns each learner's `gender` alongside id, registration number and name, so a teacher can split a register without `learner.read`. Boys are listed first, then girls, each surname-first, with a divider between sections. Learners whose legacy gender is missing or `other` are shown in an `Unspecified gender` section rather than hidden. New learners must supply `male` or `female`; this was already enforced by `learners.gender` and the enrolment parser.
+  - When a class has more than one register on a date, the week reads the whole-class session (`subject_id` null) when present, otherwise the single subject session.
+- **Reasoning:** A week-at-a-time book matches how class registers are actually kept and lets each week stand on its own. Counting only saved `present` marks keeps totals honest and avoids treating a glance at a day as attendance. Making Times Open school-wide and calendar-driven gives every class the same denominator without introducing a grading or timetable dependency. Reusing `class_roster` keeps the teacher's least-privilege boundary from D-030 rather than widening it to `learner.read`. Enforcing the non-school lock in both the server and RLS follows the project's defence-in-depth rule for child data.
+- **Alternatives:** Counting every weekday regardless of holidays was rejected because it inflates the denominator. A per-class Times Open was rejected because the same school calendar should apply to every class. Treating `EXAM` as closed was rejected because examinations are school days. Hiding learners with missing or `other` gender was rejected because a child must still be markable. Widening the teacher roster to `learner.read` was rejected as unnecessary exposure.
+- **Consequences:** A register can no longer be opened or written on a `HOLIDAY` or `MIDTERM`, returning a distinct `non_school_day` refusal. Existing attendance on a date later marked as a holiday remains stored but is not counted in the week's present totals; the day is shown closed. `Times Open` depends on a term existing for the selected class and on the term's dates; without a term it is `0`. The weekly view adds a `recordedCount` per day so an opened-but-unsaved day is distinguishable from a saved one. No new role or permission is introduced.
+- **Dependencies:** Migration `20261208000001_attendance_calendar.sql` (adds `class_roster.gender`, the `MIDTERM` event type, `attendance_terms`, `is_non_school_day`, `is_non_school_attendance_session` and `attendance_non_school_days`, and recreates the attendance insert/update policies with the non-school lock). It depends on `20261017000006_phase4_attendance.sql` and `20261105000014_academics_foundation.sql`. The endpoint is `/api/staff/attendance/week`; the register lives on `/dashboard/attendance`.
+- **Approval:** Project owner approved the plan and the five clarifying answers on 2026-12-08.
+
+### D-040: Term calendar shape, cross-term vacation conflicts and optional academic-year names
+
+- **Status:** Confirmed and implemented 2026-12-08.
+- **Date:** 2026-12-08
+- **Context:** Term creation previously accepted a vacation window inside the term, which does not match how schools work: teaching and examinations happen inside the term, and vacation begins when the term closes. A later term could also be created inside an earlier term's vacation. Separately, an academic-year name was compulsory even though the dates are what identify the year, and the academics list showed both a status badge and a duplicate `Current` badge while the action still read `Activate` after activation.
+- **Decision:**
+  - Exams remain inside the term: an exam window cannot start before the term or end after it.
+  - Vacation begins on the term's closing day or the day after it. A vacation start before the closing day, or later than the day after, is rejected with an explanatory message. The vacation may run into the break beyond the term.
+  - A term whose dates fall inside another term's vacation in the same academic year is rejected, as is a vacation that overlaps another term. The message names the conflicting term and its dates so the administrator can adjust either record.
+  - The academic-year name is optional. When it is blank, the server stores a date-range label (`start to end`), so the database keeps its existing non-null, unique-name constraint. Editing a year with a blank name keeps the current name.
+  - The status shown on an academic year or term is a single badge, highlighted when `ACTIVE`. An active record offers `Deactivate`, which returns it to `UPCOMING`; `Close` remains available while the record is not closed.
+- **Reasoning:** The term calendar should describe real school operations rather than allow contradictory dates. Checking sibling terms in the same academic year prevents a new term from being scheduled during a break. Reusing the dates for a missing name avoids a schema migration and keeps every year identifiable, while still letting schools type their own label. One status badge removes the confusing `ACTIVE`/`Current` duplication.
+- **Alternatives:** Allowing any vacation inside the term was rejected as incorrect. Making `name` nullable was rejected for now because it would require a migration, null handling across reports and a decision about name uniqueness; the date-range fallback achieves the user-visible behaviour without that churn. Keeping duplicate status indicators was rejected as confusing.
+- **Consequences:** Existing terms whose stored vacation falls inside the term remain readable, but changing their calendar now requires correcting the vacation dates. Status-only activation of a legacy term is not re-validated, so it is not blocked by old data. Term creation and calendar edits perform one extra read of sibling terms in the same academic year. No new role or permission is introduced.
+- **Dependencies:** `src/lib/administration/requests.ts`, `src/lib/server/administration.ts`, `src/app/api/staff/academic-years/route.ts`, `src/app/dashboard/academics/academics-client.tsx`.
+
+### D-041: Examination tab scope and term entry order
+
+- **Status:** Confirmed and implemented 2026-12-08.
+- **Date:** 2026-12-08
+- **Context:** The Examinations tab mixed two levels of planning: the term's examination window (set once when creating the term) and the detailed subject-by-subject timetable. It also showed a marks-submission progress and export card, which the owner found unnecessary and out of scope for this page. The term forms also listed vacation before the examination window.
+- **Decision:**
+  - The term's examination window remains the overall period; the Examinations tab keeps only the detailed planning that the term window cannot express: creating an exam schedule and adding timetable slots (subject, class, date, time, room, supervisor), with printing and publishing. (The manual schedule-creation part is superseded by D-042.)
+  - The marks-submission and completion card, its assessment-progress list, its examination report download and its `report.export` dependency are removed from the Academics page. Assessment and result features elsewhere are unchanged.
+  - Term forms and term summaries show the examination window before the vacation window.
+- **Reasoning:** A term window says **when** examinations happen overall; a schedule and its slots say **which subject and class sit when, where and under whose supervision**. Those are complementary and both useful. Marks progress belongs with the results workflow, not with calendar planning, and its presence made the page more complicated without helping schedule examinations.
+- **Alternatives:** Removing the whole Examinations tab was rejected because schools still need a printable subject/class examination timetable and room/supervisor allocation. Keeping the marks card was rejected as unnecessary duplication of the results area.
+- **Consequences:** The Academics page no longer fetches `/api/staff/assessments` or offers the results export. Users who need marks progress or result exports use the Results area. No permission or database change is introduced.
+- **Dependencies:** `src/app/dashboard/academics/academics-client.tsx`, `src/app/dashboard/academics/academics-gate.tsx`.
+
+### D-042: Term examination window is the single source for exam timetables
+
+- **Status:** Confirmed and implemented 2026-12-09.
+- **Date:** 2026-12-09
+- **Context:** D-041 kept a manual "Create exam schedule" form alongside the term's `examStart`/`examEnd`. The two could disagree: a schedule created with dates outside the term looked valid while contradicting the term calendar. The page also presented schedule preparation above the timetable slots, so the natural order (add slots, then review the timetable) was reversed.
+- **Decision:**
+  - Remove the manual "Create exam schedule" form from the Examinations tab. The term's examination window remains the only place where examination dates are entered.
+  - The timetable slots form selects a **term**, not a schedule. On the first slot for a term, the server creates the term's exam schedule from `examStart`/`examEnd`; on later slots it reuses that schedule. If the term's examination window was edited, the server updates the existing schedule dates to match before adding the slot.
+  - Show **Exam timetable slots** first and **Exam schedules and preparation** below it. The preparation card lists each term's timetable, allows viewing/printing, publishing for learners, and supervisor/room checks.
+- **Reasoning:** One source of truth prevents contradictory exam dates, removes a duplicate entry step, and keeps the simple workflow the owner asked for: pick the term, add subject/class sittings, then review and publish.
+- **Alternatives:** Keeping both entry points and validating that the schedule matched the term was rejected as unnecessary duplication. Moving the term's exam dates into the Examinations tab was rejected because terms are already created on the Academic Years & Terms tab and the term window belongs with the term.
+- **Consequences:** The slot endpoint now accepts `termId` instead of `examScheduleId`. D-044 later removed the unused manual schedule-create API and moved date enforcement into the database. Existing schedules keep their rows and names; their dates follow the term. No permission or role change is introduced.
+- **Dependencies:** `src/app/dashboard/academics/academics-client.tsx`, `src/app/api/staff/exam-timetable-slots/route.ts`, `src/lib/administration/requests.ts`, `src/lib/server/academics-exams.ts`.
+
+### D-043: Calendar events no longer offer an Examination type
+
+- **Status:** Superseded by D-044 (2026-12-09). The option was removed here first; D-044 completes the cleanup in the database.
+- **Date:** 2026-12-09
+- **Context:** The academic calendar's Activity **Type** still offered **Examination**, even though examination dates are set on the term and detailed sittings are now built only in the Examinations tab (D-042). A calendar “Examination” entry created a separate, unlinked record that could contradict the term's exam window.
+- **Decision:**
+  - Remove **Examination** from the calendar event types offered in the Academics and Events interfaces.
+  - Keep the `EXAM` value in the database constraint, the display-label map and the server parser so existing calendar rows remain readable, editable without an accidental type change, and deletable. No data is changed or migrated.
+  - Add a hint on the Type field pointing to the term and the Academics page.
+- **Reasoning:** Examinations already have one authoritative place. Removing the duplicate calendar type from the interface prevents contradictory dates and keeps the calendar focused on holidays, midterms and general school events.
+- **Alternatives:** Keeping the type in the interface was rejected as misleading duplication. Removing `EXAM` from the parser or rewriting existing events was rejected because it would break editing of legacy rows or alter user data without need.
+- **Consequences:** New calendar events cannot be created with type `EXAM` through the interface. Existing `EXAM` events still display as “Examination”, remain editable and can be deleted. `HOLIDAY` and `MIDTERM` attendance closure is unchanged.
+- **Dependencies:** `src/app/dashboard/academics/academics-client.tsx`, `src/app/dashboard/events/events-client.tsx`, `src/lib/administration/requests.ts`.
+
+### D-044: Database-level academic integrity cleanup
+
+- **Status:** Confirmed and implemented in code and migration on 2026-12-09. The migration was applied to the single Supabase project on 2026-12-09 through `tests/live/apply-pending-migrations.mjs --apply`; the migration ledger, constraints and unique index were verified afterwards.
+- **Date:** 2026-12-09
+- **Context:** The project is pre-launch and all existing records are test data. The owner confirmed that cleaning the system for future real users matters more than preserving old test rows. Several duplicate or permissive paths remained: a manual exam-schedule create API, schedule dates that could drift from the term, no database rule preventing duplicate schedules per term, term windows enforced only in server code, and the `EXAM` calendar type still permitted by the database constraint.
+- **Decision:**
+  - **One timetable per term.** Add a unique index on `exam_schedules (school_id, term_id)`. Remove the manual schedule-create endpoint, parser and server function. The schedule is only created from the term's examination window when its first timetable slot is added.
+  - **Term controls the timetable.** Add a database trigger that requires schedule dates to equal the term's `exam_start`/`exam_end`, and an after-update trigger that keeps existing schedule dates in step. If the term's examination window is cleared, its timetable is removed.
+  - **Status only.** The schedule update endpoint now accepts only `DRAFT` or `PUBLISHED`; names and dates cannot be changed through it, and a database check limits the column to those two values. Existing other statuses become `DRAFT`. The unused schedule-delete path is removed.
+  - **Term dates constrained.** Add database checks that vacation begins on the term's closing day or the next day and never ends before it starts, and that the examination window stays inside the term. Add a trigger that rejects a term overlapping a sibling term's vacation, or a vacation overlapping a sibling term, within the same academic year.
+  - **No `EXAM` calendar type.** Convert existing `EXAM` events to `GENERAL`, remove `EXAM` from the database check constraint, and remove it from the server parser and display maps.
+  - **Clean legacy timetables in the migration.** Delete schedules whose term has no examination window; merge duplicate schedules by keeping the one with the most slots and repointing the rest; delete slots outside the term window and exact duplicate sittings; sync kept schedules to the term dates.
+- **Reasoning:** Server checks can be bypassed by direct database writes or future code paths, and the earlier test data left duplicate schedules that could show contradictory timetables. Moving the rules into the database gives one authoritative structure for the real users who will use the system.
+- **Alternatives:** Keeping the manual schedule API or the `EXAM` value was rejected as a continuing source of contradictory records. Preserving every legacy timetable row was rejected because the owner confirmed test data does not need to survive; merging and deleting only impossible or duplicate rows keeps the result coherent.
+- **Consequences:** Adding the first timetable slot now requires the term to have both examination dates. Clearing those dates removes the term's timetable. Direct SQL attempts to create a second schedule per term or to date a schedule differently from the term are rejected. Existing `EXAM` calendar rows become `GENERAL`. No role or permission changes are introduced.
+- **Dependencies:** Migration `20261209000001_academic_integrity.sql`; `src/lib/server/academics-exams.ts`; `src/app/api/staff/exam-schedules/route.ts`; `src/app/api/staff/exam-schedules/update/route.ts`; `src/lib/administration/requests.ts`; `src/app/dashboard/academics/academics-client.tsx`; `src/app/dashboard/events/events-client.tsx`.
 
 ## 5. Decisions Required Before Relevant Features
 

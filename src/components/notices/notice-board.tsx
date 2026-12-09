@@ -63,11 +63,12 @@ const STATUS_LABELS: Record<NoticeStatus, string> = {
   archived: "Archived",
 };
 
-const STATUS_VARIANTS: Record<NoticeStatus, "neutral" | "success" | "warning"> = {
-  draft: "warning",
-  published: "success",
-  archived: "neutral",
-};
+const STATUS_VARIANTS: Record<NoticeStatus, "neutral" | "success" | "warning"> =
+  {
+    draft: "warning",
+    published: "success",
+    archived: "neutral",
+  };
 
 const AUDIENCE_LABELS: Record<NoticeAudience, string> = {
   everyone: "Everyone",
@@ -152,7 +153,10 @@ function formFromNotice(notice: NoticeItem): NoticeFormState {
   };
 }
 
-function audienceLabel(notice: NoticeItem, classes: readonly ClassOption[]): string {
+function audienceLabel(
+  notice: NoticeItem,
+  classes: readonly ClassOption[],
+): string {
   if (notice.audience !== "classes") {
     return AUDIENCE_LABELS[notice.audience];
   }
@@ -162,7 +166,9 @@ function audienceLabel(notice: NoticeItem, classes: readonly ClassOption[]): str
   const names = notice.classIds
     .map((id) => classes.find((item) => item.id === id)?.name)
     .filter((name): name is string => Boolean(name));
-  return names.length > 0 ? `Selected classes: ${names.join(", ")}` : "Selected classes";
+  return names.length > 0
+    ? `Selected classes: ${names.join(", ")}`
+    : "Selected classes";
 }
 
 function readFile(file: File): Promise<string> {
@@ -203,13 +209,15 @@ export function NoticeBoard({
   canManage,
   heading = "Notice Board",
   description = "School news, announcements and events in one place.",
+  initialCategory = "news",
 }: {
   readonly basePath: string;
   readonly canManage: boolean;
   readonly heading?: string;
   readonly description?: string;
+  readonly initialCategory?: NoticeCategory;
 }) {
-  const [category, setCategory] = useState<NoticeCategory>("news");
+  const [category, setCategory] = useState<NoticeCategory>(initialCategory);
   const [notices, setNotices] = useState<NoticeItem[] | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -238,7 +246,12 @@ export function NoticeBoard({
           readonly classes?: Array<{ id: string; name: string }>;
         };
         if (!cancelled && response.ok) {
-          setClasses((body.classes ?? []).map((item) => ({ id: item.id, name: item.name })));
+          setClasses(
+            (body.classes ?? []).map((item) => ({
+              id: item.id,
+              name: item.name,
+            })),
+          );
         }
       } catch {
         // Class targeting will be unavailable with an inline message in the form.
@@ -297,7 +310,9 @@ export function NoticeBoard({
     setFormError(null);
 
     try {
-      const endpoint = form.id ? "/api/staff/notices/update" : "/api/staff/notices";
+      const endpoint = form.id
+        ? "/api/staff/notices/update"
+        : "/api/staff/notices";
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -359,7 +374,9 @@ export function NoticeBoard({
       const response = await fetch("/api/staff/notices/update", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(requestBody({ ...formFromNotice(notice), status })),
+        body: JSON.stringify(
+          requestBody({ ...formFromNotice(notice), status }),
+        ),
       });
       const body = (await response.json().catch(() => ({}))) as {
         readonly ok?: boolean;
@@ -370,7 +387,9 @@ export function NoticeBoard({
         return;
       }
       setDetail(null);
-      setSuccess(status === "published" ? "Notice published." : "Notice archived.");
+      setSuccess(
+        status === "published" ? "Notice published." : "Notice archived.",
+      );
       setRefreshTick((value) => value + 1);
     } catch {
       setError(NETWORK_MESSAGE);
@@ -472,7 +491,11 @@ export function NoticeBoard({
         <PageHeading title={heading} description={description} />
       </div>
 
-      <div className="notice-tabs" role="tablist" aria-label="Notice categories">
+      <div
+        className="notice-tabs"
+        role="tablist"
+        aria-label="Notice categories"
+      >
         {NOTICE_CATEGORIES.map((value) => (
           <button
             key={value}
@@ -537,7 +560,7 @@ export function NoticeBoard({
             {currentlyShown.map((notice) => {
               const hasImage = Boolean(
                 notice.attachmentUrl &&
-                  notice.attachmentContentType?.startsWith("image/"),
+                notice.attachmentContentType?.startsWith("image/"),
               );
               const audience = audienceLabel(notice, classes);
               const dateRange = `${formatCalendarDate(notice.startsOn, "—")} – ${formatCalendarDate(notice.endsOn, "—")}`;
@@ -559,7 +582,10 @@ export function NoticeBoard({
                     <div className="notice-row__main">
                       <div className="notice-row__heading">
                         <h2 className="notice-row__title">{notice.title}</h2>
-                        <time className="notice-row__date" dateTime={notice.publishedOn}>
+                        <time
+                          className="notice-row__date"
+                          dateTime={notice.publishedOn}
+                        >
                           {formatCalendarDate(notice.publishedOn)}
                         </time>
                         {canManage ? (
@@ -569,13 +595,19 @@ export function NoticeBoard({
                         ) : null}
                         {notice.priority !== "normal" ? (
                           <Badge
-                            variant={notice.priority === "urgent" ? "danger" : "warning"}
+                            variant={
+                              notice.priority === "urgent"
+                                ? "danger"
+                                : "warning"
+                            }
                           >
                             {PRIORITY_LABELS[notice.priority]}
                           </Badge>
                         ) : null}
                       </div>
-                      <p className="notice-row__description">{notice.description}</p>
+                      <p className="notice-row__description">
+                        {notice.description}
+                      </p>
                       <dl className="notice-row__meta">
                         <div>
                           <dt>Audience</dt>
@@ -619,7 +651,9 @@ export function NoticeBoard({
         open={form !== null}
         onClose={() => setForm(null)}
         title={form?.id ? "Edit notice" : "Create notice"}
-        description={form ? CATEGORY_META[form.category].description : undefined}
+        description={
+          form ? CATEGORY_META[form.category].description : undefined
+        }
         size="lg"
       >
         {form ? (
@@ -630,11 +664,16 @@ export function NoticeBoard({
               required
               maxLength={160}
               value={form.title}
-              onChange={(event) => setForm({ ...form, title: event.target.value })}
+              onChange={(event) =>
+                setForm({ ...form, title: event.target.value })
+              }
             />
             <div className="field">
               <label className="field__label" htmlFor="notice-description">
-                Description <span className="field__required" aria-hidden="true">*</span>
+                Description{" "}
+                <span className="field__required" aria-hidden="true">
+                  *
+                </span>
               </label>
               <textarea
                 id="notice-description"
@@ -643,7 +682,9 @@ export function NoticeBoard({
                 maxLength={5000}
                 required
                 value={form.description}
-                onChange={(event) => setForm({ ...form, description: event.target.value })}
+                onChange={(event) =>
+                  setForm({ ...form, description: event.target.value })
+                }
               />
             </div>
             <div className="form-grid">
@@ -652,13 +693,18 @@ export function NoticeBoard({
                 type="date"
                 required
                 value={form.publishedOn}
-                onChange={(event) => setForm({ ...form, publishedOn: event.target.value })}
+                onChange={(event) =>
+                  setForm({ ...form, publishedOn: event.target.value })
+                }
               />
               <SelectField
                 label="Status"
                 value={form.status}
                 onChange={(event) =>
-                  setForm({ ...form, status: event.target.value as NoticeStatus })
+                  setForm({
+                    ...form,
+                    status: event.target.value as NoticeStatus,
+                  })
                 }
                 options={NOTICE_STATUSES.map((value) => ({
                   value,
@@ -670,7 +716,10 @@ export function NoticeBoard({
               label="Audience"
               value={form.audience}
               onChange={(event) =>
-                setForm({ ...form, audience: event.target.value as NoticeAudience })
+                setForm({
+                  ...form,
+                  audience: event.target.value as NoticeAudience,
+                })
               }
               options={NOTICE_AUDIENCES.map((value) => ({
                 value,
@@ -702,31 +751,50 @@ export function NoticeBoard({
             {form.category === "announcement" || form.category === "event" ? (
               <div className="form-grid">
                 <TextField
-                  label={form.category === "event" ? "Start date" : "Start date (optional)"}
+                  label={
+                    form.category === "event"
+                      ? "Start date"
+                      : "Start date (optional)"
+                  }
                   type="date"
                   required={form.category === "event"}
                   value={form.startsOn}
-                  onChange={(event) => setForm({ ...form, startsOn: event.target.value })}
+                  onChange={(event) =>
+                    setForm({ ...form, startsOn: event.target.value })
+                  }
                 />
                 <TextField
-                  label={form.category === "event" ? "End date" : "End date (optional)"}
+                  label={
+                    form.category === "event"
+                      ? "End date"
+                      : "End date (optional)"
+                  }
                   type="date"
                   required={form.category === "event"}
                   value={form.endsOn}
-                  onChange={(event) => setForm({ ...form, endsOn: event.target.value })}
+                  onChange={(event) =>
+                    setForm({ ...form, endsOn: event.target.value })
+                  }
                 />
                 <TextField
-                  label={form.category === "event" ? "Venue" : "Venue (optional)"}
+                  label={
+                    form.category === "event" ? "Venue" : "Venue (optional)"
+                  }
                   required={form.category === "event"}
                   maxLength={160}
                   value={form.venue}
-                  onChange={(event) => setForm({ ...form, venue: event.target.value })}
+                  onChange={(event) =>
+                    setForm({ ...form, venue: event.target.value })
+                  }
                 />
                 <SelectField
                   label="Priority"
                   value={form.priority}
                   onChange={(event) =>
-                    setForm({ ...form, priority: event.target.value as NoticePriority })
+                    setForm({
+                      ...form,
+                      priority: event.target.value as NoticePriority,
+                    })
                   }
                   options={NOTICE_PRIORITIES.map((value) => ({
                     value,
@@ -759,7 +827,9 @@ export function NoticeBoard({
                   if (file) void uploadAttachment(file);
                 }}
               />
-              {uploading ? <p className="muted">Uploading attachment…</p> : null}
+              {uploading ? (
+                <p className="muted">Uploading attachment…</p>
+              ) : null}
               {form.attachmentUrl ? (
                 <div className="cluster">
                   {form.attachmentContentType?.startsWith("image/") ? (
@@ -804,7 +874,12 @@ export function NoticeBoard({
               >
                 Cancel
               </Button>
-              <Button type="submit" size="sm" loading={saving} disabled={uploading}>
+              <Button
+                type="submit"
+                size="sm"
+                loading={saving}
+                disabled={uploading}
+              >
                 {form.id ? "Save changes" : "Create notice"}
               </Button>
             </div>
@@ -816,7 +891,9 @@ export function NoticeBoard({
         open={detail !== null}
         onClose={() => setDetail(null)}
         title={detail?.title ?? "Notice"}
-        description={detail ? formatCalendarDate(detail.publishedOn) : undefined}
+        description={
+          detail ? formatCalendarDate(detail.publishedOn) : undefined
+        }
         size="md"
         footer={
           detail && canManage ? (
@@ -846,9 +923,13 @@ export function NoticeBoard({
                   {STATUS_LABELS[detail.status]}
                 </Badge>
               ) : null}
-              <Badge variant="info">{CATEGORY_META[detail.category].label}</Badge>
+              <Badge variant="info">
+                {CATEGORY_META[detail.category].label}
+              </Badge>
               {detail.priority !== "normal" ? (
-                <Badge variant={detail.priority === "urgent" ? "danger" : "warning"}>
+                <Badge
+                  variant={detail.priority === "urgent" ? "danger" : "warning"}
+                >
                   {PRIORITY_LABELS[detail.priority]}
                 </Badge>
               ) : null}

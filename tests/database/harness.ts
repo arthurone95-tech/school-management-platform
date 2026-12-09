@@ -41,16 +41,24 @@ const MIGRATIONS_DIR = fileURLToPath(
 );
 
 /**
- * Creates a fresh in-memory database with the Supabase stub and every approved
- * migration applied in filename order (the same order Supabase applies them).
+ * Creates a fresh in-memory database with the Supabase stub and approved
+ * migrations applied in filename order (the same order Supabase applies them).
+ * Pass `before` to stop at a migration so its own normalizing work can be
+ * tested against seeded pre-migration rows.
  * Runs as the superuser; use {@link actAs} to switch to a client role before
  * asserting policy behaviour.
  */
-export async function createTestDatabase(): Promise<PGlite> {
+export async function createTestDatabase(
+  options: {
+    /** Apply only migrations whose filename sorts before this one. */
+    readonly before?: string;
+  } = {},
+): Promise<PGlite> {
   const db = new PGlite();
   await db.exec(SUPABASE_STUB);
   const files = readdirSync(MIGRATIONS_DIR)
     .filter((name) => name.endsWith(".sql"))
+    .filter((name) => options.before === undefined || name < options.before)
     .sort();
   for (const name of files) {
     await db.exec(readFileSync(join(MIGRATIONS_DIR, name), "utf8"));

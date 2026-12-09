@@ -36,7 +36,7 @@ interface AcademicYearRow {
 const EVENT_TYPES = [
   "GENERAL",
   "HOLIDAY",
-  "EXAM",
+  "MIDTERM",
   "MEETING",
   "SPORTS",
   "CULTURAL",
@@ -46,7 +46,7 @@ const EVENT_TYPES = [
 const EVENT_TYPE_LABELS: Readonly<Record<string, string>> = {
   GENERAL: "General",
   HOLIDAY: "Holiday",
-  EXAM: "Examination",
+  MIDTERM: "Midterm",
   MEETING: "Meeting",
   SPORTS: "Sports",
   CULTURAL: "Cultural",
@@ -56,7 +56,7 @@ const EVENT_TYPE_LABELS: Readonly<Record<string, string>> = {
 const EVENT_TYPE_VARIANTS: Readonly<Record<string, BadgeVariant>> = {
   GENERAL: "neutral",
   HOLIDAY: "info",
-  EXAM: "warning",
+  MIDTERM: "warning",
   MEETING: "info",
   SPORTS: "success",
   CULTURAL: "success",
@@ -83,10 +83,12 @@ const EMPTY_FORM: EventFormState = {
   endsOn: "",
 };
 
-type Result<T> = { readonly ok: true; readonly value: T } | {
-  readonly ok: false;
-  readonly message: string;
-};
+type Result<T> =
+  | { readonly ok: true; readonly value: T }
+  | {
+      readonly ok: false;
+      readonly message: string;
+    };
 
 async function getJson<T>(
   url: string,
@@ -117,7 +119,9 @@ async function getJson<T>(
 async function postJson(
   url: string,
   body: unknown,
-): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }> {
+): Promise<
+  { readonly ok: true } | { readonly ok: false; readonly message: string }
+> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -317,7 +321,7 @@ export function EventsClient({
     <div className="dashboard-shell stack">
       <PageHeader
         title="Events and calendar"
-        description="School events, holidays and important dates for your academic year."
+        description="School events, holidays and important dates for your academic year. Holidays and midterms close attendance for every class."
       />
 
       {!canReadAcademic ? (
@@ -332,7 +336,7 @@ export function EventsClient({
         <Card>
           <CardHeader
             title={form.eventId === "" ? "Add an event" : "Edit event"}
-            description="Dates are inclusive. Leave the term unset for a whole-school event."
+            description="Dates are inclusive. A Holiday or Midterm closes attendance on those dates for every class; leave the term unset for a whole-school event."
           />
           <CardBody>
             <form className="inline-form" onSubmit={handleSubmit} noValidate>
@@ -353,6 +357,7 @@ export function EventsClient({
                 label="Type"
                 value={form.eventType}
                 onChange={(e) => updateForm("eventType", e.target.value)}
+                hint="Examinations are managed on the Academics page."
                 options={EVENT_TYPES.map((type) => ({
                   value: type,
                   label: EVENT_TYPE_LABELS[type] ?? type,
@@ -415,7 +420,9 @@ export function EventsClient({
                       <p className="record__title">{item.title}</p>
                       <p className="record__meta">
                         <Badge
-                          variant={EVENT_TYPE_VARIANTS[item.eventType] ?? "neutral"}
+                          variant={
+                            EVENT_TYPE_VARIANTS[item.eventType] ?? "neutral"
+                          }
                         >
                           {EVENT_TYPE_LABELS[item.eventType] ?? item.eventType}
                         </Badge>

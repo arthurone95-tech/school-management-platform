@@ -97,6 +97,65 @@ function readOptionalIsoDate(
   return { ok: true, value: raw };
 }
 
+/** Adds whole days to an ISO `YYYY-MM-DD` date without local-time drift. */
+function addIsoDays(value: string, days: number): string {
+  const date = new Date(`${value}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Vacation sits after teaching ends. It may begin on the term's closing day or
+ * the day after, and runs into the break; it must never fall inside the term.
+ */
+function validateVacationWindow(
+  start: string | null | undefined,
+  end: string | null | undefined,
+  termEnd?: string,
+): ParseResult<void> {
+  if (
+    start !== null &&
+    start !== undefined &&
+    end !== null &&
+    end !== undefined &&
+    end < start
+  ) {
+    return {
+      ok: false,
+      message: "The vacation end date must be on or after its start date.",
+    };
+  }
+  if (start !== null && start !== undefined && termEnd !== undefined) {
+    if (start < termEnd) {
+      return {
+        ok: false,
+        message:
+          "Vacation cannot start before the term ends. It begins on the term's closing day or the day after.",
+      };
+    }
+    if (start > addIsoDays(termEnd, 1)) {
+      return {
+        ok: false,
+        message:
+          "Vacation must begin on the term's closing day or the day after it ends.",
+      };
+    }
+  }
+  if (
+    end !== null &&
+    end !== undefined &&
+    termEnd !== undefined &&
+    end < termEnd
+  ) {
+    return {
+      ok: false,
+      message:
+        "Vacation cannot end before the term ends. It begins on the term's closing day or the day after.",
+    };
+  }
+  return { ok: true, value: undefined };
+}
+
 /** Checks that an optional window is ordered and, where known, inside the term. */
 function validateTermWindow(
   start: string | null | undefined,
@@ -273,7 +332,7 @@ export function parseSchoolProfileUpdateInput(body: unknown): ParseResult<{
 // ---------------------------------------------------------------------------
 
 export interface AcademicYearCreateInput {
-  readonly name: string;
+  readonly name?: string;
   readonly startsOn: string;
   readonly endsOn: string;
 }
@@ -284,20 +343,24 @@ export function parseAcademicYearCreateInput(
   if (!isRecord(body)) {
     return {
       ok: false,
-      message: "Enter a year name and its start and end dates.",
+      message: "Enter the academic year's start and end dates.",
     };
   }
 
   const rawName = readString(body, "name");
-  const name =
-    rawName === null
-      ? null
-      : cleanLabel(rawName, ACADEMIC_YEAR_NAME_MAX_LENGTH);
-  if (name === null) {
-    return {
-      ok: false,
-      message: `Enter a year name of 1 to ${ACADEMIC_YEAR_NAME_MAX_LENGTH} characters.`,
-    };
+  let name: string | undefined;
+  if (rawName !== null) {
+    const trimmed = rawName.trim();
+    if (trimmed.length > 0) {
+      const cleaned = cleanLabel(trimmed, ACADEMIC_YEAR_NAME_MAX_LENGTH);
+      if (cleaned === null) {
+        return {
+          ok: false,
+          message: `Enter a year name of 1 to ${ACADEMIC_YEAR_NAME_MAX_LENGTH} characters, or leave it blank.`,
+        };
+      }
+      name = cleaned;
+    }
   }
 
   const startsOn = readString(body, "startsOn");
@@ -315,7 +378,10 @@ export function parseAcademicYearCreateInput(
     };
   }
 
-  return { ok: true, value: { name, startsOn, endsOn } };
+  return {
+    ok: true,
+    value: { ...(name !== undefined ? { name } : {}), startsOn, endsOn },
+  };
 }
 
 export interface AcademicYearUpdateInput {
@@ -486,11 +552,9 @@ export function parseTermCreateInput(
   const examEnd = readOptionalIsoDate(body, "examEnd", "exam end date");
   if (!examEnd.ok) return examEnd;
 
-  const vacationWindow = validateTermWindow(
+  const vacationWindow = validateVacationWindow(
     vacationStart.value,
     vacationEnd.value,
-    "vacation",
-    startsOn,
     endsOn,
   );
   if (!vacationWindow.ok) return vacationWindow;
@@ -641,11 +705,9 @@ export function parseTermUpdateInput(
     };
   }
 
-  const vacationWindow = validateTermWindow(
+  const vacationWindow = validateVacationWindow(
     value.vacationStart,
     value.vacationEnd,
-    "vacation",
-    value.startsOn,
     value.endsOn,
   );
   if (!vacationWindow.ok) return vacationWindow;
@@ -888,7 +950,11 @@ export function parseAssignmentCreateInput(
 
   let subjectName: string | null = null;
   const rawSubjectName = body["subjectName"];
-  if (rawSubjectName !== undefined && rawSubjectName !== null && rawSubjectName !== "") {
+  if (
+    rawSubjectName !== undefined &&
+    rawSubjectName !== null &&
+    rawSubjectName !== ""
+  ) {
     if (
       typeof rawSubjectName !== "string" ||
       rawSubjectName.trim().length === 0 ||
@@ -901,7 +967,8 @@ export function parseAssignmentCreateInput(
   if (subjectName !== null && subjectId !== null) {
     return {
       ok: false,
-      message: "Choose either a subject from the list or a named subject, not both.",
+      message:
+        "Choose either a subject from the list or a named subject, not both.",
     };
   }
   if (subjectName !== null && classId === null) {
@@ -1003,11 +1070,13 @@ export function parseAcademicEventCreateInput(body: unknown): ParseResult<{
   const description = optText("description", 500);
 
   const eventType = readString(body, "eventType") ?? "GENERAL";
+  // Examinations live on the term and in the Examinations tab, so they are not
+  // a calendar event type (D-044).
   if (
     ![
       "GENERAL",
       "HOLIDAY",
-      "EXAM",
+      "MIDTERM",
       "MEETING",
       "SPORTS",
       "CULTURAL",
@@ -1036,57 +1105,11 @@ export function parseAcademicEventCreateInput(body: unknown): ParseResult<{
 }
 
 // ---------------------------------------------------------------------------
-// Exam schedules
-// ---------------------------------------------------------------------------
-
-export function parseExamScheduleCreateInput(body: unknown): ParseResult<{
-  termId: string;
-  name: string;
-  startsOn: string;
-  endsOn: string;
-}> {
-  if (!isRecord(body)) {
-    return { ok: false, message: "Invalid request body." };
-  }
-
-  const termIdRaw = readString(body, "termId");
-  if (termIdRaw === null || !UUID_PATTERN.test(termIdRaw.trim())) {
-    return { ok: false, message: "Choose a term." };
-  }
-
-  const nameRaw = readString(body, "name");
-  const name = nameRaw === null ? null : nameRaw.trim();
-  if (name === null || name.length < 1 || name.length > 120) {
-    return {
-      ok: false,
-      message: "Enter an exam schedule name of 1 to 120 characters.",
-    };
-  }
-
-  const startsOn = readString(body, "startsOn");
-  const endsOn = readString(body, "endsOn");
-  if (startsOn === null || !isIsoDate(startsOn)) {
-    return { ok: false, message: "Enter a valid start date." };
-  }
-  if (endsOn === null || !isIsoDate(endsOn)) {
-    return { ok: false, message: "Enter a valid end date." };
-  }
-  if (startsOn > endsOn) {
-    return { ok: false, message: "End date must be on or after start date." };
-  }
-
-  return {
-    ok: true,
-    value: { termId: termIdRaw.trim(), name, startsOn, endsOn },
-  };
-}
-
-// ---------------------------------------------------------------------------
 // Exam timetable slots
 // ---------------------------------------------------------------------------
 
 export function parseExamTimetableSlotCreateInput(body: unknown): ParseResult<{
-  examScheduleId: string;
+  termId: string;
   subjectId: string;
   classId: string;
   examDate: string;
@@ -1099,12 +1122,9 @@ export function parseExamTimetableSlotCreateInput(body: unknown): ParseResult<{
     return { ok: false, message: "Invalid request body." };
   }
 
-  const examScheduleIdRaw = readString(body, "examScheduleId");
-  if (
-    examScheduleIdRaw === null ||
-    !UUID_PATTERN.test(examScheduleIdRaw.trim())
-  ) {
-    return { ok: false, message: "Choose an exam schedule." };
+  const termIdRaw = readString(body, "termId");
+  if (termIdRaw === null || !UUID_PATTERN.test(termIdRaw.trim())) {
+    return { ok: false, message: "Choose a term." };
   }
 
   const subjectIdRaw = readString(body, "subjectId");
@@ -1163,7 +1183,7 @@ export function parseExamTimetableSlotCreateInput(body: unknown): ParseResult<{
   return {
     ok: true,
     value: {
-      examScheduleId: examScheduleIdRaw.trim(),
+      termId: termIdRaw.trim(),
       subjectId: subjectIdRaw.trim(),
       classId: classIdRaw.trim(),
       examDate,

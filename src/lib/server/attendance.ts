@@ -8,42 +8,21 @@ import type {
   AttendanceSessionSummary,
   AttendanceStatus,
   AttendanceSubjectOption,
+  AttendanceTermOption,
+  AttendanceWeek,
+  AttendanceWeekDay,
+  LearnerGender,
+  NonSchoolKind,
 } from "@/lib/attendance/types";
 import { ATTENDANCE_STATUSES } from "@/lib/attendance/requests";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
-/**
- * Trusted attendance operations (docs/DECISIONS.md D-030).
- *
- * Every read and write runs on the caller's *session* client, exactly like the
- * enrolment and administration operations (D-018, D-028, D-029). The school id is
- * resolved from the caller's own membership before these are called, so Row
- * Level Security — not this module — is the enforcement boundary.
- *
- * The two rules that RLS cannot express live here, in trusted server code:
- *
- *   * **Teacher class scope.** `can_access_class` (migration 0006) restricts a
- *     teacher to the classes they are assigned to. A write for any other class
- *     is refused by the policy, so a `404` here means "no such session *for
- *     you*" and never reveals another school's or another class's data.
- *   * **The correction window.** A teacher may correct a register while the
- *     session date is still today; an administrator may correct any time
- *     (`attendance.report`). This is a business rule, not an access rule, so it
- *     is checked explicitly and returned as a typed reason.
- *
- * Nothing here deletes. A register is corrected by writing the full register
- * again, which upserts by `(session_id, learner_id)`.
- */
-
 export type FailureReason = "not_found" | "duplicate" | "invalid" | "other";
-
-/** Why a correction was refused. Distinct from `invalid`, which is a bad request. */
 export type CorrectionRefusal = "closed_for_teacher";
-
-/** Every reason a write can fail, mapped onto a status code by each route. */
-export type WriteReason = FailureReason | CorrectionRefusal;
+export type CalendarRefusal = "non_school_day";
+export type WriteReason = FailureReason | CorrectionRefusal | CalendarRefusal;
 
 export interface WriteFailure {
   readonly ok: false;
@@ -51,7 +30,6 @@ export interface WriteFailure {
   readonly message: string;
 }
 
-/** Maps a PostgreSQL error code onto a caller-facing reason. */
 function classify(error: unknown): FailureReason {
   const code = (error as { code?: string } | null)?.code;
   switch (code) {
@@ -78,19 +56,6 @@ function failureMessage(reason: FailureReason, subject: string): string {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Lookup options (class and subject pickers)
-// ---------------------------------------------------------------------------
-
-/**
- * The classes the caller may take attendance for, read through
- * `accessible_classes` (migration 0007).
- *
- * That function is needed because a teacher deliberately holds no `class.read`
- * (D-030): the only classes they learn about are the ones they are assigned to.
- * The function is `SECURITY DEFINER` and gated, so calling it cannot widen
- * access; it returns class names only, never learner data.
- */
 export async function listAttendanceClasses(
   supabase: ServerClient,
   schoolId: string,
@@ -113,11 +78,6 @@ export async function listAttendanceClasses(
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/**
- * The active subjects the caller may use in one class, through `class_subjects`
- * (migration 0007). A teacher sees their own subjects in their own class; an
- * administrator sees every active subject.
- */
 export async function listClassSubjects(
   supabase: ServerClient,
   schoolId: string,
@@ -144,27 +104,57 @@ export async function listClassSubjects(
   }));
 }
 
-// ---------------------------------------------------------------------------
-// Sessions
-// ---------------------------------------------------------------------------
+interface TermCalendarRow {
+  readonly term_id: string;
+  readonly term_name: string;
+  readonly academic_year_name: string;
+  readonly starts_on: string;
+  readonly ends_on: string;
+  readonly is_current: boolean;
+  readonly status: string;
+}
 
 /**
- * One row as PostgREST returns it. The embedded `classes`/`subjects` come back
- * as arrays even though each is a many-to-one embed, so the shape is read as an
- * array and the first element (or none) is used.
+ * The school's term calendar for an attendance reader. A teacher holds
+ * `attendance.read` but no `academic.read`, so this reads the gated
+ * `attendance_terms` function instead of the terms table.
  */
+export async function listAttendanceTerms(
+  supabase: ServerClient,
+  schoolId: string,
+): Promise<AttendanceTermOption[] | null> {
+  const { data, error } = await supabase.rpc("attendance_terms", {
+    target_school_id: schoolId,
+  });
+
+  if (error || !data) {
+    return null;
+  }
+  return (data as TermCalendarRow[]).map((row) => ({
+    id: row.term_id,
+    name: row.term_name,
+    academicYearName: row.academic_year_name,
+    startsOn: row.starts_on,
+    endsOn: row.ends_on,
+    status: row.status,
+    isCurrent: row.is_current,
+  }));
+}
+
 interface SessionRow {
   readonly id: string;
   readonly class_id: string;
   readonly subject_id: string | null;
+  readonly term_id: string | null;
   readonly session_date: string;
   readonly notes: string | null;
   readonly classes: { readonly name: string }[] | null;
   readonly subjects: { readonly name: string }[] | null;
+  readonly terms: { readonly name: string }[] | null;
 }
 
 const SESSION_SELECT =
-  "id, class_id, subject_id, session_date, notes, classes ( name ), subjects ( name )";
+  "id, class_id, subject_id, term_id, session_date, notes, classes ( name ), subjects ( name ), terms ( name )";
 
 function toSessionSummary(
   row: SessionRow,
@@ -177,6 +167,8 @@ function toSessionSummary(
     className: row.classes?.[0]?.name ?? "",
     subjectId: row.subject_id,
     subjectName: row.subjects?.[0]?.name ?? null,
+    termId: row.term_id,
+    termName: row.terms?.[0]?.name ?? null,
     sessionDate: row.session_date,
     notes: row.notes,
     recordedCount,
@@ -184,19 +176,16 @@ function toSessionSummary(
   };
 }
 
-/**
- * Lists sessions on a date, newest-subject-first, with the number of learners
- * already marked. RLS limits the result to the caller's classes.
- */
 export async function listSessions(input: {
   readonly supabase: ServerClient;
   readonly schoolId: string;
   readonly sessionDate: string;
   readonly classId: string | null;
+  readonly termId?: string | null;
   readonly canCorrectAnyDate: boolean;
   readonly today: string;
 }): Promise<AttendanceSessionSummary[] | null> {
-  const { supabase, schoolId, sessionDate, classId } = input;
+  const { supabase, schoolId, sessionDate, classId, termId } = input;
 
   let query = supabase
     .from("attendance_sessions")
@@ -207,6 +196,9 @@ export async function listSessions(input: {
   if (classId !== null) {
     query = query.eq("class_id", classId);
   }
+  if (termId) {
+    query = query.eq("term_id", termId);
+  }
 
   const { data, error } = await query.order("id");
 
@@ -216,9 +208,6 @@ export async function listSessions(input: {
 
   const rows = data as SessionRow[];
   const counts = await countRecordsPerSession(supabase, schoolId, rows);
-
-  // Every session in this list shares the requested date, so correctability is
-  // a single comparison rather than per row.
   const isCorrectable = input.canCorrectAnyDate || sessionDate === input.today;
 
   return rows.map((row) =>
@@ -226,7 +215,6 @@ export async function listSessions(input: {
   );
 }
 
-/** Counts records per session in one round trip rather than one query per row. */
 async function countRecordsPerSession(
   supabase: ServerClient,
   schoolId: string,
@@ -250,34 +238,42 @@ async function countRecordsPerSession(
   return counts;
 }
 
-/** A corrected session is read back rather than rebuilt from the request. */
 export type SessionResult =
   | { readonly ok: true; readonly session: AttendanceSessionSummary }
   | WriteFailure;
 
-/**
- * Creates a session and returns it, or `not_found` when the class is not one the
- * caller may attend (an unassigned class for a teacher, another school's class
- * for anybody). The composite foreign key also rejects a cross-school id, and
- * the unique index rejects a second session for the same class, date and
- * subject.
- */
 export async function createSession(input: {
   readonly supabase: ServerClient;
   readonly schoolId: string;
   readonly classId: string;
   readonly subjectId: string | null;
+  readonly termId?: string | null;
   readonly sessionDate: string;
   readonly notes: string | null;
   readonly canCorrectAnyDate: boolean;
   readonly today: string;
 }): Promise<SessionResult> {
+  const nonSchool = await isNonSchoolDay(
+    input.supabase,
+    input.schoolId,
+    input.sessionDate,
+  );
+  if (nonSchool) {
+    return {
+      ok: false,
+      reason: "non_school_day",
+      message:
+        "That date is a school holiday or midterm, so a register cannot be opened.",
+    };
+  }
+
   const { data, error } = await input.supabase
     .from("attendance_sessions")
     .insert({
       school_id: input.schoolId,
       class_id: input.classId,
       subject_id: input.subjectId,
+      term_id: input.termId ?? null,
       session_date: input.sessionDate,
       notes: input.notes,
     })
@@ -286,8 +282,6 @@ export async function createSession(input: {
 
   if (error || !data) {
     const reason = classify(error);
-    // A policy refusal and a missing class are deliberately indistinguishable:
-    // the caller learns that they may not create this session, not why.
     if (reason === "other" && isPolicyRefusal(error)) {
       return {
         ok: false,
@@ -317,28 +311,24 @@ export async function createSession(input: {
   };
 }
 
-/** RLS refusals surface as `42501` (insufficient_privilege). */
 function isPolicyRefusal(error: unknown): boolean {
   const code = (error as { code?: string } | null)?.code;
   return code === "42501" || code === "PGRST301";
 }
 
-// ---------------------------------------------------------------------------
-// Register (roster and records)
-// ---------------------------------------------------------------------------
-
 export type RegisterResult =
   | { readonly ok: true; readonly detail: AttendanceSessionDetail }
   | WriteFailure;
 
-/**
- * The register for one session: the current class roster from `class_roster`
- * (migration 0006), merged with whatever has already been recorded.
- *
- * The roster function is what lets a teacher mark a register without holding
- * `learner.read`: it returns only id, registration number and name for learners
- * currently placed in a class they can access.
- */
+function normalizeGender(raw: unknown): LearnerGender {
+  if (typeof raw !== "string") return null;
+  const v = raw.trim().toLowerCase();
+  if (v === "male" || v === "m" || v === "boy") return "male";
+  if (v === "female" || v === "f" || v === "girl") return "female";
+  if (v === "other") return "other";
+  return null;
+}
+
 export async function getRegister(input: {
   readonly supabase: ServerClient;
   readonly schoolId: string;
@@ -393,6 +383,18 @@ export async function getRegister(input: {
     };
   }
 
+  const rosterRows = rosterData as {
+    learner_id: string;
+    registration_number: string;
+    full_name: string;
+    gender?: string | null;
+  }[];
+
+  const genderByLearner = new Map<string, LearnerGender>();
+  for (const r of rosterRows) {
+    genderByLearner.set(r.learner_id, normalizeGender(r.gender));
+  }
+
   const recorded = new Map<
     string,
     { status: AttendanceStatus; note: string | null }
@@ -405,18 +407,13 @@ export async function getRegister(input: {
     recorded.set(row.learner_id, { status: row.status, note: row.note });
   }
 
-  const roster: AttendanceRosterEntry[] = (
-    rosterData as {
-      learner_id: string;
-      registration_number: string;
-      full_name: string;
-    }[]
-  ).map((row) => {
+  const roster: AttendanceRosterEntry[] = rosterRows.map((row) => {
     const existing = recorded.get(row.learner_id);
     return {
       learnerId: row.learner_id,
       registrationNumber: row.registration_number,
       fullName: row.full_name,
+      gender: genderByLearner.get(row.learner_id) ?? null,
       status: existing?.status ?? null,
       note: existing?.note ?? null,
     };
@@ -448,19 +445,6 @@ export type SubmitRegisterResult =
     }
   | WriteFailure;
 
-/**
- * Writes the whole register for a session.
- *
- * The register is submitted in full and every learner must be a current member
- * of the class: a partial write would leave a register that looks complete but is
- * not, and an unknown learner id would otherwise be an unaudited way to attach a
- * record to somebody who is not on the roll.
- *
- * Existing records are updated and new ones inserted, so a repeated submission
- * of unchanged marks writes nothing but still returns the register. Every write
- * runs on the caller's session client, so RLS decides whether the session is
- * theirs; a refusal is reported as `not_found` rather than leaking existence.
- */
 export async function submitRegister(input: {
   readonly supabase: ServerClient;
   readonly schoolId: string;
@@ -499,7 +483,20 @@ export async function submitRegister(input: {
     session_date: string;
   };
 
-  // The correction window: a teacher may only correct today's register.
+  const nonSchool = await isNonSchoolDay(
+    supabase,
+    schoolId,
+    session.session_date,
+  );
+  if (nonSchool) {
+    return {
+      ok: false,
+      reason: "non_school_day",
+      message:
+        "That date is a school holiday or midterm, so the register cannot be changed.",
+    };
+  }
+
   if (!input.canCorrectAnyDate && session.session_date !== input.today) {
     return {
       ok: false,
@@ -598,19 +595,6 @@ export async function submitRegister(input: {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Class report (attendance.report)
-// ---------------------------------------------------------------------------
-
-/**
- * Aggregates one class's attendance over a bounded window.
- *
- * Counts are computed from the rows the caller's session client can read, which
- * for `attendance.report` is every class in their school. A class outside that
- * scope yields nothing, so the report cannot disclose another school's data.
- * A learner who has since changed class still appears under the class the
- * attendance was taken in, which is what a register is a record of.
- */
 export async function buildClassReport(input: {
   readonly supabase: ServerClient;
   readonly schoolId: string;
@@ -627,12 +611,7 @@ export async function buildClassReport(input: {
     .eq("school_id", schoolId)
     .maybeSingle();
 
-  if (classError) {
-    return null;
-  }
-  if (!classData) {
-    // The caller cannot see the class, or it does not exist. Either way there is
-    // nothing to report, and the route turns this into a 404.
+  if (classError || !classData) {
     return null;
   }
 
@@ -737,5 +716,310 @@ export async function buildClassReport(input: {
           counts.present + counts.absent + counts.late + counts.excused,
       };
     }),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Week view (the class attendance book)
+// ---------------------------------------------------------------------------
+
+const WEEKDAY_DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri"] as const;
+
+/** Advances an ISO `YYYY-MM-DD` date by whole days, in UTC. */
+function shiftIsoDate(value: string, days: number): string {
+  const parsed = Date.parse(`${value}T00:00:00Z`);
+  return new Date(parsed + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** The Monday of the week containing `value` (ISO `YYYY-MM-DD`). */
+function startOfIsoWeek(value: string): string {
+  const parsed = Date.parse(`${value}T00:00:00Z`);
+  const day = new Date(parsed).getUTCDay();
+  const daysSinceMonday = day === 0 ? 6 : day - 1;
+  return shiftIsoDate(value, -daysSinceMonday);
+}
+
+/** 0 = Sunday … 6 = Saturday. */
+function weekdayIndex(value: string): number {
+  return new Date(Date.parse(`${value}T00:00:00Z`)).getUTCDay();
+}
+
+interface NonSchoolRow {
+  readonly day: string;
+  readonly kind: string;
+  readonly title: string;
+}
+
+/**
+ * True when the date falls inside a HOLIDAY or MIDTERM calendar event.
+ * Returns false when the lookup errors; the database policy is the enforcement
+ * point that still blocks the write.
+ */
+async function isNonSchoolDay(
+  supabase: ServerClient,
+  schoolId: string,
+  date: string,
+): Promise<boolean> {
+  const { data, error } = await supabase.rpc("is_non_school_day", {
+    target_school_id: schoolId,
+    target_date: date,
+  });
+  return !error && data === true;
+}
+
+/**
+ * HOLIDAY and MIDTERM dates in a range, for a caller with `attendance.read`.
+ * A missing function (migration not yet applied) yields no closed days.
+ */
+async function listNonSchoolDays(
+  supabase: ServerClient,
+  schoolId: string,
+  from: string,
+  to: string,
+): Promise<NonSchoolRow[]> {
+  if (to < from) {
+    return [];
+  }
+  const { data, error } = await supabase.rpc("attendance_non_school_days", {
+    target_school_id: schoolId,
+    range_start: from,
+    range_end: to,
+  });
+  if (error || !data) {
+    return [];
+  }
+  return (data as NonSchoolRow[]).map((row) => ({
+    day: row.day,
+    kind: row.kind,
+    title: row.title,
+  }));
+}
+
+/** Counts Mon–Fri dates in [from, to] that are not in `closedDates`. */
+function countSchoolDays(
+  from: string,
+  to: string,
+  closedDates: ReadonlySet<string>,
+): number {
+  let count = 0;
+  let cursor = from;
+  while (cursor <= to) {
+    const dow = weekdayIndex(cursor);
+    if (dow >= 1 && dow <= 5 && !closedDates.has(cursor)) {
+      count += 1;
+    }
+    cursor = shiftIsoDate(cursor, 1);
+  }
+  return count;
+}
+
+interface WeekSessionRow {
+  readonly id: string;
+  readonly session_date: string;
+  readonly subject_id: string | null;
+}
+
+interface PresentCounts {
+  boys: number;
+  girls: number;
+  other: number;
+  total: number;
+}
+
+/**
+ * One class's attendance book for a Monday–Friday week.
+ *
+ * `timesOpen` is school-wide and cumulative: every Mon–Fri from the term's
+ * start through the end of this week (capped at today), minus HOLIDAY and
+ * MIDTERM dates. It never depends on the class or assessment framework.
+ */
+export async function getClassWeek(input: {
+  readonly supabase: ServerClient;
+  readonly schoolId: string;
+  readonly classId: string;
+  readonly termId: string | null;
+  readonly weekStart: string;
+  readonly today: string;
+}): Promise<AttendanceWeek | null> {
+  const { supabase, schoolId, classId, today } = input;
+  const weekStart = startOfIsoWeek(input.weekStart);
+  const weekEnd = shiftIsoDate(weekStart, 4);
+
+  const [classResult, termResult] = await Promise.all([
+    supabase.rpc("accessible_classes", { target_school_id: schoolId }),
+    supabase.rpc("attendance_terms", { target_school_id: schoolId }),
+  ]);
+
+  const classRow = ((classResult.data ?? []) as {
+    class_id: string;
+    class_name: string;
+  }[]).find((row) => row.class_id === classId);
+  if (classResult.error || !classRow) {
+    return null;
+  }
+
+  const terms = (termResult.data ?? []) as TermCalendarRow[];
+  const term = input.termId
+    ? (terms.find((row) => row.term_id === input.termId) ?? null)
+    : (terms.find((row) => row.is_current) ?? null);
+
+  const [weekClosed, sessionResult] = await Promise.all([
+    listNonSchoolDays(supabase, schoolId, weekStart, weekEnd),
+    supabase
+      .from("attendance_sessions")
+      .select("id, session_date, subject_id")
+      .eq("school_id", schoolId)
+      .eq("class_id", classId)
+      .gte("session_date", weekStart)
+      .lte("session_date", weekEnd),
+  ]);
+
+  if (sessionResult.error) {
+    return null;
+  }
+
+  const closedByDate = new Map<string, NonSchoolRow>();
+  for (const row of weekClosed) {
+    if (!closedByDate.has(row.day)) {
+      closedByDate.set(row.day, row);
+    }
+  }
+
+  const sessionsByDate = new Map<string, WeekSessionRow[]>();
+  for (const row of (sessionResult.data ?? []) as WeekSessionRow[]) {
+    const list = sessionsByDate.get(row.session_date) ?? [];
+    list.push(row);
+    sessionsByDate.set(row.session_date, list);
+  }
+
+  // The session a register is read from: the whole-class one when present,
+  // otherwise the only subject session that day.
+  const displaySessionByDate = new Map<string, string>();
+  for (const [date, list] of sessionsByDate) {
+    const wholeClass = list.find((session) => session.subject_id === null);
+    if (wholeClass) {
+      displaySessionByDate.set(date, wholeClass.id);
+    } else if (list.length === 1 && list[0]) {
+      displaySessionByDate.set(date, list[0].id);
+    }
+  }
+
+  const rosterResult = await supabase.rpc("class_roster", {
+    target_school_id: schoolId,
+    target_class_id: classId,
+  });
+  const genderByLearner = new Map<string, LearnerGender>();
+  for (const row of (rosterResult.data ?? []) as {
+    learner_id: string;
+    gender?: string | null;
+  }[]) {
+    genderByLearner.set(row.learner_id, normalizeGender(row.gender));
+  }
+
+  const presentBySession = new Map<string, PresentCounts>();
+  const recordedBySession = new Map<string, number>();
+  const displaySessionIds = [...displaySessionByDate.values()];
+  if (displaySessionIds.length > 0) {
+    const { data: recordData } = await supabase
+      .from("attendance_records")
+      .select("session_id, learner_id, status")
+      .eq("school_id", schoolId)
+      .in("session_id", displaySessionIds);
+
+    for (const row of (recordData ?? []) as {
+      session_id: string;
+      learner_id: string;
+      status: string;
+    }[]) {
+      recordedBySession.set(
+        row.session_id,
+        (recordedBySession.get(row.session_id) ?? 0) + 1,
+      );
+      if (row.status !== "present") {
+        continue;
+      }
+      if (!genderByLearner.has(row.learner_id)) {
+        // A learner who has since left the class does not count in its book.
+        continue;
+      }
+      const counts = presentBySession.get(row.session_id) ?? {
+        boys: 0,
+        girls: 0,
+        other: 0,
+        total: 0,
+      };
+      const gender = genderByLearner.get(row.learner_id) ?? null;
+      if (gender === "male") {
+        counts.boys += 1;
+      } else if (gender === "female") {
+        counts.girls += 1;
+      } else {
+        counts.other += 1;
+      }
+      counts.total += 1;
+      presentBySession.set(row.session_id, counts);
+    }
+  }
+
+  const days: AttendanceWeekDay[] = WEEKDAY_DAY_LABELS.map((label, index) => {
+    const date = shiftIsoDate(weekStart, index);
+    const closed = closedByDate.get(date);
+    const kind: NonSchoolKind | null =
+      closed?.kind === "midterm"
+        ? "midterm"
+        : closed?.kind === "holiday"
+          ? "holiday"
+          : null;
+    const sessionId = displaySessionByDate.get(date) ?? null;
+    const counts = sessionId
+      ? presentBySession.get(sessionId)
+      : undefined;
+    return {
+      date,
+      weekdayLabel: label,
+      isNonSchool: closed !== undefined,
+      nonSchoolKind: kind,
+      nonSchoolLabel: kind === "midterm" ? "Midterm" : kind === "holiday" ? "Holiday" : null,
+      nonSchoolTitle: closed?.title ?? null,
+      isFuture: date > today,
+      sessionId,
+      recordedCount: sessionId ? (recordedBySession.get(sessionId) ?? 0) : 0,
+      presentBoys: counts?.boys ?? 0,
+      presentGirls: counts?.girls ?? 0,
+      presentOther: counts?.other ?? 0,
+      presentTotal: counts?.total ?? 0,
+    };
+  });
+
+  let timesOpen = 0;
+  if (term) {
+    const through = [weekEnd, today, term.ends_on].sort()[0] ?? term.ends_on;
+    if (through >= term.starts_on) {
+      const termClosed = await listNonSchoolDays(
+        supabase,
+        schoolId,
+        term.starts_on,
+        through,
+      );
+      timesOpen = countSchoolDays(
+        term.starts_on,
+        through,
+        new Set(termClosed.map((row) => row.day)),
+      );
+    }
+  }
+
+  return {
+    classId,
+    className: classRow.class_name,
+    termId: term?.term_id ?? null,
+    termName: term?.term_name ?? null,
+    termStartsOn: term?.starts_on ?? null,
+    termEndsOn: term?.ends_on ?? null,
+    weekStart,
+    weekEnd,
+    today,
+    days,
+    timesOpen,
   };
 }

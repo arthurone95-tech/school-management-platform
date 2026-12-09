@@ -2,7 +2,7 @@ import type { NextResponse } from "next/server";
 
 import { json } from "@/lib/server/http";
 import { resolveSchoolAccess } from "@/lib/server/school-access";
-import { updateExamSchedule, deleteExamSchedule } from "@/lib/server/academics-exams";
+import { setExamScheduleStatus } from "@/lib/server/academics-exams";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const REASON_STATUS: Record<
@@ -14,6 +14,8 @@ const REASON_STATUS: Record<
   invalid: 400,
   other: 500,
 };
+
+const ALLOWED_STATUSES = ["DRAFT", "PUBLISHED"] as const;
 
 export async function POST(request: Request): Promise<NextResponse> {
   const supabase = await createSupabaseServerClient();
@@ -31,38 +33,32 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const record = body as Record<string, unknown> | null;
-  const scheduleId = typeof record?.scheduleId === "string" ? record.scheduleId.trim() : null;
+  const scheduleId =
+    typeof record?.scheduleId === "string" ? record.scheduleId.trim() : null;
   if (scheduleId === null || scheduleId.length === 0) {
     return json({ ok: false, error: "Invalid schedule ID." }, 400);
   }
 
-  const action = typeof record?.action === "string" ? record.action : "update";
-
-  if (action === "delete") {
-    const result = await deleteExamSchedule({ supabase, schoolId: access.schoolId, scheduleId });
-    if (!result.ok) {
-      return json({ ok: false, error: result.message }, REASON_STATUS[result.reason]);
-    }
-    return json({ ok: true });
+  const status = typeof record?.status === "string" ? record.status : null;
+  if (
+    status === null ||
+    !ALLOWED_STATUSES.includes(status as (typeof ALLOWED_STATUSES)[number])
+  ) {
+    return json({ ok: false, error: "Choose either DRAFT or PUBLISHED." }, 400);
   }
 
-  const name = typeof record?.name === "string" ? record.name.trim() : undefined;
-  const startsOn = typeof record?.startsOn === "string" ? record.startsOn : undefined;
-  const endsOn = typeof record?.endsOn === "string" ? record.endsOn : undefined;
-  const status = typeof record?.status === "string" ? record.status : undefined;
-
-  const result = await updateExamSchedule({
+  const result = await setExamScheduleStatus({
     supabase,
     schoolId: access.schoolId,
     scheduleId,
-    ...(name !== undefined ? { name } : {}),
-    ...(startsOn !== undefined ? { startsOn } : {}),
-    ...(endsOn !== undefined ? { endsOn } : {}),
-    ...(status !== undefined ? { status } : {}),
+    status,
   });
 
   if (!result.ok) {
-    return json({ ok: false, error: result.message }, REASON_STATUS[result.reason]);
+    return json(
+      { ok: false, error: result.message },
+      REASON_STATUS[result.reason],
+    );
   }
 
   return json({ ok: true, schedule: result.schedule });

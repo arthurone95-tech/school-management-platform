@@ -3,24 +3,78 @@ import "server-only";
 import { utcToday } from "@/lib/dates";
 import type {
   DashboardOverview,
-  OverviewAssessment,
   OverviewClassCount,
-  OverviewEvent,
   OverviewExam,
+  OverviewNotice,
+  OverviewNoticeCategory,
+  OverviewNoticeGroup,
+  OverviewNotices,
 } from "@/lib/staff/dashboard-overview";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
-import { listAcademicEvents } from "./academics-events";
 import { listExamSchedules } from "./academics-exams";
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+
+const NOTICE_PREVIEW_LIMIT = 3;
+
+// The dashboard only needs the fields shown in a compact preview row. Audience
+// targeting class names are resolved on the Notice Board itself, not here.
+const NOTICE_COLUMNS =
+  "id, category, title, priority, published_on, starts_on, ends_on, venue, audience";
+
+interface NoticeRow {
+  readonly id: string;
+  readonly category: string;
+  readonly title: string;
+  readonly priority: string;
+  readonly published_on: string;
+  readonly starts_on: string | null;
+  readonly ends_on: string | null;
+  readonly venue: string | null;
+  readonly audience: string;
+}
+
+const PRIORITY_RANK: Readonly<Record<string, number>> = {
+  urgent: 0,
+  important: 1,
+  normal: 2,
+};
+
+function toOverviewNotice(row: NoticeRow): OverviewNotice {
+  return {
+    id: row.id,
+    title: row.title,
+    category: row.category as OverviewNoticeCategory,
+    priority:
+      row.priority === "urgent" || row.priority === "important"
+        ? row.priority
+        : "normal",
+    publishedOn: row.published_on,
+    startsOn: row.starts_on,
+    endsOn: row.ends_on,
+    venue: row.venue,
+    audience: row.audience,
+  };
+}
+
+function toNoticeGroup(result: {
+  readonly data: unknown;
+  readonly count: number | null;
+}): OverviewNoticeGroup {
+  const rows = (result.data as NoticeRow[] | null) ?? [];
+  return {
+    items: rows.map(toOverviewNotice),
+    total: result.count ?? rows.length,
+  };
+}
 
 /**
  * Whole-school figures for the administrator home screen.
  *
  * Every query is scoped to the school resolved from the signed-in user's
  * membership and runs on that user's session client. RLS applies the same
- * permission checks as the existing learner, class, academic and assessment
+ * permission checks as the existing learner, class, academic and notice
  * screens, so this loader cannot be pointed at another school or used by a
  * teacher. It returns counts and labels only — no learner personal records.
  */
@@ -30,44 +84,82 @@ export async function loadDashboardOverview(
 ): Promise<DashboardOverview> {
   const today = utcToday();
 
-  const [learnerResult, classResult, placementResult, events, exams, assessmentResult] =
-    await Promise.all([
-      supabase
-        .from("learners")
-        .select("gender, status")
-        .eq("school_id", schoolId),
-      supabase
-        .from("classes")
-        .select("id, name")
-        .eq("school_id", schoolId)
-        .order("name"),
-      supabase
-        .from("learner_class_placements")
-        .select("class_id")
-        .eq("school_id", schoolId)
-        .is("ended_at", null),
-      listAcademicEvents(supabase, schoolId, null),
-      listExamSchedules(supabase, schoolId, null),
-      supabase
-        .from("assessments")
-        .select("id, name, assessed_on, classes ( name )")
-        .eq("school_id", schoolId)
-        .eq("framework", "custom")
-        .eq("is_active", true)
-        .gte("assessed_on", today)
-        .order("assessed_on", { ascending: true })
-        .limit(5),
-    ]);
+  const [
+    learnerResult,
+    classResult,
+    placementResult,
+    exams,
+    eventsResult,
+    announcementsResult,
+    newsResult,
+    attendanceResult,
+  ] = await Promise.all([
+    supabase
+      .from("learners")
+      .select("id, gender, status")
+      .eq("school_id", schoolId),
+    supabase
+      .from("classes")
+      .select("id, name, is_active")
+      .eq("school_id", schoolId)
+      .order("name"),
+    supabase
+      .from("learner_class_placements")
+      .select("class_id, learner_id")
+      .eq("school_id", schoolId)
+      .is("ended_at", null),
+    listExamSchedules(supabase, schoolId, null),
+    // Events are Notice Board items with a date, venue and audience. Ongoing
+    // events (started, not yet ended) lead, then the nearest upcoming date.
+    supabase
+      .from("notices")
+      .select(NOTICE_COLUMNS, { count: "exact" })
+      .eq("school_id", schoolId)
+      .eq("category", "event")
+      .eq("status", "published")
+      .or(`starts_on.gte.${today},ends_on.gte.${today}`)
+      .order("starts_on", { ascending: true })
+      .limit(NOTICE_PREVIEW_LIMIT),
+    // Announcements are read newest first, then urgent/important are pulled to
+    // the front in memory. The cap keeps the dashboard query light while still
+    // spanning far more than the three rows shown.
+    supabase
+      .from("notices")
+      .select(NOTICE_COLUMNS, { count: "exact" })
+      .eq("school_id", schoolId)
+      .eq("category", "announcement")
+      .eq("status", "published")
+      .order("published_on", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(50),
+    supabase
+      .from("notices")
+      .select(NOTICE_COLUMNS, { count: "exact" })
+      .eq("school_id", schoolId)
+      .eq("category", "news")
+      .eq("status", "published")
+      .order("published_on", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(NOTICE_PREVIEW_LIMIT),
+    supabase
+      .from("attendance_sessions")
+      .select("class_id")
+      .eq("school_id", schoolId)
+      .eq("session_date", today),
+  ]);
 
   const learnerRows = learnerResult.error
     ? null
-    : (learnerResult.data as { gender: string; status: string }[] | null);
+    : (learnerResult.data as
+        { id: string; gender: string; status: string }[] | null);
   const classRows = classResult.error
     ? null
-    : (classResult.data as { id: string; name: string }[] | null);
+    : (classResult.data as
+        { id: string; name: string; is_active: boolean }[] | null);
   const placementRows = placementResult.error
     ? null
-    : (placementResult.data as { class_id: string }[] | null);
+    : (placementResult.data as
+        { class_id: string; learner_id: string }[] | null);
 
   let maleLearners = 0;
   let femaleLearners = 0;
@@ -90,12 +182,18 @@ export async function loadDashboardOverview(
   }
 
   const placementCounts = new Map<string, number>();
+  const placedLearnerIds = new Set<string>();
   for (const placement of placementRows ?? []) {
     placementCounts.set(
       placement.class_id,
       (placementCounts.get(placement.class_id) ?? 0) + 1,
     );
+    placedLearnerIds.add(placement.learner_id);
   }
+  const unplacedLearners = (learnerRows ?? []).filter(
+    (learner) =>
+      learner.status === "active" && !placedLearnerIds.has(learner.id),
+  ).length;
   const enrolmentByClass: OverviewClassCount[] = (classRows ?? []).map(
     (klass) => ({
       classId: klass.id,
@@ -104,20 +202,40 @@ export async function loadDashboardOverview(
     }),
   );
 
-  const upcomingEvents: OverviewEvent[] = (events ?? [])
-    .filter((event) => event.startsOn >= today)
-    .slice(0, 5)
-    .map((event) => ({
-      id: event.id,
-      title: event.title,
-      eventType: event.eventType,
-      startsOn: event.startsOn,
-      endsOn: event.endsOn,
-    }));
+  // Attendance readiness: how many active classes already have a register for
+  // today. A class may have several sessions (one per subject), so count the
+  // distinct class rather than the rows.
+  const activeClassIds = new Set(
+    (classRows ?? [])
+      .filter((klass) => klass.is_active)
+      .map((klass) => klass.id),
+  );
+  const attendanceRows = attendanceResult.error
+    ? null
+    : (attendanceResult.data as { class_id: string }[] | null);
+  const classesTaken = new Set(
+    (attendanceRows ?? [])
+      .map((row) => row.class_id)
+      .filter((classId) => activeClassIds.has(classId)),
+  ).size;
+
+  const announcements = toNoticeGroup(announcementsResult);
+  const notices: OverviewNotices = {
+    events: toNoticeGroup(eventsResult),
+    announcements: {
+      total: announcements.total,
+      items: [...announcements.items]
+        .sort(
+          (a, b) =>
+            (PRIORITY_RANK[a.priority] ?? 2) - (PRIORITY_RANK[b.priority] ?? 2),
+        )
+        .slice(0, NOTICE_PREVIEW_LIMIT),
+    },
+    news: toNoticeGroup(newsResult),
+  };
 
   const upcomingExams: OverviewExam[] = (exams ?? [])
-    .filter((exam) => exam.startsOn >= today)
-    .slice(0, 5)
+    .filter((exam) => exam.endsOn >= today)
     .map((exam) => ({
       id: exam.id,
       name: exam.name,
@@ -126,41 +244,28 @@ export async function loadDashboardOverview(
       status: exam.status,
     }));
 
-  const assessmentRows = assessmentResult.error
-    ? null
-    : (assessmentResult.data as
-        | {
-            id: string;
-            name: string;
-            assessed_on: string;
-            classes: { name: string }[] | null;
-          }[]
-        | null);
-  const upcomingAssessments: OverviewAssessment[] = (assessmentRows ?? []).map(
-    (assessment) => ({
-      id: assessment.id,
-      name: assessment.name,
-      className: assessment.classes?.[0]?.name ?? "",
-      assessedOn: assessment.assessed_on,
-    }),
-  );
-
   return {
     maleLearners,
     femaleLearners,
     otherLearners,
     activeLearners,
     inactiveLearners,
+    unplacedLearners,
     enrolmentByClass,
-    upcomingEvents,
+    notices,
+    attendance: {
+      classesTaken,
+      totalClasses: activeClassIds.size,
+    },
     upcomingExams,
-    upcomingAssessments,
     incomplete:
       learnerResult.error !== null ||
       classResult.error !== null ||
       placementResult.error !== null ||
-      events === null ||
       exams === null ||
-      assessmentResult.error !== null,
+      eventsResult.error !== null ||
+      announcementsResult.error !== null ||
+      newsResult.error !== null ||
+      attendanceResult.error !== null,
   };
 }
