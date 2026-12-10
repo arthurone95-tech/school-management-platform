@@ -658,6 +658,54 @@ Evaluate costs, credentials, reliability, security, and alternatives before intr
 - **Consequences:** Adding the first timetable slot now requires the term to have both examination dates. Clearing those dates removes the term's timetable. Direct SQL attempts to create a second schedule per term or to date a schedule differently from the term are rejected. Existing `EXAM` calendar rows become `GENERAL`. No role or permission changes are introduced.
 - **Dependencies:** Migration `20261209000001_academic_integrity.sql`; `src/lib/server/academics-exams.ts`; `src/app/api/staff/exam-schedules/route.ts`; `src/app/api/staff/exam-schedules/update/route.ts`; `src/lib/administration/requests.ts`; `src/app/dashboard/academics/academics-client.tsx`; `src/app/dashboard/events/events-client.tsx`.
 
+### D-045: Grading framework setup prompt follows an explicit choice
+
+- **Status:** Confirmed and implemented in code on 2026-12-09. Migration `20261209000002_assessment_mode_selection.sql` was applied to the single Supabase project on 2026-12-09 through the Management API; the column and migration-ledger entry were verified afterwards, and the PGlite database suite covers the migration.
+- **Date:** 2026-12-09
+- **Context:** The dashboard showed **Set up your grading framework** to every administrator because the banner only checked that a school existed. `schools.assessment_mode` defaults to `ges_standard`, so the settings screen could not distinguish a deliberate GES choice from a school that had never opened the setting.
+- **Decision:**
+  - Add nullable `schools.assessment_mode_selected_at`.
+  - Keep `assessment_mode` and its GES default for result calculations and reports.
+  - Show the dashboard prompt until `assessment_mode_selected_at` is set.
+  - Treat a null timestamp as **not chosen**: neither **GES Framework** nor **Full Custom** is selected, and both choices carry a breathing highlight that becomes a static highlight under `prefers-reduced-motion`.
+  - The custom-framework page treats the unconfigured response as its own state rather than a load error, and links back to the framework setting.
+  - `POST /api/staff/school/assessment-mode` sets the mode and the timestamp together. The dashboard link scrolls to `#assessment-grading`, waiting for the settings cards to load before scrolling.
+- **Reasoning:** An explicit server-side marker is needed because the GES default is legitimate runtime behaviour. The timestamp also records when the choice was made. Breathing draws attention to the two options without selecting either or relying only on colour.
+- **Alternatives:** Reading `assessment_mode` alone was rejected because it is always populated. Client-side local storage was rejected because the choice must apply to every administrator and device. Making `assessment_mode` nullable was rejected because result paths rely on a valid mode and existing rows would need reinterpretation.
+- **Consequences:** Existing schools have no explicit choice recorded, so they see the prompt once more; choosing either mode records the timestamp and clears it. The timestamp also keeps the prompt hidden after later edits to the framework. No role or permission change is introduced.
+- **Dependencies:** Migration `20261209000002_assessment_mode_selection.sql`; `src/lib/server/assessment-mode.ts`; `src/app/api/staff/school/assessment-mode/route.ts`; `src/app/dashboard/school/assessment-mode-toggle.tsx`; `src/app/dashboard/school/school-client.tsx`; `src/app/dashboard/school/assessment/assessment-client.tsx`; `src/app/dashboard/dashboard-client.tsx`; `tests/database/assessment-mode-selection.test.ts`.
+
+### D-046: History shows important changes by default
+
+- **Status:** Confirmed and implemented 2026-12-10.
+- **Date:** 2026-12-10
+- **Context:** The audit trail records every insert, update and delete, including routine attendance marks and individual assessment scores. Showing every row on the History page and counting every row in the dashboard's **Recent activity** summary buried the administrative changes an owner or administrator needs to review, and repeated toggles made the list look noisy.
+- **Decision:**
+  - Keep the audit trail append-only and complete. The change affects presentation only.
+  - The History page and the dashboard summary default to a fixed list of administrative tables: students, staff memberships and invitations, staff assignments, classes, subjects, academic years and terms, calendar events, notices, examinations, grade bands and applied promotions.
+  - Routine attendance sessions and marks and individual assessment results are hidden from the default view and are not counted by the dashboard summary.
+  - A user holding `audit.read` can switch to **Show all activity** to read the complete trail for the school.
+  - The History page states which scope is active, and the empty state distinguishes "no important activity" from "no activity".
+- **Reasoning:** The owner needs a short, reliable list of consequential changes without losing the complete audit record. Filtering at the read boundary keeps the security model unchanged and avoids weakening the trigger-based audit.
+- **Alternatives:** Deleting or not recording routine events was rejected because the audit trail must stay complete. Hiding the full trail entirely was rejected because `audit.read` exists for investigation. Collapsing repeated rows on the client was rejected because pagination and totals would become misleading.
+- **Consequences:** The audit table still grows at the same rate; only its default presentation narrows. New administrative tables must be added to `src/lib/audit/important.ts` to appear in the default view. No role, permission, schema or retention change is introduced.
+- **Dependencies:** `src/lib/audit/important.ts`; `src/lib/server/audit.ts`; `src/app/api/staff/audit/route.ts`; `src/app/dashboard/history/history-client.tsx`; `src/app/dashboard/dashboard-gate.tsx`; `src/lib/domain/display.ts`; `src/lib/audit/important.test.ts`.
+
+### D-047: Exam timetable slots may name a GES/NaCCA subject
+
+- **Status:** Implemented in code and covered by a local database test on 2026-12-10. Migration `20261210000001_exam_slot_subject_name.sql` has not yet been applied to the Supabase project.
+- **Date:** 2026-12-10
+- **Context:** `exam_timetable_slots.subject_id` was a required foreign key to `public.subjects`. GES/NaCCA subjects are deliberately not rows in that table — the GES preset, report card and staff assignments handle them by name — and GES mode does not allow adding custom subjects. A GES-only school (the default) therefore had no subject to choose and could not create any timetable slot.
+- **Decision:**
+  - A timetable slot stores exactly one subject source: `subject_id` for a school-defined subject, or `subject_name` for a GES/NaCCA subject. The check constraint `exam_timetable_slots_subject_source_check` enforces exclusivity, and `subject_id` becomes nullable.
+  - `subject_name` is trimmed by the application, limited to 120 characters, and must match the selected class's official GES/NaCCA curriculum. The stored value uses the curriculum's canonical spelling.
+  - The class-first subject picker returns the class's curriculum in GES mode, attaching a `subjects` id when a matching school subject exists and otherwise returning the name alone. Custom mode and classes without a GES level use the school's active subjects.
+  - `class_subjects` is not consulted: it has no application writer, so treating it as a filter would silently empty the picker.
+- **Reasoning:** This mirrors the established `staff_assignments.subject_name` approach and keeps GES subjects out of the school-managed `subjects` catalogue. Inventing `subjects` rows would change the meaning of that table and affect every screen that reads it.
+- **Alternatives:** Seeding GES subjects as real rows was rejected because it changes the established model. Requiring administrators to add subjects first was rejected because GES mode currently hides subject management. Free-text subjects were rejected because they would allow inconsistent timetable labels.
+- **Consequences:** GES schools can timetable examinations without first maintaining a subject catalogue. A school customising its `subjects` list in GES mode still gets the official curriculum, with matching rows linked by name. The migration must be applied before the code is deployed. No role or permission change is introduced.
+- **Dependencies:** Migration `20261210000001_exam_slot_subject_name.sql`; `supabase/migrations/20261105000014_academics_foundation.sql`; `src/lib/server/academics-exams.ts`; `src/app/api/staff/exam-timetable-slots/route.ts`; `src/app/api/staff/exam-timetable-slots/options/route.ts`; `src/app/dashboard/academics/academics-client.tsx`; `src/lib/administration/requests.ts`; `src/lib/administration/types.ts`; `src/lib/school/subjects.ts`; `tests/database/exam-slot-subject-name.test.ts`.
+
 ## 5. Decisions Required Before Relevant Features
 
 These questions do not all need to be answered immediately. Resolve each one before it materially affects implementation.

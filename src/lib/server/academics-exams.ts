@@ -4,6 +4,7 @@ import type {
   ExamScheduleSummary,
   ExamTimetableSlotSummary,
 } from "@/lib/administration/types";
+import { getAssessableSubjectsForLevel } from "@/lib/school/subjects";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -269,7 +270,8 @@ export async function setExamScheduleStatus(input: {
 interface ExamTimetableSlotRow {
   readonly id: string;
   readonly exam_schedule_id: string;
-  readonly subject_id: string;
+  readonly subject_id: string | null;
+  readonly subject_name: string | null;
   readonly subjects: { readonly name: string }[] | null;
   readonly class_id: string;
   readonly classes: { readonly name: string }[] | null;
@@ -287,7 +289,7 @@ function toExamTimetableSlot(
     id: row.id,
     examScheduleId: row.exam_schedule_id,
     subjectId: row.subject_id,
-    subjectName: row.subjects?.[0]?.name ?? null,
+    subjectName: row.subjects?.[0]?.name ?? row.subject_name ?? null,
     classId: row.class_id,
     className: row.classes?.[0]?.name ?? null,
     examDate: row.exam_date,
@@ -298,6 +300,16 @@ function toExamTimetableSlot(
   };
 }
 
+/** Normalises a subject name for case/spacing-insensitive curriculum checks. */
+function subjectKey(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
 export async function listExamTimetableSlots(
   supabase: ServerClient,
   schoolId: string,
@@ -306,7 +318,7 @@ export async function listExamTimetableSlots(
   const { data, error } = await supabase
     .from("exam_timetable_slots")
     .select(
-      "id, exam_schedule_id, subject_id, subjects ( name ), class_id, classes ( name ), exam_date, start_time, end_time, room_name, supervisor_id",
+      "id, exam_schedule_id, subject_id, subject_name, subjects ( name ), class_id, classes ( name ), exam_date, start_time, end_time, room_name, supervisor_id",
     )
     .eq("school_id", schoolId)
     .eq("exam_schedule_id", examScheduleId)
@@ -323,7 +335,8 @@ export async function createExamTimetableSlot(input: {
   readonly supabase: ServerClient;
   readonly schoolId: string;
   readonly examScheduleId: string;
-  readonly subjectId: string;
+  readonly subjectId: string | null;
+  readonly subjectName: string | null;
   readonly classId: string;
   readonly examDate: string;
   readonly startTime: string;
@@ -338,6 +351,42 @@ export async function createExamTimetableSlot(input: {
       readonly message: string;
     }
 > {
+  let subjectName = input.subjectName;
+
+  // A named subject is a GES/NaCCA subject with no row in public.subjects, so
+  // it must match the selected class's official curriculum. This rejects
+  // arbitrary text while still allowing GES-only schools to timetable exams.
+  if (subjectName !== null) {
+    const { data: klass, error: classError } = await input.supabase
+      .from("classes")
+      .select("ges_level")
+      .eq("id", input.classId)
+      .eq("school_id", input.schoolId)
+      .maybeSingle<{ ges_level: string | null }>();
+
+    if (classError) {
+      return {
+        ok: false,
+        reason: "other",
+        message: failureMessage("other", "Exam timetable slot"),
+      };
+    }
+    const curriculum = klass?.ges_level
+      ? getAssessableSubjectsForLevel(klass.ges_level)
+      : [];
+    const official = curriculum.find(
+      (name) => subjectKey(name) === subjectKey(subjectName as string),
+    );
+    if (!official) {
+      return {
+        ok: false,
+        reason: "invalid",
+        message: "That subject is not part of this class's GES curriculum.",
+      };
+    }
+    subjectName = official;
+  }
+
   // Check for room/supervisor overlap
   if (input.roomName !== null) {
     const { data: roomConflict } = await input.supabase
@@ -385,6 +434,7 @@ export async function createExamTimetableSlot(input: {
       school_id: input.schoolId,
       exam_schedule_id: input.examScheduleId,
       subject_id: input.subjectId,
+      subject_name: subjectName,
       class_id: input.classId,
       exam_date: input.examDate,
       start_time: input.startTime,
@@ -393,7 +443,7 @@ export async function createExamTimetableSlot(input: {
       supervisor_id: input.supervisorId,
     })
     .select(
-      "id, exam_schedule_id, subject_id, subjects ( name ), class_id, classes ( name ), exam_date, start_time, end_time, room_name, supervisor_id",
+      "id, exam_schedule_id, subject_id, subject_name, subjects ( name ), class_id, classes ( name ), exam_date, start_time, end_time, room_name, supervisor_id",
     )
     .maybeSingle();
 
@@ -509,7 +559,7 @@ export async function updateExamTimetableSlot(input: {
     .eq("id", slotId)
     .eq("school_id", schoolId)
     .select(
-      "id, exam_schedule_id, subject_id, subjects ( name ), class_id, classes ( name ), exam_date, start_time, end_time, room_name, supervisor_id",
+      "id, exam_schedule_id, subject_id, subject_name, subjects ( name ), class_id, classes ( name ), exam_date, start_time, end_time, room_name, supervisor_id",
     )
     .maybeSingle();
 

@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
+import { getAssessmentModeState } from "@/lib/server/assessment-mode";
 import { json } from "@/lib/server/http";
 import { resolveSchoolAccess } from "@/lib/server/school-access";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -14,15 +15,19 @@ export async function GET(): Promise<NextResponse> {
   if (!access.ok) {
     return json({ ok: false, error: access.message }, access.status);
   }
-  const { data, error } = await supabase
-    .from("schools")
-    .select("assessment_mode")
-    .eq("id", access.schoolId)
-    .maybeSingle<{ assessment_mode: string }>();
-  if (error || !data) {
-    return json({ ok: false, error: "The assessment mode could not be read." }, 500);
+  const state = await getAssessmentModeState(supabase, access.schoolId);
+  if (!state) {
+    return json(
+      { ok: false, error: "The assessment mode could not be read." },
+      500,
+    );
   }
-  return json({ ok: true, mode: data.assessment_mode });
+  return json({
+    ok: true,
+    // Until an administrator chooses, neither option is selected in the UI.
+    mode: state.configured ? state.mode : null,
+    configured: state.configured,
+  });
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -48,10 +53,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const { error } = await supabase
     .from("schools")
-    .update({ assessment_mode: mode })
+    .update({
+      assessment_mode: mode,
+      assessment_mode_selected_at: new Date().toISOString(),
+    })
     .eq("id", access.schoolId);
   if (error) {
-    return json({ ok: false, error: "The assessment mode could not be saved." }, 500);
+    return json(
+      { ok: false, error: "The assessment mode could not be saved." },
+      500,
+    );
   }
-  return json({ ok: true, mode });
+  return json({ ok: true, mode, configured: true });
 }

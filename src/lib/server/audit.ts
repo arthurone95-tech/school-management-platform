@@ -1,5 +1,6 @@
 import "server-only";
 
+import { IMPORTANT_AUDIT_TABLES, type AuditScope } from "@/lib/audit/important";
 import {
   AUDIT_PAGE_SIZE,
   type AuditEventPage,
@@ -26,18 +27,25 @@ export async function listAuditEvents(input: {
   readonly admin: AdminClient;
   readonly schoolId: string;
   readonly page: number;
+  readonly scope?: AuditScope;
 }): Promise<AuditEventPage | null> {
-  const { supabase, admin, schoolId, page } = input;
+  const { supabase, admin, schoolId, page, scope = "important" } = input;
   const from = (page - 1) * AUDIT_PAGE_SIZE;
   const to = from + AUDIT_PAGE_SIZE - 1;
 
-  const { data, error, count } = await supabase
+  let query = supabase
     .from("audit_events")
     .select(
       "id, actor_user_id, action, target_table, target_id, details, created_at",
       { count: "exact" },
     )
-    .eq("school_id", schoolId)
+    .eq("school_id", schoolId);
+
+  if (scope === "important") {
+    query = query.in("target_table", [...IMPORTANT_AUDIT_TABLES]);
+  }
+
+  const { data, error, count } = await query
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .range(from, to);

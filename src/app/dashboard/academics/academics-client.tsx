@@ -1243,12 +1243,16 @@ function ExaminationsTab({
   const [selectedTermId, setSelectedTermId] = useState("");
 
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
-  const [subjects, setSubjects] = useState<{ id: string; name: string }[]>([]);
+  const [subjects, setSubjects] = useState<
+    { id: string | null; name: string }[]
+  >([]);
+  const [subjectsLoading, setSubjectsLoading] = useState(false);
+  const [subjectsError, setSubjectsError] = useState<string | null>(null);
   const [staff, setStaff] = useState<StaffOption[]>([]);
   const [staffError, setStaffError] = useState<string | null>(null);
   const [slots, setSlots] = useState<ExamSlot[] | null>(null);
   const [selectedScheduleId, setSelectedScheduleId] = useState("");
-  const [slotSubjectId, setSlotSubjectId] = useState("");
+  const [slotSubjectValue, setSlotSubjectValue] = useState("");
   const [slotClassId, setSlotClassId] = useState("");
   const [slotSupervisorId, setSlotSupervisorId] = useState("");
   const [slotDate, setSlotDate] = useState("");
@@ -1293,34 +1297,25 @@ function ExaminationsTab({
     if (!canRead) return;
     let cancelled = false;
     void (async () => {
-      const [
-        schedResult,
-        yearsResult,
-        classesResult,
-        subjectsResult,
-        staffResult,
-      ] = await Promise.all([
-        getJson(
-          "/api/staff/exam-schedules",
-          (p) => (p["schedules"] as ExamSchedule[]) ?? null,
-        ),
-        getJson(
-          "/api/staff/academic-years",
-          (p) => (p["academicYears"] as AcademicYear[]) ?? null,
-        ),
-        getJson(
-          "/api/staff/classes",
-          (p) => (p["classes"] as { id: string; name: string }[]) ?? null,
-        ),
-        getJson(
-          "/api/staff/subjects",
-          (p) => (p["subjects"] as { id: string; name: string }[]) ?? null,
-        ),
-        getJson(
-          "/api/staff/members",
-          (p) => (p["members"] as StaffOption[]) ?? null,
-        ),
-      ]);
+      const [schedResult, yearsResult, classesResult, staffResult] =
+        await Promise.all([
+          getJson(
+            "/api/staff/exam-schedules",
+            (p) => (p["schedules"] as ExamSchedule[]) ?? null,
+          ),
+          getJson(
+            "/api/staff/academic-years",
+            (p) => (p["academicYears"] as AcademicYear[]) ?? null,
+          ),
+          getJson(
+            "/api/staff/classes",
+            (p) => (p["classes"] as { id: string; name: string }[]) ?? null,
+          ),
+          getJson(
+            "/api/staff/members",
+            (p) => (p["members"] as StaffOption[]) ?? null,
+          ),
+        ]);
       if (cancelled) return;
       if (schedResult.ok) setSchedules(schedResult.value);
       else setError(schedResult.message);
@@ -1334,7 +1329,6 @@ function ExaminationsTab({
         setTerms(allTerms);
       }
       if (classesResult.ok) setClasses(classesResult.value ?? []);
-      if (subjectsResult.ok) setSubjects(subjectsResult.value ?? []);
       if (staffResult.ok) setStaff(staffResult.value ?? []);
       else setStaffError(staffResult.message);
     })();
@@ -1342,6 +1336,37 @@ function ExaminationsTab({
       cancelled = true;
     };
   }, [canRead]);
+
+  // Subject choices belong to the selected class, so the class comes first in
+  // the form and changing it clears any stale subject. The previous version
+  // showed every school subject (and an empty list when the school had none),
+  // which made the field look broken.
+  useEffect(() => {
+    if (!canRead || slotClassId === "") return;
+
+    let cancelled = false;
+    void (async () => {
+      setSubjectsLoading(true);
+      setSubjectsError(null);
+      const result = await getJson(
+        `/api/staff/exam-timetable-slots/options?classId=${encodeURIComponent(
+          slotClassId,
+        )}`,
+        (p) => (p["subjects"] as { id: string | null; name: string }[]) ?? null,
+      );
+      if (cancelled) return;
+      setSubjectsLoading(false);
+      if (result.ok) {
+        setSubjects(result.value);
+      } else {
+        setSubjects([]);
+        setSubjectsError(result.message);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [canRead, slotClassId]);
 
   async function handlePublish(scheduleId: string) {
     if (!canManage) return;
@@ -1365,9 +1390,18 @@ function ExaminationsTab({
     setError(null);
     setNotice(null);
     setCreatingSlot(true);
+    // The picker encodes a school subject as `id:<uuid>` and a GES/NaCCA
+    // subject with no `subjects` row as `name:<name>`.
+    const subjectId = slotSubjectValue.startsWith("id:")
+      ? slotSubjectValue.slice(3)
+      : null;
+    const subjectName = slotSubjectValue.startsWith("name:")
+      ? slotSubjectValue.slice(5)
+      : null;
     const result = await postJson("/api/staff/exam-timetable-slots", {
       termId: selectedTermId,
-      subjectId: slotSubjectId,
+      subjectId,
+      subjectName,
       classId: slotClassId,
       examDate: slotDate,
       startTime: slotStart,
@@ -1383,8 +1417,11 @@ function ExaminationsTab({
     setNotice(
       "Timetable slot created. You can now assign or change its supervisor.",
     );
-    setSlotSubjectId("");
+    setSlotSubjectValue("");
     setSlotClassId("");
+    setSubjects([]);
+    setSubjectsError(null);
+    setSubjectsLoading(false);
     setSlotSupervisorId("");
     setSlotDate("");
     setSlotStart("");
@@ -1485,24 +1522,56 @@ function ExaminationsTab({
                 ]}
               />
               <SelectField
-                label="Subject"
-                required
-                value={slotSubjectId}
-                onChange={(e) => setSlotSubjectId(e.target.value)}
-                options={[
-                  { value: "", label: "Choose a subject" },
-                  ...subjects.map((s) => ({ value: s.id, label: s.name })),
-                ]}
-              />
-              <SelectField
                 label="Class"
                 required
                 value={slotClassId}
-                onChange={(e) => setSlotClassId(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setSlotClassId(next);
+                  setSlotSubjectValue("");
+                  setSubjects([]);
+                  setSubjectsError(null);
+                  setSubjectsLoading(next !== "");
+                }}
                 options={[
                   { value: "", label: "Choose a class" },
                   ...classes.map((c) => ({ value: c.id, label: c.name })),
                 ]}
+                hint="Choose the class first; its subjects load next."
+              />
+              <SelectField
+                label="Subject"
+                required
+                value={slotSubjectValue}
+                onChange={(e) => setSlotSubjectValue(e.target.value)}
+                disabled={slotClassId === "" || subjectsLoading}
+                options={[
+                  {
+                    value: "",
+                    label:
+                      slotClassId === ""
+                        ? "Choose a class first"
+                        : subjectsLoading
+                          ? "Loading subjects…"
+                          : subjects.length === 0
+                            ? "No subjects available"
+                            : "Choose a subject",
+                  },
+                  ...(slotClassId === ""
+                    ? []
+                    : subjects.map((s) => ({
+                        value: s.id ? `id:${s.id}` : `name:${s.name}`,
+                        label: s.name,
+                      }))),
+                ]}
+                hint={
+                  subjectsError ??
+                  (slotClassId !== "" &&
+                  !subjectsLoading &&
+                  subjects.length === 0
+                    ? "No subjects are available for this class. Set the class's GES level or add subjects in School settings under Assessment and Grading Framework, then reload this page."
+                    : undefined)
+                }
               />
               <SelectField
                 label="Supervisor"
@@ -1554,7 +1623,7 @@ function ExaminationsTab({
               <Button
                 type="submit"
                 loading={creatingSlot}
-                disabled={!selectedTermId}
+                disabled={!selectedTermId || !slotClassId || !slotSubjectValue}
               >
                 Add slot
               </Button>

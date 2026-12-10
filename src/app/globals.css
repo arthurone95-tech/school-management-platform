@@ -23,6 +23,7 @@
   --info-surface: #eff8ff;
   --info-border: #b2d4fb;
   --focus: #1c4ed8;
+  --focus-ring: rgba(28, 78, 216, 0.18);
   --radius-sm: 6px;
   --radius: 10px;
   --radius-lg: 14px;
@@ -59,6 +60,7 @@
     --info-surface: #0f1d2e;
     --info-border: #1e3a5c;
     --focus: #7ea6f3;
+    --focus-ring: rgba(126, 166, 243, 0.26);
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.5);
   }
 }
@@ -1528,9 +1530,6 @@ body.sidebar-collapsed .sidebar,
   opacity: 1;
 }
 
-
-
-
 /* ---------- Shared page patterns ---------- */
 
 .page-header {
@@ -2490,6 +2489,34 @@ body.sidebar-collapsed .modal-backdrop--right {
   margin-top: 0.2rem;
   font-size: 0.9rem;
   color: var(--muted-foreground);
+}
+
+/* Both framework choices breathe until an administrator explicitly picks one.
+   The same stored choice removes the dashboard setup prompt. */
+@keyframes assessment-choice-breathe {
+  0%,
+  100% {
+    border-color: var(--border);
+    box-shadow: 0 0 0 0 var(--focus-ring);
+  }
+
+  50% {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 0.35rem var(--focus-ring);
+  }
+}
+
+.assessment-choice--attention {
+  animation: assessment-choice-breathe 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Keep the highlight, drop the movement. */
+  .assessment-choice--attention {
+    animation: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 0.2rem var(--focus-ring);
+  }
 }
 
 #assessment-grading,
@@ -3488,5 +3515,3 @@ body.sidebar-collapsed .sidebar__account-caret {
   gap: 0.5rem;
   justify-content: flex-end;
 }
-
-

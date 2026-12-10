@@ -187,6 +187,19 @@ export function Sidebar(props: SidebarProps) {
       // role to the dashboard.
       show: props.role === "teacher",
     },
+    {
+      href: "/dashboard/privacy",
+      label: "Privacy & Terms",
+      icon: LayoutDashboard,
+      show: true,
+    },
+    // Administrator-only reporting (D-050)
+    {
+      href: "/dashboard/report-issue",
+      label: "Report Issue",
+      icon: X,
+      show: props.role === "school_administrator",
+    },
   ];
 
   // Teacher-only modules that are planned but not built yet. They are listed

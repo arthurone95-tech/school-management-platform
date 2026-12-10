@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -109,6 +109,36 @@ export function SchoolClient({
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [classes, setClasses] = useState<ClassSummary[] | null>(null);
   const [classesError, setClassesError] = useState<string | null>(null);
+  const [levelsOpen, setLevelsOpen] = useState(false);
+  const scrolledToFramework = useRef(false);
+
+  // The dashboard prompt links to #assessment-grading. The settings screen is
+  // streamed and loads some cards after mount, so wait for those cards before
+  // scrolling or the target moves underneath the viewport.
+  useEffect(() => {
+    if (scrolledToFramework.current) return;
+    if (window.location.hash !== "#assessment-grading") return;
+    if (canManageSchool && profile === null && profileError === null) return;
+    if (canReadClasses && classes === null && classesError === null) return;
+
+    const target = document.getElementById("assessment-grading");
+    if (!target) return;
+    scrolledToFramework.current = true;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    target.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  }, [
+    canManageSchool,
+    canReadClasses,
+    profile,
+    profileError,
+    classes,
+    classesError,
+  ]);
 
   function applyProfileToDrafts(school: SchoolProfile) {
     setNameDraft(school.name);
@@ -474,33 +504,49 @@ export function SchoolClient({
           <CardHeader
             title="Academic levels"
             description="Classes are the school's academic levels. Active levels are available for enrolment; inactive levels are kept for historical records."
+            actions={
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                aria-expanded={levelsOpen}
+                aria-controls="academic-levels-list"
+                onClick={() => setLevelsOpen((open) => !open)}
+              >
+                {levelsOpen ? "Hide levels" : "Show levels"}
+              </Button>
+            }
           />
-          <CardBody className="stack stack--sm">
-            {classesError ? (
-              <Alert variant="error">{classesError}</Alert>
-            ) : classes === null ? (
-              <p className="muted" role="status">
-                Loading academic levels…
-              </p>
-            ) : classes.length === 0 ? (
-              <p className="muted">No academic levels have been created yet.</p>
-            ) : (
-              <ul className="record-list">
-                {classes.map((klass) => (
-                  <li className="record" key={klass.id}>
-                    <div className="record__main">
-                      <p className="record__title">{klass.name}</p>
-                    </div>
-                    <div className="record__actions">
-                      <Badge variant={klass.isActive ? "active" : "inactive"}>
-                        {klass.isActive ? "Active" : "Inactive"}
-                      </Badge>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardBody>
+          {levelsOpen ? (
+            <CardBody className="stack stack--sm" id="academic-levels-list">
+              {classesError ? (
+                <Alert variant="error">{classesError}</Alert>
+              ) : classes === null ? (
+                <p className="muted" role="status">
+                  Loading academic levels…
+                </p>
+              ) : classes.length === 0 ? (
+                <p className="muted">
+                  No academic levels have been created yet.
+                </p>
+              ) : (
+                <ul className="record-list">
+                  {classes.map((klass) => (
+                    <li className="record" key={klass.id}>
+                      <div className="record__main">
+                        <p className="record__title">{klass.name}</p>
+                      </div>
+                      <div className="record__actions">
+                        <Badge variant={klass.isActive ? "active" : "inactive"}>
+                          {klass.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardBody>
+          ) : null}
         </Card>
       ) : null}
 

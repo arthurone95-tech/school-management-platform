@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { AUDIT_PAGE_SIZE, type AuditEventPage } from "@/lib/audit/types";
+import type { AuditScope } from "@/lib/audit/important";
 import {
   auditActionLabel,
   auditTableLabel,
@@ -18,6 +19,7 @@ const NETWORK_MESSAGE =
 
 export function HistoryClient() {
   const [page, setPage] = useState(1);
+  const [scope, setScope] = useState<AuditScope>("important");
   const [audit, setAudit] = useState<AuditEventPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -27,9 +29,12 @@ export function HistoryClient() {
     void (async () => {
       setLoading(true);
       try {
-        const response = await fetch(`/api/staff/audit?page=${page}`, {
-          headers: { Accept: "application/json" },
-        });
+        const response = await fetch(
+          `/api/staff/audit?page=${page}&scope=${scope}`,
+          {
+            headers: { Accept: "application/json" },
+          },
+        );
         const payload = (await response.json().catch(() => ({}))) as {
           readonly ok?: boolean;
           readonly error?: string;
@@ -67,21 +72,47 @@ export function HistoryClient() {
     return () => {
       cancelled = true;
     };
-  }, [page]);
+  }, [page, scope]);
 
   const totalPages =
     audit && audit.total > 0
       ? Math.max(1, Math.ceil(audit.total / audit.pageSize))
       : 1;
 
+  function changeScope(next: AuditScope) {
+    setScope(next);
+    setPage(1);
+    setAudit(null);
+  }
+
   return (
     <div className="dashboard-shell stack">
       <PageHeader
         title="History"
-        description="Recent activity in your school."
+        description="Important changes made by staff in your school."
       />
       <Card>
-        <CardHeader title="Activity log" />
+        <CardHeader
+          title="Activity log"
+          description={
+            scope === "important"
+              ? "Student, staff, class, subject, calendar and examination changes. Routine attendance marks and individual results are hidden."
+              : "Every recorded change, including routine attendance marks and individual results."
+          }
+          actions={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                changeScope(scope === "important" ? "all" : "important")
+              }
+            >
+              {scope === "important"
+                ? "Show all activity"
+                : "Show important only"}
+            </Button>
+          }
+        />
         <CardBody className="stack stack--sm">
           {error ? <Alert variant="error">{error}</Alert> : null}
           {loading ? (
@@ -89,7 +120,11 @@ export function HistoryClient() {
               Loading history…
             </p>
           ) : audit && audit.events.length === 0 ? (
-            <p className="muted">No activity recorded yet.</p>
+            <p className="muted">
+              {scope === "important"
+                ? "No important activity recorded yet."
+                : "No activity recorded yet."}
+            </p>
           ) : (
             <>
               <div className="table-wrap">

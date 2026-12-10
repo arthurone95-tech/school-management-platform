@@ -93,6 +93,7 @@ export async function loadDashboardOverview(
     announcementsResult,
     newsResult,
     attendanceResult,
+    frameworkResult,
   ] = await Promise.all([
     supabase
       .from("learners")
@@ -146,6 +147,13 @@ export async function loadDashboardOverview(
       .select("class_id")
       .eq("school_id", schoolId)
       .eq("session_date", today),
+    // The setup prompt is driven by an explicit choice, not by the safe GES
+    // default stored in `assessment_mode`.
+    supabase
+      .from("schools")
+      .select("assessment_mode_selected_at")
+      .eq("id", schoolId)
+      .maybeSingle<{ assessment_mode_selected_at: string | null }>(),
   ]);
 
   const learnerRows = learnerResult.error
@@ -244,6 +252,10 @@ export async function loadDashboardOverview(
       status: exam.status,
     }));
 
+  const gradingConfigured =
+    frameworkResult.error === null &&
+    frameworkResult.data?.assessment_mode_selected_at != null;
+
   return {
     maleLearners,
     femaleLearners,
@@ -258,6 +270,7 @@ export async function loadDashboardOverview(
       totalClasses: activeClassIds.size,
     },
     upcomingExams,
+    gradingConfigured,
     incomplete:
       learnerResult.error !== null ||
       classResult.error !== null ||
@@ -266,6 +279,7 @@ export async function loadDashboardOverview(
       eventsResult.error !== null ||
       announcementsResult.error !== null ||
       newsResult.error !== null ||
-      attendanceResult.error !== null,
+      attendanceResult.error !== null ||
+      frameworkResult.error !== null,
   };
 }

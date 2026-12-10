@@ -88,6 +88,8 @@ Configuration must not weaken security or silently rewrite historical records.
 
 **Academic year and term calendar — D-040 (2026-12-08), implemented.** An academic year's name is optional; when it is blank the system displays and stores a label derived from its start and end dates. Terms keep examinations inside the term and place vacation on the term's closing day or the day after, running into the break. A term that would start inside another term's vacation in the same academic year, or a vacation that would overlap another term, is rejected with a message naming the conflicting dates. The list shows one status badge per year or term (highlighted when `ACTIVE`), offers `Deactivate` while active, and keeps `Close` for non-closed records. D-044 enforces the same term-window and sibling-overlap rules in the database, allows one examination timetable per term, and makes that timetable follow the term's examination dates.
 
+**Examination timetable slots (D-047).** Adding a slot asks for the class before the subject, and the subject list belongs to that class. In GES mode the list is the class's official GES/NaCCA curriculum; a matching school subject is linked by id, otherwise the subject is stored by name. A custom school, or a class without a GES level, sees its own active subjects.
+
 ## 5. Student Records
 
 Student management is a candidate module whose final scope must be confirmed.
@@ -245,6 +247,8 @@ Identify actions that require an audit record, including relevant changes to mem
 Audit events should record sufficient information to understand what happened, when, and under which authorized identity, without unnecessarily duplicating sensitive student data.
 
 Access to audit records must itself be restricted.
+
+**History presentation (implemented).** The History view and the dashboard's Recent activity summary show important administrative changes by default: student records, staff and assignments, classes, subjects, academic years and terms, calendar events, notices, examinations, grading configuration and applied promotions. Routine attendance marks and individual assessment results are still appended to the audit trail but are hidden from the default view; a user holding `audit.read` can choose **Show all activity** to review the complete trail. Filtering the presentation does not change what is recorded or who may read it.
 
 ## 12. Feature Acceptance Template
 

@@ -3,6 +3,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { IMPORTANT_AUDIT_TABLES } from "@/lib/audit/important";
 import { utcDaysAgo } from "@/lib/dates";
 import { listAssessments } from "@/lib/server/academics";
 import {
@@ -177,6 +178,9 @@ export async function DashboardGate() {
     // Setup done by the system (the owner account and default grade bands at
     // signup) has no signed-in actor and is not school activity.
     .not("actor_user_id", "is", null)
+    // Routine attendance marks and individual results are recorded but are not
+    // "recent activity" an administrator needs to review on the home screen.
+    .in("target_table", [...IMPORTANT_AUDIT_TABLES])
     .gte("created_at", sevenDaysAgo);
 
   const metrics: DashboardMetrics = {

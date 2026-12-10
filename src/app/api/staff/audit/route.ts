@@ -1,5 +1,6 @@
 import type { NextResponse } from "next/server";
 
+import { parseAuditScope } from "@/lib/audit/important";
 import { parsePageParam } from "@/lib/enrolment/requests";
 import { listAuditEvents } from "@/lib/server/audit";
 import { json } from "@/lib/server/http";
@@ -21,13 +22,16 @@ export async function GET(request: Request): Promise<NextResponse> {
     return json({ ok: false, error: access.message }, access.status);
   }
 
-  const page = parsePageParam(new URL(request.url).searchParams.get("page"));
+  const url = new URL(request.url);
+  const page = parsePageParam(url.searchParams.get("page"));
+  const scope = parseAuditScope(url.searchParams.get("scope"));
   const admin = createSupabaseAdminClient();
   const result = await listAuditEvents({
     supabase,
     admin,
     schoolId: access.schoolId,
     page,
+    scope,
   });
 
   if (!result) {
@@ -37,5 +41,5 @@ export async function GET(request: Request): Promise<NextResponse> {
     );
   }
 
-  return json({ ok: true, ...result });
+  return json({ ok: true, scope, ...result });
 }

@@ -1110,7 +1110,8 @@ export function parseAcademicEventCreateInput(body: unknown): ParseResult<{
 
 export function parseExamTimetableSlotCreateInput(body: unknown): ParseResult<{
   termId: string;
-  subjectId: string;
+  subjectId: string | null;
+  subjectName: string | null;
   classId: string;
   examDate: string;
   startTime: string;
@@ -1128,7 +1129,22 @@ export function parseExamTimetableSlotCreateInput(body: unknown): ParseResult<{
   }
 
   const subjectIdRaw = readString(body, "subjectId");
-  if (subjectIdRaw === null || !UUID_PATTERN.test(subjectIdRaw.trim())) {
+  const subjectId =
+    subjectIdRaw === null || !UUID_PATTERN.test(subjectIdRaw.trim())
+      ? null
+      : subjectIdRaw.trim();
+
+  const subjectNameRaw = readString(body, "subjectName");
+  const subjectName =
+    subjectNameRaw === null ||
+    subjectNameRaw.trim().length === 0 ||
+    subjectNameRaw.trim().length > 120
+      ? null
+      : subjectNameRaw.trim();
+
+  // A slot names either a school-defined subject (subjectId) or a GES/NaCCA
+  // subject that has no row in public.subjects (subjectName).
+  if ((subjectId === null) === (subjectName === null)) {
     return { ok: false, message: "Choose a subject." };
   }
 
@@ -1184,7 +1200,8 @@ export function parseExamTimetableSlotCreateInput(body: unknown): ParseResult<{
     ok: true,
     value: {
       termId: termIdRaw.trim(),
-      subjectId: subjectIdRaw.trim(),
+      subjectId,
+      subjectName,
       classId: classIdRaw.trim(),
       examDate,
       startTime,

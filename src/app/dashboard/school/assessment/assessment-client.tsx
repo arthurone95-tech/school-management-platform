@@ -29,6 +29,13 @@ type PostResult =
 
 type Mode = "ges_standard" | "custom";
 
+/**
+ * The settings API reports `configured: false` until an administrator picks a
+ * framework, so this page needs a distinct state instead of treating a missing
+ * mode as a load failure.
+ */
+type FrameworkState = Mode | "unconfigured";
+
 interface ClassOption {
   readonly id: string;
   readonly name: string;
@@ -99,7 +106,6 @@ export function AssessmentClient({
   canManageGrading,
   canReadClasses,
   canManageClasses,
-  canManageSchool,
 }: {
   readonly canReadSubjects: boolean;
   readonly canManageSubjects: boolean;
@@ -109,7 +115,7 @@ export function AssessmentClient({
   readonly canManageClasses: boolean;
   readonly canManageSchool: boolean;
 }) {
-  const [mode, setMode] = useState<Mode | null>(null);
+  const [mode, setMode] = useState<FrameworkState | null>(null);
   const [modeError, setModeError] = useState<string | null>(null);
 
   const [subjects, setSubjects] = useState<SubjectSummary[] | null>(null);
@@ -156,6 +162,9 @@ export function AssessmentClient({
       const result = await getJson(
         "/api/staff/school/assessment-mode",
         (payload) => {
+          if (payload["configured"] === false) {
+            return "unconfigured" as const;
+          }
           const value = payload["mode"];
           return value === "ges_standard" || value === "custom" ? value : null;
         },
@@ -515,6 +524,23 @@ export function AssessmentClient({
             Loading the assessment framework…
           </p>
         ) : null
+      ) : mode === "unconfigured" ? (
+        <Card>
+          <CardHeader
+            title="No framework has been selected yet"
+            description="The GES framework is applied by default until an administrator chooses one in school settings. Custom subjects and grade boundaries only take effect once Full Custom is active."
+          />
+          <CardBody className="stack stack--sm">
+            <div className="cluster cluster--end">
+              <Link
+                className="btn btn--primary"
+                href="/dashboard/school#assessment-grading"
+              >
+                Choose a framework
+              </Link>
+            </div>
+          </CardBody>
+        </Card>
       ) : mode === "ges_standard" ? (
         <Card>
           <CardHeader

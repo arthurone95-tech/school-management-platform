@@ -99,6 +99,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     schoolId: access.schoolId,
     examScheduleId: schedule.schedule.id,
     subjectId: parsed.value.subjectId,
+    subjectName: parsed.value.subjectName,
     classId: parsed.value.classId,
     examDate: parsed.value.examDate,
     startTime: parsed.value.startTime,

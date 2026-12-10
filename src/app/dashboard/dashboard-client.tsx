@@ -404,14 +404,14 @@ export function DashboardClient({
         description="High-level metrics for your school."
       />
 
-      {/* Assessment and grading setup prompt */}
-      {schoolName && (
+      {/* Assessment and grading setup prompt. */}
+      {schoolName && !overview.gradingConfigured && (
         <div className="setup-banner">
           <div className="setup-banner__copy">
             <p className="setup-banner__title">Set up your grading framework</p>
             <p className="setup-banner__text">
-              Configure your school’s assessment and grading framework so
-              teachers can record results consistently.
+              Choose GES Framework or Full Custom so teachers can record results
+              consistently. This prompt clears after you choose.
             </p>
           </div>
           <Button
@@ -554,7 +554,7 @@ export function DashboardClient({
                   <span className="quick-action__text">
                     <span className="quick-action__label">Recent activity</span>
                     <span className="quick-action__meta">
-                      {metrics.recentActivityCount} event
+                      {metrics.recentActivityCount} important change
                       {metrics.recentActivityCount === 1 ? "" : "s"} in the last
                       7 days
                     </span>

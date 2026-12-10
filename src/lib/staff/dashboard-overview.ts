@@ -70,5 +70,7 @@ export interface DashboardOverview {
   readonly notices: OverviewNotices;
   readonly attendance: OverviewAttendance;
   readonly upcomingExams: readonly OverviewExam[];
+  /** True once an administrator explicitly chose a grading framework. */
+  readonly gradingConfigured: boolean;
   readonly incomplete: boolean;
 }

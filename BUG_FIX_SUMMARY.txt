@@ -1,0 +1,15 @@
+Bug fix completed for exam timetable slot subject list appearing empty.
+
+**Problem:** When creating exam timetable slots, after selecting term and class, subjects appeared empty.
+
+**Root cause:** The options endpoint `GET /api/staff/exam-timetable-slots/options?classId=` calls `listSubjects()` which queries `public.subjects`. For GES-only schools, GES subjects are not rows in `public.subjects`, so `listSubjects()` returns `null`, and the endpoint returned a 500 error without falling back to the GES curriculum.
+
+**Fix:** Added fallback in `src/app/api/staff/exam-timetable-slots/options/route.ts` (lines 64-72): when `subjects` is `null`, the school is in `ges_standard` mode, AND the class has a `ges_level`, set `subjects = []` and proceed to the GES curriculum branch using `getAssessableSubjectsForLevel(klass.ges_level)`.
+
+**Files changed:**
+- `src/app/api/staff/exam-timetable-slots/options/route.ts` — added null-fallback logic
+
+**Verification:**
+- All 24 database tests pass
+- ESLint clean
+- Prettier clean

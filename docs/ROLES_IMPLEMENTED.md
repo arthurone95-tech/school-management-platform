@@ -27,6 +27,8 @@ There is no `headmaster` role in code. The approved school-level administrator r
   direct link to the full board
 - The active or next examination window
 - Today's attendance register completion
+- A grading-framework setup prompt that clears only after an administrator
+  explicitly selects GES or Full Custom
 - Shortcuts to frequent functions (quick actions)
 
 ### B. Student Management
@@ -247,3 +249,6 @@ Parent/Guardian access is deferred under D-021. Only the student authentication 
 
 - The landing page describes student sign-in without claiming result viewing. Student sign-in is built; **viewing results in the student portal is not** (see the pending file).
 - The sidebar links directly to the implemented **Examinations** screen. Grading configuration lives in Settings under **Assessment and Grading Framework**, assessment recording stays in Results, invitations are managed from Staff, and **History** appears only for users with `audit.read`. The dashboard now shows a grading setup banner rather than a **Getting started** checklist (D-035).
+- **History** shows important administrative changes by default: student records, staff and assignments, classes, subjects, academic years and terms, calendar events, notices, examinations and grading configuration. Routine attendance marks and individual assessment results stay in the append-only audit trail but are hidden from the default view, and they do not count toward the dashboard's **Recent activity** summary. **Show all activity** reveals the complete trail for a user with `audit.read`.
+- In **Examinations**, the timetable-slot form asks for the class before the subject. Subject choices are the active subjects linked to that class (or the class's GES subjects when they exist as school subjects), and the form explains when the school has no subjects set up. Changing the class clears the selected subject.
+- **Academic levels** in School settings is collapsible, so the settings page stays focused on the profile, sign-off and grading framework until an administrator opens the level list.

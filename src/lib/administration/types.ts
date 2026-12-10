@@ -148,30 +148,7 @@ export interface ExamScheduleSummary {
 export interface ExamTimetableSlotSummary {
   readonly id: string;
   readonly examScheduleId: string;
-  readonly subjectId: string;
-  readonly subjectName: string | null;
-  readonly classId: string;
-  readonly className: string | null;
-  readonly examDate: string;
-  readonly startTime: string;
-  readonly endTime: string;
-  readonly roomName: string | null;
-  readonly supervisorId: string | null;
-}
-
-export interface ExamScheduleSummary {
-  readonly id: string;
-  readonly termId: string;
-  readonly name: string;
-  readonly startsOn: string;
-  readonly endsOn: string;
-  readonly status: string;
-}
-
-export interface ExamTimetableSlotSummary {
-  readonly id: string;
-  readonly examScheduleId: string;
-  readonly subjectId: string;
+  readonly subjectId: string | null;
   readonly subjectName: string | null;
   readonly classId: string;
   readonly className: string | null;

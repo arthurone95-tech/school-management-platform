@@ -45,12 +45,17 @@ export function CardHeader({
 export function CardBody({
   children,
   className,
+  id,
 }: {
   readonly children: ReactNode;
   readonly className?: string;
+  readonly id?: string;
 }) {
   return (
-    <div className={["card__body", className ?? ""].filter(Boolean).join(" ")}>
+    <div
+      id={id}
+      className={["card__body", className ?? ""].filter(Boolean).join(" ")}
+    >
       {children}
     </div>
   );
