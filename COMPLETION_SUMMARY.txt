@@ -1,8 +1,0 @@
-Completion report prepared. All items from the "Next Move" section have been addressed:
-
-1. Exam-slot subject approach settled: nullable subject_id + subject_name with check constraint, mirroring staff_assignments. Migration applied to Supabase.
-2. docs/DECISIONS.md D-045 updated to "applied/verified"; D-046 (History) and D-047 (Exam slot subject) added.
-3. IMPORTANT_AUDIT_TABLES cleaned up: added staff_invitations, report_cards; removed framework_versions, assessment_components, class_subjects.
-4. Exam-slot UX: class-first subject loading with GES curriculum fallback, implemented in academics-client.tsx and options endpoint.
-5. Academic levels card: collapsible in school-client.tsx.
-6. All 24 database tests pass; ESLint clean; migration verified on Supabase.

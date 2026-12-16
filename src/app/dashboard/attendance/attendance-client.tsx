@@ -292,11 +292,15 @@ export function AttendanceClient({
   );
 
   useEffect(() => {
+    // The loader sets state only after its request settles; the initial option
+    // load is exactly the external synchronisation an effect is for.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadOptions("");
   }, [loadOptions]);
 
   useEffect(() => {
     if (!classId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setWeek(null);
       return;
     }
@@ -442,6 +446,9 @@ export function AttendanceClient({
     if (!todayDay || todayDay.isNonSchool || todayDay.isFuture) {
       return;
     }
+    // Opening the register is a network action whose result updates state, and
+    // this guard runs once per class and week (see `autoOpenedRef` above).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void openDay(todayDay.date);
   }, [week, classId, activeDate, openDay, today]);
 

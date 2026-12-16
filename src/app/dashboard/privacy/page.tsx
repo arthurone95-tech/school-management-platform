@@ -1,121 +1,242 @@
-"use client";
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { resolveSupportContact } from "@/lib/support/contact";
 
-export function PrivacyPolicyPage() {
-  useEffect(() => {
-    // Track page view (optional)
-    if (typeof window !== "undefined") {
-      window.gtag ? window.gtag("event", "view_page") : null;
-    }
-  }, []);
+export const metadata: Metadata = {
+  title: "Privacy and terms | School Management Platform",
+  description:
+    "How the school management platform collects, uses and protects school data.",
+};
+
+/**
+ * Plain-language privacy and terms summary for the people who use the platform.
+ *
+ * It describes what the application actually does today. It is not legal advice
+ * and it does not claim regulatory compliance: the Ghana Data Protection Act,
+ * 2012 (Act 843) review in docs/SECURITY_AND_PRIVACY.md 5 is still outstanding,
+ * and the school remains responsible for confirming its own lawful basis and
+ * retention rules.
+ */
+
+function PolicySection({
+  title,
+  children,
+}: {
+  readonly title: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Card>
+      <CardHeader title={title} />
+      <CardBody>
+        <div className="policy__body">{children}</div>
+      </CardBody>
+    </Card>
+  );
+}
+
+export default function PrivacyPage() {
+  const contact = resolveSupportContact();
 
   return (
-    <main className="min-h-screen bg-background py-12 px-4 md:px-8">
-      <div className="max-w-3xl mx-auto">
-        <h1 className="text-3xl font-bold mb-8">Privacy &amp; Terms Policy</h1>
+    <main className="page" id="main">
+      <div className="dashboard-shell stack policy">
+        <PageHeader
+          title="Privacy and terms"
+          description="How this platform handles school, staff and learner information."
+        />
 
-        <section className="mb-8">
-          <h2 className="text-2xl font-semibold mb-4">What data we collect</h2>
-          <ul className="list-disc list-inside space-y-2">
+        <PolicySection title="Who is responsible">
+          <p>
+            The platform operator provides and maintains the software. Each
+            school controls the records it keeps in the platform: it decides what
+            to record, who may see it, and how long it is kept. Schools share the
+            service but not their data; one school&apos;s records are visible only
+            to that school&apos;s authorised users.
+          </p>
+          <p>
+            This page is a plain-language operational summary, not legal advice.
+            Read it alongside your school&apos;s own data-protection policy.
+          </p>
+        </PolicySection>
+
+        <PolicySection title="What the platform records">
+          <ul className="policy__list">
             <li>
-              <strong>Student records:</strong> Names, registration numbers, dates of birth,
-              gender, guardian contact information, attendance records, academic progress,
-              and disciplinary records.
+              <strong>School and account details:</strong> the school name and
+              profile, staff names, email addresses, roles and account status.
             </li>
             <li>
-              <strong>Staff records:</strong> Names, roles, contact information, employment
-              dates, and assignment details.
+              <strong>Learner records:</strong> names, registration numbers,
+              dates of birth, gender, residential address and guardian contact
+              details that the school chooses to record, together with class
+              placements and enrolment status.
             </li>
             <li>
-              <strong>Financial records:</strong> Fee payment status, transaction references
-              (partial), and billing information where applicable.
+              <strong>Attendance and academic records:</strong> attendance marks,
+              assessments, scores, grading settings and report cards.
             </li>
             <li>
-              <strong>Communications:</strong> Messages sent through the platform,
-              newsletter subscriptions, and system notifications.
+              <strong>School communications:</strong> notices and academic
+              calendar entries created by the school.
+            </li>
+            <li>
+              <strong>Administrative history:</strong> a record of important
+              changes, such as who changed a class, a result or a staff account,
+              so that actions can be reviewed.
+            </li>
+            <li>
+              <strong>Technical issue reports:</strong> a school administrator may
+              send the platform team a description of a technical problem and the
+              page where it happened. These reports are stored for that
+              school&apos;s administrators and are emailed to the platform team
+              through a mail-delivery provider. They must not contain learner or
+              guardian information.
             </li>
           </ul>
-        </section>
+        </PolicySection>
 
-        <section className="mb-8">
-          <h2 className="text-2xl font-semibold mb-4">How we use your data</h2>
-          <ul className="list-disc list-inside space-y-2">
+        <PolicySection title="Why the information is used">
+          <p>
+            The information is used to run the school&apos;s own administration:
+            enrolling learners, recording attendance and results, producing
+            report cards, managing staff access and communicating with the
+            school community. The school decides what it records and for how
+            long; the platform provides the tool.
+          </p>
+          <p>
+            The platform does not currently send learner data to advertising or
+            analytics services. Technical information is used to operate, secure
+            and improve the service.
+          </p>
+        </PolicySection>
+
+        <PolicySection title="Who can see the information">
+          <p>
+            Access follows the user&apos;s role within one school. A teacher sees
+            the classes and records their role allows; a school administrator
+            sees the school-wide records needed to run the school. Staff at one
+            school cannot see another school&apos;s data, and a signed-in account
+            is not by itself permission to read every record.
+          </p>
+          <p>
+            These limits are enforced on the server and in the database, not only
+            by hiding links or buttons.
+          </p>
+        </PolicySection>
+
+        <PolicySection title="How long records are kept">
+          <p>
+            Records are kept for as long as the school needs them for its
+            educational and administrative purposes. Leaving a class or a school
+            is recorded as a change of status rather than an automatic deletion,
+            because attendance, assessment and financial records may need to be
+            retained.
+          </p>
+          <p>
+            Your school&apos;s retention rules and any legal retention
+            obligations determine when a record may be deleted. No retention
+            period is invented by the platform.
+          </p>
+        </PolicySection>
+
+        <PolicySection title="Rights of learners, guardians and staff">
+          <p>
+            This section is for learners, parents or guardians, and staff asking
+            about their own information.
+          </p>
+          <ul className="policy__list">
             <li>
-              <strong>Educational purposes:</strong> Tracking student progress, generating
-              report cards, and supporting learning outcomes.
+              <strong>Access:</strong> ask the school office for a copy of the
+              personal information the school holds about you or your child.
             </li>
             <li>
-              <strong>Administration:</strong> Managing enrollments, class assignments, and
-              scheduling examinations and events.
+              <strong>Correction:</strong> ask the school office to correct
+              information that is inaccurate or incomplete.
             </li>
             <li>
-              <strong>Communications:</strong> Sending important alerts, parent notifications,
-              and system updates.
+              <strong>Objection and deletion:</strong> ask the school office about
+              objecting to certain uses or deleting information. Some records
+              must be kept to meet educational or legal obligations, so a request
+              may not always be granted in full.
             </li>
           </ul>
-        </section>
+          <p>
+            The school office is responsible for the records and decides what can
+            be changed or removed. School administrators who receive such a
+            request should follow their school&apos;s own data-protection
+            procedure.
+          </p>
+        </PolicySection>
 
-        <section className="mb-8">
-          <h2 className="text-2xl font-semibold mb-4">Legal basis</h2>
-          <p className="text-base mb-4">
-            The processing of personal data is necessary for the performance of our contract
-            with the school and its families, and for compliance with educational regulations
-            in Ghana. For specific legal advice regarding Ghanaian data protection requirements,
-            we recommend consulting qualified legal counsel.
+        <PolicySection title="How information is protected">
+          <p>
+            Access is limited by role and by school, sessions are authenticated,
+            and sensitive changes are recorded. Data in transit is protected by
+            the hosting provider&apos;s transport security.
           </p>
-          <p className="text-base">
-            The data controller is the school administration. Data processed through the
-            platform's backend (Supabase) is handled according to the project's security
-            settings and retention policies.
+          <p>
+            No internet service can promise absolute security. If you believe
+            information has been exposed, tell the school&apos;s leadership and
+            the platform team promptly so the incident can be investigated.
           </p>
-        </section>
+        </PolicySection>
 
-        <section className="mb-8">
-          <h2 className="text-2xl font-semibold mb-4">Your rights</h2>
-          <ul className="list-disc list-inside space-y-2">
-            <li>
-              <strong>Access:</strong> You may request a copy of the personal data we hold
-              about you or your child. Contact the school administration.
-            </li>
-            <li>
-              <strong>Correction:</strong> You may request rectification of inaccurate or
-              incomplete personal data.
-            </li>
-            <li>
-              <strong>Erasure:</strong> You may request deletion of personal data, subject
-              to legal retention obligations (e.g., examination records, financial records).
-            </li>
-            <li>
-              <strong>Objection:</strong> You may object to certain processing activities.
-              Contact the school administration for details.
-            </li>
-          </ul>
-        </section>
+        <PolicySection title="Children&apos;s information">
+          <p>
+            Most of the information in the platform is about children. It is
+            treated as confidential, is visible only to the school staff who need
+            it for their role, and must not be included in technical issue
+            reports or shared outside the school without authorisation.
+          </p>
+        </PolicySection>
 
-        <section>
-          <h2 className="text-2xl font-semibold mb-4">Data security</h2>
-          <p className="text-base mb-4">
-            We implement reasonable technical and organizational measures to protect personal
-            data against accidental or unlawful destruction, loss, alteration, unauthorized
-            disclosure, or access. However, no method of transmission over the internet or
-            electronic storage is 100% secure, and we cannot guarantee absolute security.
+        <PolicySection title="Changes to this notice">
+          <p>
+            This notice will be updated as the platform changes and when the
+            outstanding legal review is completed. The date below shows when it
+            was last reviewed.
           </p>
-          <p className="text-base">
-            The platform runs on Supabase Free plan infrastructure with appropriate RLS
-            policies. For production deployments, additional security measures would be
-            implemented based on the project's infrastructure requirements.
-          </p>
-        </section>
+          <p className="muted">Last reviewed: 11 December 2026.</p>
+        </PolicySection>
 
-        <section>
-          <h2 className="text-2xl font-semibold mb-4">Contact</h2>
-          <p className="text-base">
-            For questions or requests regarding this privacy policy or your personal data,
-            please contact the school administration or use the platform's support channels.
+        <PolicySection title="Contact">
+          <p>
+            <strong>About a school record:</strong> contact the school office
+            that holds the record. The platform team cannot change a school&apos;s
+            records on your behalf.
           </p>
-        </section>
+          <p>
+            <strong>About the platform:</strong> school administrators can use
+            the <a className="link" href="/dashboard/report-issue">Help &amp; Support</a>{" "}
+            page, or contact the platform team directly:
+          </p>
+          <p>
+            Email:{" "}
+            <a className="link" href={`mailto:${contact.email}`}>
+              {contact.email}
+            </a>
+          </p>
+          <p>
+            Telephone:{" "}
+            <a className="link" href={`tel:${contact.phone}`}>
+              {contact.phone}
+            </a>
+          </p>
+        </PolicySection>
+
+        <PolicySection title="Legal review">
+          <p>
+            The project&apos;s security and privacy requirements call for a
+            review of the Ghana Data Protection Act, 2012 (Act 843) and any other
+            applicable obligations before production use. That review is
+            outstanding, so this page must not be read as a statement of legal
+            compliance.
+          </p>
+        </PolicySection>
       </div>
     </main>
   );

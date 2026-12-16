@@ -5,6 +5,7 @@ import {
   useState,
   type InputHTMLAttributes,
   type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from "react";
 
 export interface SelectOption {
@@ -64,6 +65,75 @@ export function TextField({
         id={fieldId}
         className={[
           "field__input",
+          error ? "field__input--invalid" : "",
+          className ?? "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
+        required={required}
+        {...rest}
+      />
+      {error ? (
+        <p className="field__error" id={errorId}>
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export interface TextareaFieldProps extends Omit<
+  TextareaHTMLAttributes<HTMLTextAreaElement>,
+  "id"
+> {
+  readonly label: string;
+  readonly id?: string;
+  readonly hint?: string;
+  readonly error?: string | null;
+}
+
+/**
+ * Labelled multi-line text control, otherwise identical to {@link TextField}.
+ * Used for free-text descriptions, where a single-line input would hide most of
+ * what the caller is typing.
+ */
+export function TextareaField({
+  label,
+  id,
+  hint,
+  error,
+  required,
+  className,
+  ...rest
+}: TextareaFieldProps) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+  const hintId = hint ? `${fieldId}-hint` : undefined;
+  const errorId = error ? `${fieldId}-error` : undefined;
+  const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
+
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={fieldId}>
+        {label}
+        {required ? (
+          <span className="field__required" aria-hidden="true">
+            {" *"}
+          </span>
+        ) : null}
+      </label>
+      {hint ? (
+        <p className="field__hint" id={hintId}>
+          {hint}
+        </p>
+      ) : null}
+      <textarea
+        id={fieldId}
+        className={[
+          "field__input",
+          "field__input--textarea",
           error ? "field__input--invalid" : "",
           className ?? "",
         ]

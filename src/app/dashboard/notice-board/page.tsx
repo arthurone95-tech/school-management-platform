@@ -7,6 +7,11 @@ export const metadata: Metadata = {
   title: "Notice Board | School Management Platform",
 };
 
+// The active tab is read from `?tab=`, which is request data, so this route is
+// rendered at request time. The session half still streams inside `<Suspense>`
+// below.
+export const instant = false;
+
 function NoticeBoardLoading() {
   return (
     <div className="dashboard-shell stack" aria-busy="true">

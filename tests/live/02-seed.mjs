@@ -78,6 +78,8 @@ const CLEANUP_TABLES = [
   "classes",
   "school_members",
   "audit_events",
+  // Issue reports reference the school with ON DELETE RESTRICT (D-048).
+  "support_reports",
 ];
 
 /** Removes a previous run for the given school codes, in FK-safe order. */

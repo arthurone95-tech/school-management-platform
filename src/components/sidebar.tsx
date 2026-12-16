@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   BarChart3,
   BookOpen,
+  Bug,
   CalendarCheck,
   CalendarDays,
   CalendarRange,
@@ -17,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  ShieldCheck,
   Upload,
   Users,
   X,
@@ -190,14 +192,14 @@ export function Sidebar(props: SidebarProps) {
     {
       href: "/dashboard/privacy",
       label: "Privacy & Terms",
-      icon: LayoutDashboard,
+      icon: ShieldCheck,
       show: true,
     },
-    // Administrator-only reporting (D-050)
+    // Administrator-only reporting (D-048)
     {
       href: "/dashboard/report-issue",
-      label: "Report Issue",
-      icon: X,
+      label: "Help & Support",
+      icon: Bug,
       show: props.role === "school_administrator",
     },
   ];

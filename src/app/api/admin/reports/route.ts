@@ -1,56 +1,85 @@
 import type { NextResponse } from "next/server";
 
+import { sendSupportReportEmail } from "@/lib/server/email";
 import { json } from "@/lib/server/http";
+import { resolveSchoolAccess } from "@/lib/server/school-access";
+import { loadStaffContext } from "@/lib/server/staff-context";
+import {
+  createSupportReport,
+  parseSupportReportInput,
+} from "@/lib/server/support-reports";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export async function POST(request: Request): Promise<Response> {
-  try {
-    const body = await request.json();
+/**
+ * Technical issue reports (D-048).
+ *
+ * Administrator-only. The school and the reporter come from the verified
+ * session via `resolveSchoolAccess`; the request body carries only the issue
+ * and the affected page. The row is written on the caller's session client so
+ * Row Level Security remains the boundary.
+ *
+ * After the row is stored, the report is emailed to the platform team through
+ * `sendSupportReportEmail`. A delivery failure never discards the stored
+ * report; the response tells the page whether the email went out so the
+ * administrator can fall back to the contact details shown on the page.
+ */
+export async function POST(request: Request): Promise<NextResponse> {
+  const supabase = await createSupabaseServerClient();
 
-    const { schoolId, adminId, issue, affectedPage, browser, details } = body;
+  const access = await resolveSchoolAccess(supabase, "school.manage");
+  if (!access.ok) {
+    return json({ ok: false, error: access.message }, access.status);
+  }
 
-    // Validate required fields
-    if (!schoolId || !adminId || !issue || !affectedPage) {
-      return json(
-        { ok: false, error: "Missing required fields." },
-        400,
-      );
-    }
-
-    if (issue.trim().length === 0) {
-      return json(
-        { ok: false, error: "Issue description cannot be empty." },
-        400,
-      );
-    }
-
-    if (affectedPage.trim().length === 0) {
-      return json(
-        { ok: false, error: "Affected page cannot be empty." },
-        400,
-      );
-    }
-
-    // In a real app, this would save to a database with RLS.
-    // For now, we acknowledge receipt.
+  if (access.role !== "school_administrator") {
     return json(
-      { ok: true, message: "Report submitted successfully." },
-      200,
-    );
-  } catch (error) {
-    console.error("Error submitting report:", error);
-    return json(
-      { ok: false, error: "An unexpected error occurred." },
-      500,
+      { ok: false, error: "Only school administrators can report an issue." },
+      403,
     );
   }
-}
 
-/** GET: list recent reports (admin only) */
-export async function GET(request: Request): Promise<Response> {
-  const { searchParams } = new URL(request.url);
-  const limit = searchParams.get("limit") ? Number(searchParams.get("limit")) : 20;
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ ok: false, error: "Invalid request body." }, 400);
+  }
 
-  // In a real app, this would query a database with RLS
-  // For now, return empty list
-  return json({ ok: true, reports: [], count: 0 }, 200);
+  const parsed = parseSupportReportInput(body);
+  if (!parsed.ok) {
+    return json({ ok: false, error: parsed.message }, 400);
+  }
+
+  const created = await createSupportReport({
+    supabase,
+    schoolId: access.schoolId,
+    createdBy: access.userId,
+    report: parsed.value,
+  });
+
+  if (!created.ok) {
+    return json({ ok: false, error: created.message }, 500);
+  }
+
+  const context = await loadStaffContext(supabase);
+  const delivery = await sendSupportReportEmail({
+    schoolName: context?.schoolName ?? "Unknown school",
+    schoolId: access.schoolId,
+    reporterEmail: context?.email || null,
+    reporterId: access.userId,
+    issue: parsed.value.issue,
+    affectedPage: parsed.value.affectedPage,
+    submittedAt: new Date().toISOString(),
+  });
+
+  if (!delivery.ok) {
+    // Log only the report id and the failure class: the report text and the
+    // provider's response may contain personal or operational detail.
+    console.warn("Support report email not delivered", {
+      reportId: created.id,
+      reason: delivery.reason,
+    });
+  }
+
+  return json({ ok: true, reportId: created.id, notified: delivery.ok }, 201);
 }

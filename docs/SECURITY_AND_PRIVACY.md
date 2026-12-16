@@ -73,6 +73,8 @@ Avoid collecting medical, disability, biometric, financial, or other particularl
 
 **Bulk import does not create a new write path.** Every imported row is validated by the same parser as the single-student enrolment form and written by the same trusted operation on the caller's session client, so Row Level Security, the composite foreign keys and the uniqueness constraints apply unchanged. Batches are bounded (100 usable rows, 2 MB) because each row is two database writes on the slow connections these schools have.
 
+**Technical issue reports leave the platform by email (D-048).** An administrator-only report contains the issue text, the affected page, the school name and the reporter's identity. After the row is stored under Row Level Security, the server posts that text to Resend's HTTPS API so the platform owner receives it. The API key is server-only, the report body is never logged, and a provider failure does not delete the stored row. Because the message leaves the platform's database, an administrator is told not to include learner or guardian information. Resend is a processor to include in the outstanding third-party review below.
+
 ## 5. Ghanaian Legal and Regulatory Review
 
 Before production launch, assess the applicability of the Ghana Data Protection Act, 2012 (Act 843), and any other relevant legal or regulatory requirements.

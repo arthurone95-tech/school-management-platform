@@ -34,6 +34,7 @@ describe("parseSessionCreateInput", () => {
       value: {
         classId: CLASS_ID,
         subjectId: SUBJECT_ID,
+        termId: null,
         sessionDate: TODAY,
         notes: null,
       },
@@ -146,7 +147,7 @@ describe("parseSessionListQuery", () => {
   it("defaults an absent date to today and an absent class to all", () => {
     expect(parseSessionListQuery(query({}), TODAY)).toEqual({
       ok: true,
-      value: { sessionDate: TODAY, classId: null },
+      value: { sessionDate: TODAY, classId: null, termId: null },
     });
   });
 
@@ -158,7 +159,7 @@ describe("parseSessionListQuery", () => {
       ),
     ).toEqual({
       ok: true,
-      value: { sessionDate: "2026-10-01", classId: CLASS_ID },
+      value: { sessionDate: "2026-10-01", classId: CLASS_ID, termId: null },
     });
   });
 

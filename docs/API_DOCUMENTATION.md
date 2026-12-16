@@ -922,6 +922,17 @@ Document actual implemented behavior. Do not describe planned endpoints as opera
 - **Database functions:** `attendance_non_school_days`, `attendance_terms`, `class_roster` and `is_non_school_day` from migration `20261208000001_attendance_calendar.sql`. Until that migration is applied, the weekly endpoint still returns the week but with no closed days and `timesOpen: 0`; the options endpoint reports the missing terms because the register's term selector depends on it.
 - **Errors:** `400` invalid `classId`, `weekStart` or `termId`; `403` missing `attendance.read`; `404` the class is not one the caller may access; `401` no session.
 
+### 14.65 `POST /api/admin/reports` — administrator technical issue report (implemented 2026-12-10; D-048)
+
+- **Purpose:** records a technical problem reported by a school administrator and emails it to the platform team.
+- **Authentication:** Supabase session required. No session → `401`.
+- **Required permission:** `school.manage` in the caller's own school, and the active membership role must be `school_administrator`; any other role → `403`. The school and reporter are resolved from the session with `resolveSchoolAccess` and are never read from the request body.
+- **Request schema:** `{ "issue": string, "affectedPage": string }`. `issue` is trimmed and must be 10–5000 characters; `affectedPage` is trimmed and must be 1–200 characters. `schoolId`, `adminId`, `created_by`, `status` and `browser` are rejected or ignored by validation and never trusted.
+- **Response schema:** `201` with `{ "ok": true, "reportId": uuid, "notified": boolean }`; `400` invalid or missing fields; `401`/`403` as above; `500` the row could not be saved.
+- **Database writes:** one `public.support_reports` row on the caller's session client, so RLS (`school.manage` for select/insert/update and `created_by = auth.uid()` on insert) remains the boundary. There is no delete path. The free-text description is not written to `audit_events`.
+- **Email notification:** after the insert, `sendSupportReportEmail` posts the report to Resend's HTTPS API with the server-only `RESEND_API_KEY`. `notified` is `true` only when the provider accepted the message. A missing key or provider failure leaves the stored row intact and returns `notified: false`; the page then tells the administrator to use the contact details shown above the form. The sender defaults to `onboarding@resend.dev` and can be overridden with `REPORT_FROM_EMAIL`; the recipient defaults to the support email and can be overridden with `REPORT_EMAIL`.
+- **Related page:** `GET /dashboard/report-issue` is the administrator-only Help & Support page: a thin server page with a session gate that redirects non-administrators to `/dashboard`. Contact details default to the values in `src/lib/support/contact.ts` and can be overridden with `SUPPORT_EMAIL` and `SUPPORT_PHONE`.
+
 ## 15. Implementation Gate
 
 Implement only the operations required for the selected end-to-end workflow.

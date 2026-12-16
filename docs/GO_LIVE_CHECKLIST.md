@@ -39,9 +39,14 @@ This checklist covers: production Supabase project setup, migrations, environmen
 | 3.4 | `PROVISIONING_SECRET` | Shared secret for `/api/admin/provision-school` | Must match the header `x-provision-secret`; keep secret |
 | 3.5 | `SUPABASE_MGMT_TOKEN` | Management API token (optional) | Required for live suite steps 06/07/15 |
 | 3.6 | `SUPABASE_MGMT_PROJECT_REF` | Supabase project ref for management API | Required for live suite steps 06/07/15 |
-| 3.7 | `.env.example` | Updated with variable names and safe placeholders | Commit this file; do NOT commit real values |
+| 3.7 | `SUPPORT_EMAIL` | Support email shown on the Privacy and Terms page and the Help & Support page (optional) | Display value, not a secret. Defaults to `arthurtahil64@gmail.com`; override only if the support address changes |
+| 3.8 | `SUPPORT_PHONE` | Support telephone number shown on the same pages (optional) | Display value, not a secret. Defaults to `+233548501161`; override only if the number changes |
+| 3.9 | `RESEND_API_KEY` | **Server-only secret** used to email technical issue reports | Create at resend.com. Without it reports are still stored, but no email is sent and the page tells the administrator to contact support directly. Never commit or expose it |
+| 3.10 | `REPORT_FROM_EMAIL` | Verified Resend sender for report emails (optional) | In Resend test mode leave blank to use `onboarding@resend.dev`, which only delivers to the account owner. Set after verifying a domain |
+| 3.11 | `REPORT_EMAIL` | Report notification recipient (optional) | Defaults to `SUPPORT_EMAIL` |
+| 3.12 | `.env.example` | Updated with variable names and safe placeholders | Commit this file; do NOT commit real values |
 
-**Security:** Server-only secrets (`SUPABASE_SERVICE_ROLE_KEY`, `PROVISIONING_SECRET`) must never be exposed in client bundles, logs, or documentation. Use the hosting provider's secret-management mechanism (Vercel, Netlify, etc.) to inject them at deploy time.
+**Security:** Server-only secrets (`SUPABASE_SERVICE_ROLE_KEY`, `PROVISIONING_SECRET`, `RESEND_API_KEY`) must never be exposed in client bundles, logs, or documentation. Use the hosting provider's secret-management mechanism (Vercel, Netlify, etc.) to inject them at deploy time.
 
 ---
 

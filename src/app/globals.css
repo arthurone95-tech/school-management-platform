@@ -365,6 +365,11 @@ a {
   border-radius: var(--radius);
 }
 
+.field__input--textarea {
+  min-height: 8rem;
+  resize: vertical;
+}
+
 .field__input--invalid {
   border-color: var(--danger);
 }
@@ -3514,4 +3519,29 @@ body.sidebar-collapsed .sidebar__account-caret {
   display: flex;
   gap: 0.5rem;
   justify-content: flex-end;
+}
+
+/* ---------- Policy page ---------- */
+
+.policy {
+  max-width: 52rem;
+}
+
+.policy__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.policy__body p,
+.policy__body li {
+  line-height: 1.6;
+}
+
+.policy__list {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
