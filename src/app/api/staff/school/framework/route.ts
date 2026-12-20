@@ -1,5 +1,6 @@
 ﻿import type { NextResponse } from "next/server";
 
+import { isCustomAssessmentAllowed } from "@/lib/server/assessment-mode";
 import { json } from "@/lib/server/http";
 import { resolveSchoolAccess } from "@/lib/server/school-access";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -10,6 +11,13 @@ export async function GET(): Promise<NextResponse> {
   const access = await resolveSchoolAccess(supabase, "school.manage");
   if (!access.ok) {
     return json({ ok: false, error: access.message }, access.status);
+  }
+  const customAllowed = await isCustomAssessmentAllowed(
+    supabase,
+    access.schoolId,
+  );
+  if (customAllowed !== true) {
+    return json({ ok: false, error: "Not found." }, 404);
   }
 
   const { data, error } = await supabase
@@ -51,6 +59,13 @@ export async function POST(request: Request): Promise<NextResponse> {
   const access = await resolveSchoolAccess(supabase, "school.manage");
   if (!access.ok) {
     return json({ ok: false, error: access.message }, access.status);
+  }
+  const customAllowed = await isCustomAssessmentAllowed(
+    supabase,
+    access.schoolId,
+  );
+  if (customAllowed !== true) {
+    return json({ ok: false, error: "Not found." }, 404);
   }
 
   let body: unknown;

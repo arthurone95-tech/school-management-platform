@@ -410,8 +410,8 @@ export function DashboardClient({
           <div className="setup-banner__copy">
             <p className="setup-banner__title">Set up your grading framework</p>
             <p className="setup-banner__text">
-              Choose GES Framework or Full Custom so teachers can record results
-              consistently. This prompt clears after you choose.
+              Choose the Ghana Education Service (GES) standard so teachers can
+              record results consistently. This prompt clears after you choose.
             </p>
           </div>
           <Button

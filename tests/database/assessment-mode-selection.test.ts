@@ -1,7 +1,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createTestDatabase } from "./harness";
+import { actAsServiceRole, createTestDatabase } from "./harness";
 
 /**
  * Verifies `20261209000002_assessment_mode_selection.sql`.
@@ -52,6 +52,14 @@ describe("assessment framework selection", () => {
   });
 
   it("records the moment an administrator explicitly chooses", async () => {
+    // The custom framework is now paused. The platform-owner service-role
+    // switch must be set before a test can choose custom mode.
+    await actAsServiceRole(db);
+    await db.exec(`
+      update public.schools
+      set custom_assessment_allowed = true
+      where id = '${SCHOOL}';
+    `);
     await db.exec(`
       update public.schools
       set assessment_mode = 'custom',

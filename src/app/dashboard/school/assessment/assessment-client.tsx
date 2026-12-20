@@ -508,7 +508,7 @@ export function AssessmentClient({
     <div className="dashboard-shell stack">
       <PageHeader
         title="Custom assessment framework"
-        description="Configure the subjects and grade boundaries your school uses. These settings apply only to this school and only while Fully custom is the active assessment mode."
+        description="Configure the subjects and grade boundaries your school uses. These settings apply only to this school and only while custom assessment is the active mode."
         actions={
           <Link className="btn btn--ghost btn--sm" href="/dashboard/school">
             <span aria-hidden="true">←</span> Back to school settings
@@ -528,7 +528,7 @@ export function AssessmentClient({
         <Card>
           <CardHeader
             title="No framework has been selected yet"
-            description="The GES framework is applied by default until an administrator chooses one in school settings. Custom subjects and grade boundaries only take effect once Full Custom is active."
+            description="The GES framework is applied by default until an administrator chooses one in school settings. Custom subjects and grade boundaries only take effect once custom assessment is active."
           />
           <CardBody className="stack stack--sm">
             <div className="cluster cluster--end">
@@ -549,7 +549,7 @@ export function AssessmentClient({
           />
           <CardBody className="stack stack--sm">
             <Alert variant="info">
-              Switch to <strong>Fully custom</strong> in school settings before
+              Switch to <strong>custom assessment</strong> in school settings before
               configuring your own subjects and grading scale.
             </Alert>
             <div className="cluster cluster--end">

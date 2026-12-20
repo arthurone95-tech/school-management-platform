@@ -68,7 +68,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       {
         ok: false,
         error:
-          "This school uses the Fully Custom Framework. Open the custom results view instead.",
+          "This school uses custom assessment. Open the custom results view instead.",
       },
       409,
     );
@@ -184,7 +184,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       {
         ok: false,
         error:
-          "This school uses the Fully Custom Framework. GES scores cannot be recorded.",
+          "This school uses custom assessment. GES scores cannot be recorded.",
       },
       409,
     );

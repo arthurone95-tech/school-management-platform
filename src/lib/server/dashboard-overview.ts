@@ -151,9 +151,12 @@ export async function loadDashboardOverview(
     // default stored in `assessment_mode`.
     supabase
       .from("schools")
-      .select("assessment_mode_selected_at")
+      .select("assessment_mode_selected_at, custom_assessment_allowed")
       .eq("id", schoolId)
-      .maybeSingle<{ assessment_mode_selected_at: string | null }>(),
+      .maybeSingle<{
+        assessment_mode_selected_at: string | null;
+        custom_assessment_allowed?: boolean | null;
+      }>(),
   ]);
 
   const learnerRows = learnerResult.error
@@ -252,9 +255,13 @@ export async function loadDashboardOverview(
       status: exam.status,
     }));
 
+  // A school that the platform owner has not allowed to use custom assessment
+  // is already fixed to GES, so the setup prompt must not ask it to choose a
+  // framework it cannot select.
   const gradingConfigured =
     frameworkResult.error === null &&
-    frameworkResult.data?.assessment_mode_selected_at != null;
+    (frameworkResult.data?.custom_assessment_allowed !== true ||
+      frameworkResult.data?.assessment_mode_selected_at != null);
 
   return {
     maleLearners,

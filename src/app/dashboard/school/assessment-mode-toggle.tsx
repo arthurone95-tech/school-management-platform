@@ -7,12 +7,10 @@ import { GesFrameworkReference } from "@/components/assessment/ges-framework-ref
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import {
-  isAssessmentMode,
-  type AssessmentMode,
-} from "@/lib/school/assessment-mode";
 
-type Mode = AssessmentMode;
+const GES_LINE = "Assessment format: Ghana Education Service (GES) standard";
+
+type Mode = "ges_standard" | "custom";
 
 export function AssessmentModeToggle({
   canConfigure = false,
@@ -21,6 +19,7 @@ export function AssessmentModeToggle({
   readonly canConfigure?: boolean;
   readonly canManage?: boolean;
 }) {
+  const [customAllowed, setCustomAllowed] = useState<boolean | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -77,23 +76,28 @@ export function AssessmentModeToggle({
           ok?: boolean;
           mode?: string | null;
           configured?: boolean;
+          customAllowed?: boolean;
           error?: string;
         };
         if (!cancelled) {
-          if (payload.ok && payload.configured === false) {
-            // A fresh school has no explicit choice yet; leave both buttons
-            // unselected so the prompt on the dashboard still makes sense.
-            setMode(null);
-          } else if (
-            payload.ok &&
-            payload.configured === true &&
-            isAssessmentMode(payload.mode)
-          ) {
-            setMode(payload.mode);
-          } else {
+          if (!payload.ok || payload.customAllowed === undefined) {
             setError(
               payload.error ?? "The assessment mode could not be loaded.",
             );
+          } else {
+            setCustomAllowed(payload.customAllowed === true);
+            if (payload.configured === false && payload.mode === null) {
+              // An allowed school has not chosen yet; leave both buttons
+              // unselected so the dashboard prompt still makes sense.
+              setMode(null);
+            } else if (
+              payload.mode === "ges_standard" ||
+              payload.mode === "custom"
+            ) {
+              setMode(payload.mode);
+            } else {
+              setError("The assessment mode could not be loaded.");
+            }
           }
           setLoading(false);
         }
@@ -155,7 +159,7 @@ export function AssessmentModeToggle({
         mode?: string;
         error?: string;
       };
-      if (res.ok && payload.ok && isAssessmentMode(payload.mode)) {
+      if (res.ok && payload.ok && (payload.mode === "ges_standard" || payload.mode === "custom")) {
         setMode(payload.mode);
         if (payload.mode === "ges_standard") {
           await provisionGesClasses();
@@ -168,6 +172,20 @@ export function AssessmentModeToggle({
     } finally {
       setSaving(false);
     }
+  }
+
+  if (!loading && !error && customAllowed === false) {
+    return (
+      <Card>
+        <CardHeader title="Assessment and Grading Framework" />
+        <CardBody className="stack stack--sm">
+          <p className="muted" style={{ margin: 0 }}>
+            {GES_LINE}
+          </p>
+          <GesFrameworkReference />
+        </CardBody>
+      </Card>
+    );
   }
 
   const needsChoice = !loading && !error && mode === null && canManage;
@@ -323,7 +341,7 @@ export function AssessmentModeToggle({
               </>
             ) : null}
 
-            {mode === "custom" && canConfigure ? (
+            {mode === "custom" && canConfigure && customAllowed === true ? (
               <div className="cluster cluster--end">
                 <Link
                   className="btn btn--secondary btn--sm"

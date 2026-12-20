@@ -1,8 +1,9 @@
 import "server-only";
 
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { isCustomAssessmentAllowed } from "@/lib/server/assessment-mode";
 import { loadStaffContext } from "@/lib/server/staff-context";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -22,6 +23,14 @@ export async function AssessmentGate() {
   const context = await loadStaffContext(supabase);
   if (!context) {
     redirect("/sign-in");
+  }
+
+  const customAllowed = await isCustomAssessmentAllowed(
+    supabase,
+    context.schoolId,
+  );
+  if (customAllowed !== true) {
+    notFound();
   }
 
   const [
