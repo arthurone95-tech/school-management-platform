@@ -1,3 +1,7 @@
+> HISTORICAL DOCUMENT (2026-11-04). It describes the project as it was then and is NOT the current plan or specification. Do not follow its instructions. See docs/README.md for the current documents.
+>
+> Custom grading is PAUSED (flag custom_assessment_allowed, decision D-049). Only the GES part is current.
+
 # Assessment Framework Specification (Dual-Mode)
 
 **Status:** Blueprint (authoritative for the dual-mode assessment framework)

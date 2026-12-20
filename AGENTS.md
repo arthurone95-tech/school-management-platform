@@ -20,6 +20,8 @@ The project must prioritize correctness, security, maintainability, usability, a
 
 ## 2. Source of Truth
 
+Start with `docs/README.md` to see which documents are current and which are historical.
+
 Before making changes, inspect the relevant project files and documentation.
 
 Use these documents as the primary project references:

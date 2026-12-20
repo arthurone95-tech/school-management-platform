@@ -1,3 +1,5 @@
+> HISTORICAL DOCUMENT (2026-11-30). It describes the project as it was then and is NOT the current plan or specification. Do not follow its instructions. See docs/README.md for the current documents.
+
 # School Management Platform — Immediate Launch Tasks (AGENT_NOW.md)
 
 **Target:** Prepare system for live school onboarding, testing, and terminal report generation.  

@@ -1,3 +1,5 @@
+> HISTORICAL DOCUMENT (2026-11-24). It describes the project as it was then and is NOT the current plan or specification. Do not follow its instructions. See docs/README.md for the current documents.
+
 # Full Project Audit — School Management Platform
 
 Audit date: 2026-11-24  

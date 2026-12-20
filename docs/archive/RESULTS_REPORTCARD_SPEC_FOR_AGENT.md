@@ -1,3 +1,5 @@
+> HISTORICAL DOCUMENT (2026-12-09). It describes the project as it was then and is NOT the current plan or specification. Do not follow its instructions. See docs/README.md for the current documents.
+
 # Results, Report Cards and Academics: Build Specification for the Agent
 
 **Version 2.** Re-verified against `feature/dual-mode-assessment-framework` at commit **`dc64d26`**

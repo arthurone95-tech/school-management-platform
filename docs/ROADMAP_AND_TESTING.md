@@ -1,3 +1,5 @@
+> HISTORICAL DOCUMENT (2026-11-01). It describes the project as it was then and is NOT the current plan or specification. Do not follow its instructions. See docs/README.md for the current documents.
+
 # Roadmap and Testing Strategy
 
 **Project:** School Management Platform\

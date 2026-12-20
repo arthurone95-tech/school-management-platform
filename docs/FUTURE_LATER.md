@@ -9,7 +9,7 @@
 
 1. **Online Fee Collection & Payment Gateway:**
    - Online mobile money / card fee payments through the app.
-   - *(Note: Fee balance calculations on report cards are included in `AGENT_NOW.md`).*
+   - *(Note: Fee balance calculations on report cards are included in `docs/archive/AGENT_NOW.md`).*
 2. **SMS & Automated Messaging:**
    - SMS notification gateway, broadcast messages, exam alerts, fee reminders.
 3. **HR & Staff Payroll:**

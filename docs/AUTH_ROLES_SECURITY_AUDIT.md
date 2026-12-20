@@ -1,3 +1,5 @@
+> HISTORICAL DOCUMENT (2026-11-29). It describes the project as it was then and is NOT the current plan or specification. Do not follow its instructions. See docs/README.md for the current documents.
+
 # Auth, Roles, Ownership, Staff/Student Access & Security Audit
 
 **Status:** Read-only audit (documentation update only)  
@@ -299,4 +301,4 @@ All files in `supabase/migrations/` (31 files, through `20261129000009_custom_fr
 ## 9. Status Note
 
 - The original audit was read-only: no application code, migrations, database settings, or environment/configuration files were modified during the inspection, and no tests were run for that audit.
-- The D-037 owner-hardening work recorded above came later and did modify code, a migration, tests and documentation. Its verification status is recorded in `docs/MULTI_AGENT_EXECUTION_LOG.md`; it does not retroactively turn the original inspection into an implementation task.
+- The D-037 owner-hardening work recorded above came later and did modify code, a migration, tests and documentation. Its verification status is recorded in `docs/archive/MULTI_AGENT_EXECUTION_LOG.md`; it does not retroactively turn the original inspection into an implementation task.

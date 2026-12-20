@@ -7,7 +7,7 @@
 **Note on D-031 and D-032:** these two decisions were taken during an unattended
 autonomous session on 2026-10-18, without owner approval, under a standing
 instruction to complete the remaining roadmap phases. Both are flagged for owner
-confirmation. See `docs/AUTONOMOUS_SESSION_REPORT.md` section G.
+confirmation. See `docs/archive/AUTONOMOUS_SESSION_REPORT.md` section G.
 
 ## 1. Purpose
 
@@ -445,7 +445,7 @@ Evaluate costs, credentials, reliability, security, and alternatives before intr
 ### D-032: Phase 5 first slice â€” bulk learner import and audited CSV export
 
 - **Status:** Confirmed and implemented, 2026-10-18, as an autonomous-session decision under the standing instruction to complete every remaining roadmap phase. Migration `20261018000010_phase5_data_exchange.sql` was applied to `school-management-dev` on 2026-10-31. The import/export endpoints still have no live suite.
-- **Context:** Phase 5 lists fees and payment integrations, parent or guardian access, notifications and announcements, file uploads, **data import and export**, and offline support. Three of those six cannot honestly be built in an unattended session and are recorded as deferred instead of half-built (see `docs/AUTONOMOUS_SESSION_REPORT.md` section H): payment integrations need a provider account and create a financial commitment; parent access needs a new external-facing role and privacy decision that D-021 deferred; offline support `docs/PHASE0_RISK_REGISTER.md` rates as a materially larger scope with unresolved requirements that `AUTOMATION_WORKFLOW.md` 9 says must not be decided independently. File uploads need storage configuration that cannot be verified here. That leaves **data import and export**, which is also the highest-value of the six for a school that already exists.
+- **Context:** Phase 5 lists fees and payment integrations, parent or guardian access, notifications and announcements, file uploads, **data import and export**, and offline support. Three of those six cannot honestly be built in an unattended session and are recorded as deferred instead of half-built (see `docs/archive/AUTONOMOUS_SESSION_REPORT.md` section H): payment integrations need a provider account and create a financial commitment; parent access needs a new external-facing role and privacy decision that D-021 deferred; offline support `docs/PHASE0_RISK_REGISTER.md` rates as a materially larger scope with unresolved requirements that `AUTOMATION_WORKFLOW.md` 9 says must not be decided independently. File uploads need storage configuration that cannot be verified here. That leaves **data import and export**, which is also the highest-value of the six for a school that already exists.
 - **Decision:** Implement import and export, and implement them so that neither introduces a new data path.
   - **Import is not a new write path.** Every row is validated by `parseEnrolmentInput` â€” the same parser the single-student enrolment form runs â€” and written by `enrolLearner`, the same trusted operation, on the caller's session client. Row Level Security, the composite foreign keys and the uniqueness constraints therefore apply unchanged, and a bulk row cannot be held to a different standard than a typed one.
   - **Partial success is the correct behaviour.** Rows are validated independently and the response reports every row with its **file line number** and whether it was created. A head teacher fixing forty typos one request at a time is not workable, and an import that stopped at the first bad line would be worse than useless.
@@ -539,6 +539,8 @@ Evaluate costs, credentials, reliability, security, and alternatives before intr
   - The matching active `school_members` row uses `school_owner`, a school-scoped role holding every `school_administrator` permission plus `ownership.manage`. Ownership itself is never invitable; invitations remain `school_administrator` or `teacher`.
   - Signup and secret-gated provisioning create the initial owner, the owner membership and the `owner_user_id` record in one trusted server flow. `POST /api/admin/create-school` is secret-gated and never generates or returns credentials.
   - Ownership changes, and revoking/suspending/deleting/downgrading the owner membership, are blocked by RLS and a database trigger for authenticated clients. Trusted service-role provisioning remains the only write path.
+  - Direction superseded on 2026-12-20: public sign-up and the secret-key routes are being removed in favour of a platform-owner console; see docs/README.md. Implementation in progress.
+
   - Administrators with `member.manage` manage teachers; administrator invitations and membership changes require `ownership.manage`. A `403` is used for protected owner targets without revealing whether a different school's record exists.
   - Revoking or suspending an administrator updates `school_members.status` only; no school, learner, staff, attendance, assessment or report-card record is deleted or altered by that action.
   - The owner-only **Ownership & Administrators** section on `/dashboard/school` is read-only for owner details and is gated by `ownership.manage` in the server and API.
@@ -555,6 +557,8 @@ Evaluate costs, credentials, reliability, security, and alternatives before intr
 - **Decision:**
   - The student sign-in model remains **school code + username + password**; none of those fields is removed.
   - The school code is generated once by the trusted server during public sign-up using the approved unambiguous alphabet and a cryptographically secure generator. It is globally unique and remains immutable; an authenticated client cannot change it.
+  - Direction superseded on 2026-12-20: public sign-up and the secret-key routes are being removed in favour of a platform-owner console; see docs/README.md. Implementation in progress.
+
   - The sign-up form does not ask the owner to enter a code. A client-supplied code is ignored if an older client still sends one.
   - After a successful student sign-in, the verified school code is remembered in a long-lived, HttpOnly, SameSite=Lax cookie on that browser. A shared `?school=CODE` bookmark may pre-fill the field; the value is validated before display and the server still validates every sign-in.
   - The code is visible in School settings to authorized school managers (`school.manage`, which includes the owner and administrators) and inside the signed-in student portal. It is not a secret and is not proof of identity.
@@ -723,6 +727,24 @@ Evaluate costs, credentials, reliability, security, and alternatives before intr
 - **Alternatives:** Reusing `audit_events` was rejected because it would duplicate free text into the append-only trail and mix two different concerns. Reusing `notices` was rejected because notices have an audience/publication model that does not fit an internal report. Teacher and student submission was rejected as out of scope. Hard-coding support details was initially rejected; the owner then supplied them explicitly, so they are confirmed defaults with environment overrides.
 - **Consequences:** Administrators can triage `status` in the database; a report-listing screen is not included in this slice. Only the `school_administrator` role can submit through the API, while holders of `school.manage` (including the school owner) can read reports. No new permission is introduced. Report notification depends on `RESEND_API_KEY`; without it the report is stored and the page tells the administrator to contact support directly.
 - **Dependencies:** Migration `20261210000002_support_reports.sql`; `src/lib/server/support-reports.ts`; `src/lib/server/email.ts`; `src/lib/support/contact.ts`; `src/app/api/admin/reports/route.ts`; `src/app/dashboard/report-issue/page.tsx`; `src/app/dashboard/report-issue/report-issue-gate.tsx`; `src/app/dashboard/report-issue/report-issue-client.tsx`; `src/app/dashboard/privacy/page.tsx`; `src/components/ui/form.tsx`; `src/components/sidebar.tsx`; `tests/database/support-reports.test.ts`.
+
+### D-049: Custom grading paused; GES only for the pilot
+
+- **Status:** Confirmed by the project owner on 2026-12-20; implemented in code and a prepared migration. The migration has not been applied to the live project.
+- **Date:** 2026-12-20
+- **Context:** Custom grading is a large separate system that doubles what must be tested for report cards, the portal and promotions. The pilot schools use the Ghana (GES) standard. Custom grading remains in the codebase and its records must not be deleted, but it must be invisible and unusable to schools by default.
+- **Decision:**
+  - Add `schools.custom_assessment_allowed boolean not null default false`.
+  - Backfill the flag to `true` only for schools already in `assessment_mode = 'custom'`, so their data and behaviour are preserved.
+  - A database trigger blocks any attempt to set `assessment_mode = 'custom'` unless that school's flag is true. It applies to every caller, including the service role.
+  - A database trigger blocks changes to the flag by any signed-in user. Only a trusted server call with no signed-in user (the service role) may change it.
+  - While the flag is false, the assessment-mode API treats GES as already chosen, the custom framework APIs and page return the normal 404, and the UI shows only the static line "Assessment format: Ghana Education Service (GES) standard".
+  - The existing custom framework code, tables and tests remain in place and are covered by local database tests; this pause is reversible.
+- **Reasoning:** Keeping the switch per school and service-role-only avoids deleting working code or school data, prevents administrators from enabling a system the pilot does not test, and preserves a narrow, auditable route for a future exception.
+- **Alternatives:** Deleting custom grading was rejected as destructive and irreversible. A single global feature flag was rejected because the owner may later enable it for one specific school. Trusting frontend-only hiding was rejected because direct API and database access must follow the same rule.
+- **Consequences:** New schools start on GES with the flag false and see no custom option or setup prompt. Schools already in custom mode keep custom and their flag is true. Enabling a school requires a deliberate service-role write of the flag by the platform owner before any mode change. No new school role or permission is introduced.
+- **How to re-enable:** The platform owner applies the migration, confirms the school with `select id, name from public.schools where assessment_mode = 'custom'`, and then uses a trusted server-side service-role write (never browser code) to set `custom_assessment_allowed = true` for the one school. That school's administrator can then select custom through the existing UI; setting it back to false must happen while the school is in GES mode.
+- **Dependencies:** Migration `20261220000001_custom_assessment_pause.sql`; `src/lib/server/assessment-mode.ts`; staff assessment-mode and framework routes; `src/app/dashboard/school/assessment-mode-toggle.tsx`; dashboard setup prompt; `tests/database/custom-assessment-pause.test.ts`; `tests/unit/custom-assessment-pause-api.test.ts`.
 
 ## 5. Decisions Required Before Relevant Features
 
