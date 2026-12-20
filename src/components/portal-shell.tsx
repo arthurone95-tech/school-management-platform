@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, ClipboardList, Menu, User, X } from "lucide-react";
+import { BookOpen, CalendarDays, ClipboardList, FileText, Menu, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { SidebarAccount } from "@/components/sidebar-account";
@@ -14,15 +14,20 @@ interface PortalAccountSummary {
 
 /**
  * Student-portal shell. Authentication pages keep their own centred layout;
- * signed-in portal pages share navigation for the Notice Board alongside the
- * learner's home and account, plus the common account footer.
+ * signed-in portal pages share navigation for home, the Notice Board, and
+ * results, plus the common account footer.
  */
 export function PortalShell({ children }: { readonly children: ReactNode }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [account, setAccount] = useState<PortalAccountSummary | null>(null);
+  const [mounted, setMounted] = useState(false);
   const isAuthPage =
     pathname === "/portal/sign-in" || pathname === "/portal/activate";
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (isAuthPage) return;
@@ -65,7 +70,8 @@ export function PortalShell({ children }: { readonly children: ReactNode }) {
   const links = [
     { href: "/portal/home", label: "Home", icon: BookOpen },
     { href: "/portal/notice-board", label: "Notice Board", icon: ClipboardList },
-    { href: "/portal/account", label: "My account", icon: User },
+    { href: "/portal/results", label: "Results", icon: FileText },
+    { href: "/portal/timetable", label: "Timetable", icon: CalendarDays },
   ] as const;
 
   return (
@@ -100,13 +106,14 @@ export function PortalShell({ children }: { readonly children: ReactNode }) {
         </div>
         <nav className="sidebar__nav">
           {links.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || pathname.startsWith(`${href}/`);
+            const active = mounted && (pathname === href || pathname.startsWith(`${href}/`));
             return (
               <Link
                 key={href}
                 href={href}
                 className={`sidebar__link${active ? " sidebar__link--active" : ""}`}
                 onClick={() => setMobileOpen(false)}
+                aria-current={active ? "page" : undefined}
               >
                 <Icon className="sidebar__icon" />
                 <span className="sidebar__label">{label}</span>

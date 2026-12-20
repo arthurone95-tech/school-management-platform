@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { IMPORTANT_AUDIT_TABLES } from "@/lib/audit/important";
-import { utcDaysAgo } from "@/lib/dates";
+import { utcDaysAgo, utcToday } from "@/lib/dates";
 import { listAssessments } from "@/lib/server/academics";
 import {
   listAttendanceClasses,
@@ -39,18 +39,31 @@ type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 async function loadTeacherData(
   supabase: ServerClient,
   schoolId: string,
+  teacherId: string,
 ): Promise<TeacherDashboardData> {
-  const [classes, assessments, mode] = await Promise.all([
-    listAttendanceClasses(supabase, schoolId),
-    listAssessments({
-      supabase,
-      schoolId,
-      classId: null,
-      includeInactive: false,
-      framework: "custom",
-    }),
-    getAssessmentMode(supabase, schoolId),
-  ]);
+  const today = utcToday();
+  const [classes, assessments, mode, schemeResult, todaySessionsResult] =
+    await Promise.all([
+      listAttendanceClasses(supabase, schoolId),
+      listAssessments({
+        supabase,
+        schoolId,
+        classId: null,
+        includeInactive: false,
+        framework: "custom",
+      }),
+      getAssessmentMode(supabase, schoolId),
+      supabase
+        .from("scheme_strands")
+        .select("completed, class_id")
+        .eq("school_id", schoolId)
+        .eq("teacher_id", teacherId),
+      supabase
+        .from("attendance_sessions")
+        .select("id, class_id, subject_id")
+        .eq("school_id", schoolId)
+        .eq("session_date", today),
+    ]);
 
   const subjectLists = await Promise.all(
     (classes ?? []).map((klass) =>
@@ -88,11 +101,78 @@ async function loadTeacherData(
       isActive: assessment.isActive,
     }));
 
+  const schemeRows = (schemeResult.data ?? []) as Array<{
+    completed: boolean;
+    class_id: string;
+  }>;
+  const completedTopics = schemeRows.filter((row) => row.completed).length;
+  const schemeClassCount = new Set(schemeRows.map((row) => row.class_id)).size;
+
+  const activeClassIds = new Set(
+    (classes ?? []).filter((klass) => klass.isActive).map((klass) => klass.id),
+  );
+  const todaySessionRows = (todaySessionsResult.data ?? []) as Array<{
+    id: string;
+    class_id: string;
+    subject_id: string | null;
+  }>;
+  const todaySessions = todaySessionRows.filter((row) =>
+    activeClassIds.has(row.class_id),
+  );
+
+  // Pick one representative session per class (prefer whole-class) to avoid
+  // double-counting when a class has subject-specific sessions.
+  const representativeSessionByClass = new Map<string, string>();
+  for (const row of todaySessions) {
+    const existing = representativeSessionByClass.get(row.class_id);
+    if (!existing) {
+      representativeSessionByClass.set(row.class_id, row.id);
+      continue;
+    }
+    // Prefer a whole-class session (subject_id is null).
+    const existingRow = todaySessions.find((s) => s.id === existing);
+    if (existingRow?.subject_id && !row.subject_id) {
+      representativeSessionByClass.set(row.class_id, row.id);
+    }
+  }
+
+  const markedClassesToday = representativeSessionByClass.size;
+  const totalActiveClasses = activeClassIds.size;
+  const unmarkedClassesToday = Math.max(
+    0,
+    totalActiveClasses - markedClassesToday,
+  );
+
+  let markedPresentToday = 0;
+  let markedAbsentToday = 0;
+  const attendanceSessionIds = [...representativeSessionByClass.values()];
+  let attendanceLoadFailed = Boolean(todaySessionsResult.error);
+  if (attendanceSessionIds.length > 0) {
+    const { data: recordRows, error: recordError } = await supabase
+      .from("attendance_records")
+      .select("session_id, status")
+      .eq("school_id", schoolId)
+      .in("session_id", attendanceSessionIds);
+    attendanceLoadFailed = attendanceLoadFailed || Boolean(recordError);
+    for (const row of (recordRows ?? []) as Array<{
+      session_id: string;
+      status: string;
+    }>) {
+      if (row.status === "present" || row.status === "late") {
+        markedPresentToday += 1;
+      } else if (row.status === "absent" || row.status === "excused") {
+        markedAbsentToday += 1;
+      }
+    }
+  }
+
   const incomplete =
     classes === null ||
     assessments === null ||
     mode === null ||
-    subjectLists.some((list) => list === null);
+    subjectLists.some((list) => list === null) ||
+    Boolean(schemeResult.error) ||
+    attendanceLoadFailed;
 
   return {
     classes: classes ?? [],
@@ -100,6 +180,18 @@ async function loadTeacherData(
       a.name.localeCompare(b.name),
     ),
     assessments: assessmentSummaries,
+    scheme: {
+      completed: completedTopics,
+      uncompleted: schemeRows.length - completedTopics,
+      classCount: schemeClassCount,
+    },
+    attendance: {
+      markedClasses: markedClassesToday,
+      totalClasses: totalActiveClasses,
+      unmarkedClasses: unmarkedClassesToday,
+      present: markedPresentToday,
+      notPresent: markedAbsentToday,
+    },
     assessmentMode: mode,
     // A teacher has no `academic.read`, so the academic-year table is not a
     // permitted source for a term label here. The screen uses a neutral
@@ -126,7 +218,7 @@ export async function DashboardGate() {
     return (
       <TeacherDashboard
         schoolName={context.schoolName}
-        data={await loadTeacherData(supabase, schoolId)}
+        data={await loadTeacherData(supabase, schoolId, context.userId)}
       />
     );
   }

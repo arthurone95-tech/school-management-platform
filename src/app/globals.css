@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --background: #f6f7f9;
   --foreground: #16181d;
   --surface: #ffffff;
@@ -3545,3 +3545,106 @@ body.sidebar-collapsed .sidebar__account-caret {
   flex-direction: column;
   gap: 0.5rem;
 }
+
+/* Student self-managed timetable (local-only, not stored in Supabase). */
+.portal-timetable__day {
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  background: var(--surface-muted);
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.03);
+}
+
+.portal-timetable__day + .portal-timetable__day {
+  margin-top: 0.25rem;
+}
+
+.portal-timetable__day-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.portal-timetable__day-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.portal-timetable__entry {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: end;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.portal-timetable__entry-action {
+  padding-bottom: 0.2rem;
+}
+
+.portal-timetable__add-subject {
+  margin-top: 0.75rem;
+}
+
+.portal-timetable__add-day {
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.portal-timetable__table th,
+.portal-timetable__table td {
+  min-width: 110px;
+  vertical-align: top;
+}
+
+.portal-timetable__day-cell {
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--surface-muted);
+}
+
+.portal-timetable__note {
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .portal-timetable__entry {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  body:has(.portal-timetable) .sidebar,
+  body:has(.portal-timetable) .sidebar-mobile-toggle,
+  body:has(.portal-timetable) .sidebar-backdrop,
+  body:has(.portal-timetable) .portal-timetable__editor,
+  body:has(.portal-timetable) .portal-timetable__note,
+  body:has(.portal-timetable) .page-header__actions {
+    display: none !important;
+  }
+
+  body:has(.portal-timetable) .app-main,
+  body:has(.portal-timetable) .dashboard-shell {
+    padding: 0;
+    margin: 0;
+  }
+
+  body:has(.portal-timetable) .portal-timetable__preview {
+    box-shadow: none;
+  }
+}
+

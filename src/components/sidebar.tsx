@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 import {
   BarChart3,
   BookOpen,
-  Bug,
   CalendarCheck,
+  CircleHelp,
   CalendarDays,
   CalendarRange,
   ClipboardList,
@@ -199,7 +199,7 @@ export function Sidebar(props: SidebarProps) {
     {
       href: "/dashboard/report-issue",
       label: "Help & Support",
-      icon: Bug,
+      icon: CircleHelp,
       show: props.role === "school_administrator",
     },
   ];

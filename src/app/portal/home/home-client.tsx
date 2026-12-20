@@ -1,10 +1,13 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatCard, StatGrid } from "@/components/ui/stat";
 
 interface HomeLearner {
   readonly name: string;
@@ -113,85 +116,113 @@ export function PortalHomeClient() {
   if (!home) {
     return (
       <div className="dashboard-shell stack" aria-busy="true">
-        <p className="muted" role="status">Loading your home…</p>
+        <PageHeader title="Student home" description="Loading your dashboard..." />
+        <StatGrid>
+          <StatCard label="Class" value="—" />
+          <StatCard label="Class teacher" value="—" />
+          <StatCard label="Exam slots" value="—" />
+        </StatGrid>
       </div>
     );
   }
 
   return (
     <div className="dashboard-shell stack">
-      <Card>
-        <CardHeader title={`Welcome, ${home.learner.name}`} />
-        <CardBody className="stack stack--sm">
-          <p className="muted">
-            School code: <strong>{home.schoolCode ?? "—"}</strong>
-          </p>
-          <p className="muted">Class: {home.learner.className ?? "Not assigned"}</p>
-          <p className="muted">
-            Class teacher: {home.learner.classTeacherName ?? "Not assigned"}
-          </p>
-          {home.latestReport ? (
-            <p className="muted">
-              Latest confirmed term: {home.latestReport.termName} — average{" "}
-              {home.latestReport.average ?? "—"}, position{" "}
-              {home.latestReport.position ?? "—"}
-            </p>
-          ) : (
-            <p className="muted">No confirmed report card yet.</p>
-          )}
-          <Link href="/portal/results" className="btn btn--primary btn--sm">
+      <PageHeader
+        title={`Welcome back, ${home.learner.name}`}
+        description="Your class information, notices, events, and exam timetable."
+        actions={
+          <Link href="/portal/results" className="btn btn--primary">
             View my results
           </Link>
-        </CardBody>
-      </Card>
+        }
+      />
+
+      <StatGrid>
+        <StatCard
+          label="Class"
+          value={home.learner.className ?? "Not assigned"}
+          hint="Your current class"
+          compactValue
+        />
+        <StatCard
+          label="Class teacher"
+          value={home.learner.classTeacherName ?? "Not assigned"}
+          hint="Your class teacher"
+          compactValue
+        />
+        <StatCard
+          label="Exam slots"
+          value={slots.length}
+          hint={slots.length === 1 ? "scheduled exam" : "scheduled exams"}
+        />
+      </StatGrid>
+
+      <div className="dashboard-grid dashboard-grid--features">
+        <Card className="feature-card">
+          <CardHeader title="Recent notices" />
+          <CardBody className="feature-card__body">
+            {notices.length === 0 ? (
+              <div className="feature-empty">
+                <p className="muted">No notices published yet.</p>
+              </div>
+            ) : (
+              <ul className="record-list">
+                {notices.slice(0, 4).map((notice) => (
+                  <li key={notice.id} className="record record--compact">
+                    <div className="record__main">
+                      <span className="record__title">{notice.title}</span>
+                      <p className="muted">{notice.message}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {notices.length > 4 ? (
+              <p className="muted">{notices.length - 4} more notice(s)</p>
+            ) : null}
+          </CardBody>
+        </Card>
+
+        <Card className="feature-card">
+          <CardHeader title="Upcoming events" />
+          <CardBody className="feature-card__body">
+            {events.length === 0 ? (
+              <div className="feature-empty">
+                <p className="muted">No upcoming events.</p>
+              </div>
+            ) : (
+              <ul className="record-list">
+                {events.slice(0, 4).map((event) => (
+                  <li key={event.id} className="record record--compact">
+                    <div className="record__main">
+                      <span className="record__title">{event.title}</span>
+                      <span className="muted">
+                        {event.starts_on} to {event.ends_on}
+                      </span>
+                    </div>
+                    <div className="record__actions">
+                      <Badge variant="info">Event</Badge>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {events.length > 4 ? (
+              <p className="muted">{events.length - 4} more event(s)</p>
+            ) : null}
+          </CardBody>
+        </Card>
+      </div>
 
       <Card>
-        <CardHeader title="Recent notices" />
-        <CardBody>
-          {notices.length === 0 ? (
-            <p className="muted">No notices.</p>
-          ) : (
-            <ul className="record-list">
-              {notices.map((notice) => (
-                <li key={notice.id} className="record">
-                  <div className="record__main">
-                    <p className="record__title">{notice.title}</p>
-                    <p className="muted">{notice.message}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader title="Upcoming events" />
-        <CardBody>
-          {events.length === 0 ? (
-            <p className="muted">No upcoming events.</p>
-          ) : (
-            <ul className="record-list">
-              {events.map((event) => (
-                <li key={event.id} className="record">
-                  <div className="record__main">
-                    <p className="record__title">{event.title}</p>
-                    <p className="muted">
-                      {event.starts_on} – {event.ends_on}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader title="My exam timetable" />
+        <CardHeader
+          title="My exam timetable"
+          description="Scheduled exams for your class."
+        />
         <CardBody>
           {slots.length === 0 ? (
-            <p className="muted">No exam slots.</p>
+            <p className="muted">No exam slots scheduled.</p>
           ) : (
             <div className="table-wrap">
               <table className="data-table">
@@ -209,7 +240,7 @@ export function PortalHomeClient() {
                       <td>{slot.subject_name}</td>
                       <td>{slot.exam_date}</td>
                       <td>
-                        {slot.start_time} – {slot.end_time}
+                        {slot.start_time} - {slot.end_time}
                       </td>
                       <td>{slot.room_name ?? "—"}</td>
                     </tr>

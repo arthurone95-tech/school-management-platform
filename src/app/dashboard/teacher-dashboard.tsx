@@ -24,6 +24,20 @@ export interface TeacherSubjectSummary {
   readonly code: string | null;
 }
 
+export interface TeacherSchemeSummary {
+  readonly completed: number;
+  readonly uncompleted: number;
+  readonly classCount: number;
+}
+
+export interface TeacherAttendanceSummary {
+  readonly markedClasses: number;
+  readonly totalClasses: number;
+  readonly unmarkedClasses: number;
+  readonly present: number;
+  readonly notPresent: number;
+}
+
 export interface TeacherAssessmentSummary {
   readonly id: string;
   readonly name: string;
@@ -40,6 +54,8 @@ export interface TeacherDashboardData {
   readonly classes: readonly TeacherClassSummary[];
   readonly subjects: readonly TeacherSubjectSummary[];
   readonly assessments: readonly TeacherAssessmentSummary[];
+  readonly scheme: TeacherSchemeSummary;
+  readonly attendance: TeacherAttendanceSummary;
   readonly assessmentMode: "custom" | "ges_standard" | null;
   readonly activeTerm: string | null;
   readonly loadError: string | null;
@@ -66,6 +82,7 @@ export function TeacherDashboard({
     (total, assessment) => total + assessment.pendingCount,
     0,
   );
+  const schemeTotal = data.scheme.completed + data.scheme.uncompleted;
   const description = data.activeTerm
     ? `Your classes and assessments — ${data.activeTerm}.`
     : "Your classes and assessments for today.";
@@ -85,19 +102,48 @@ export function TeacherDashboard({
       ) : null}
 
       <StatGrid>
-        <StatCard label="My classes" value={data.classes.length} />
-        <StatCard label="My subjects" value={data.subjects.length} />
         <StatCard
           label="Marks to enter"
           value={isGes ? "GES" : pendingMarks}
           hint={isGes ? "use the GES score sheet" : "across recent assessments"}
           href="/dashboard/results"
         />
+        <StatCard
+          label="Attendance today"
+          value={
+            data.attendance.totalClasses === 0
+              ? "?"
+              : data.attendance.markedClasses === 0
+                ? "Mark attendance"
+                : `${data.attendance.present} present`
+          }
+          hint={
+            data.attendance.totalClasses === 0
+              ? "no active classes assigned"
+              : data.attendance.markedClasses === 0
+                ? "No attendance marked today"
+                : `${data.attendance.notPresent} not present${data.attendance.unmarkedClasses > 0 ? ` ? ${data.attendance.unmarkedClasses} class${data.attendance.unmarkedClasses === 1 ? "" : "es"} still to mark` : ""}`
+          }
+          href="/dashboard/attendance"
+        />
+        <StatCard
+          label="Scheme of work"
+          value={`${data.scheme.completed}/${schemeTotal}`}
+          hint={`${data.scheme.uncompleted} topic${data.scheme.uncompleted === 1 ? "" : "s"} left ? ${data.scheme.classCount} class${data.scheme.classCount === 1 ? "" : "es"}`}
+          href="/dashboard/scheme"
+        />
       </StatGrid>
 
       <div className="dashboard-grid">
         <Card>
-          <CardHeader title="My classes" />
+          <CardHeader
+            title="My classes"
+            actions={
+              <Badge variant="neutral">
+                {data.classes.length} {data.classes.length === 1 ? "class" : "classes"}
+              </Badge>
+            }
+          />
           <CardBody>
             {data.classes.length === 0 ? (
               <EmptyState
@@ -125,7 +171,14 @@ export function TeacherDashboard({
         </Card>
 
         <Card>
-          <CardHeader title="My subjects" />
+          <CardHeader
+            title="My subjects"
+            actions={
+              <Badge variant="neutral">
+                {data.subjects.length} {data.subjects.length === 1 ? "subject" : "subjects"}
+              </Badge>
+            }
+          />
           <CardBody>
             {data.subjects.length === 0 ? (
               <EmptyState
