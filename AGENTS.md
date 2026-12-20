@@ -34,7 +34,7 @@ Use these documents as the primary project references:
 - `docs/SECURITY_AND_PRIVACY.md`: Security, privacy, access control, and data protection requirements.
 - `docs/UI_UX_DOCUMENTATION.md`: Interface, accessibility, and responsive design requirements.
 - `docs/DEPLOYMENT_AND_OPERATIONS.md`: Environments, deployment, backups, and operational procedures.
-- `docs/ROADMAP_AND_TESTING.md`: Implementation sequence and testing requirements.
+- `docs/ROADMAP_AND_TESTING.md`: historical implementation plan, see docs/README.md for current documents.
 - `docs/PHASE0_RISK_REGISTER.md`: Phase 0 stack validation, risk register, and initial test plan.
 - `docs/ENROLMENT_PERMISSION_MODEL.md`: Enrolment field, identifier, account and permission model. Sections 4, 7 and 8 are approved (D-019); section 5 holds approved defaults; the student sign-in approach in 8.4 is approved (D-020); section 6 (school-specific roles and approval policy) is provisional.
 - `docs/DECISIONS.md`: Confirmed architectural decisions, unresolved questions, and decision history.
