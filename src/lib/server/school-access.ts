@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSchoolLicenceState, isReadOnlyLicence, READ_ONLY_MESSAGE } from "./licensing";
 
 /**
  * Shared server-side authorization for the staff API routes.
@@ -31,14 +32,22 @@ export type SchoolAccess =
       readonly message: string;
     };
 
+function isReadExemptPermission(permission: string): boolean {
+  return (
+    permission === "learner.erase" ||
+    permission.endsWith(".read") ||
+    permission.endsWith(".export")
+  );
+}
+
 /**
- * Resolves the caller's verified user id and single active school, then checks
- * `permission` against that school. Returns a typed failure instead of throwing
- * so a route can map it straight onto a response.
+ * Resolves the caller's verified user id and single active school without
+ * requiring a specific permission. Used by surfaces that every active member
+ * may read (for example their own school's plan and usage) and that must stay
+ * available when the school is in read-only mode.
  */
-export async function resolveSchoolAccess(
+export async function resolveSchoolMembership(
   supabase: ServerClient,
-  permission: string,
 ): Promise<SchoolAccess> {
   // Verify the session with the auth server — never trust a cookie alone.
   const { data: userData, error: userError } = await supabase.auth.getUser();
@@ -88,16 +97,40 @@ export async function resolveSchoolAccess(
     };
   }
 
+  return { ok: true, userId: userData.user.id, schoolId, role };
+}
+
+/**
+ * Resolves the caller's verified user id and single active school, then checks
+ * `permission` against that school. Returns a typed failure instead of throwing
+ * so a route can map it straight onto a response.
+ */
+export async function resolveSchoolAccess(
+  supabase: ServerClient,
+  permission: string,
+): Promise<SchoolAccess> {
+  const membership = await resolveSchoolMembership(supabase);
+  if (!membership.ok) return membership;
+  const { userId, schoolId, role } = membership;
+
   const { data: allowed, error: permissionError } = await supabase.rpc(
     "has_school_permission",
     { target_school_id: schoolId, required_permission: permission },
   );
 
   if (permissionError || allowed !== true) {
+    // Give a clear read-only/licence message when permission failed because of
+    // school state (not role/membership). DB remains the source of truth.
+    if (!isReadExemptPermission(permission)) {
+      const state = await getSchoolLicenceState(supabase, schoolId);
+      if (state && isReadOnlyLicence(state)) {
+        return { ok: false, status: 403, message: READ_ONLY_MESSAGE };
+      }
+    }
     return { ok: false, status: 403, message: "Not permitted." };
   }
 
-  return { ok: true, userId: userData.user.id, schoolId, role };
+  return { ok: true, userId, schoolId, role };
 }
 
 /** Checks one more permission for an already-resolved caller/school. */

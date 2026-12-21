@@ -3,6 +3,7 @@ import type { NextResponse } from "next/server";
 import { parseLearnerStatusInput } from "@/lib/enrolment/requests";
 import { setLearnerStatus } from "@/lib/server/enrolment";
 import { json } from "@/lib/server/http";
+import { guardLearnerCreate } from "@/lib/server/licence-guards";
 import { resolveSchoolAccess } from "@/lib/server/school-access";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -40,6 +41,14 @@ export async function POST(request: Request): Promise<NextResponse> {
   const parsed = parseLearnerStatusInput(body);
   if (!parsed.ok) {
     return json({ ok: false, error: parsed.message }, 400);
+  }
+
+  // Reactivation (inactive -> active) consumes a learner slot and is blocked
+  // when the school is read-only or at its learner limit. Deactivation is
+  // always allowed.
+  if (parsed.value.status === "active") {
+    const gate = await guardLearnerCreate(supabase, access.schoolId);
+    if (!gate.ok) return gate.response;
   }
 
   const result = await setLearnerStatus({

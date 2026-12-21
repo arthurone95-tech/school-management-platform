@@ -11,6 +11,7 @@ import {
   CalendarDays,
   CalendarRange,
   ClipboardList,
+  CreditCard,
   GraduationCap,
   History,
   LayoutDashboard,
@@ -188,6 +189,14 @@ export function Sidebar(props: SidebarProps) {
       // Scheme of Work is teacher-only; the page itself redirects every other
       // role to the dashboard.
       show: props.role === "teacher",
+    },
+    {
+      // Visible to every active member: plan/usage is their own school's
+      // licence metadata and must stay readable in read-only mode.
+      href: "/dashboard/plan",
+      label: "Plan & usage",
+      icon: CreditCard,
+      show: true,
     },
     {
       href: "/dashboard/privacy",
