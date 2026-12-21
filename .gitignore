@@ -49,3 +49,5 @@ Thumbs.db
 *.pem
 # Backup and offboarding exports contain personal data - never commit.
 /backups/
+# Local one-off MFA enrolment helper (contains no secrets, but is local-only).
+/scripts/enroll-owner-mfa.mjs
