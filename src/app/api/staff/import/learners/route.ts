@@ -2,6 +2,7 @@ import type { NextResponse } from "next/server";
 
 import { importLearners } from "@/lib/server/dataexchange";
 import { json } from "@/lib/server/http";
+import { guardLearnerCreate } from "@/lib/server/licence-guards";
 import { resolveSchoolAccess } from "@/lib/server/school-access";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -64,6 +65,9 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (typeof csv !== "string" || csv.trim().length === 0) {
     return json({ ok: false, error: "Choose a CSV file to import." }, 400);
   }
+
+  const gate = await guardLearnerCreate(supabase, access.schoolId);
+  if (!gate.ok) return gate.response;
 
   const outcome = await importLearners({
     supabase,

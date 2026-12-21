@@ -277,7 +277,7 @@ export default function HomePage() {
               </Link>
             </span>
             <a
-              href="/signup"
+              href="/contact"
               className="btn btn--primary btn--sm"
               target="_blank"
               rel="noopener noreferrer"
@@ -307,7 +307,7 @@ export default function HomePage() {
             </p>
             <div className="landing-actions">
               <a
-                href="/signup"
+                href="/contact"
                 className="btn btn--primary"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -462,7 +462,7 @@ export default function HomePage() {
       <section className="landing-section" id="contact">
         <div className="landing-container landing-cta">
           <div>
-            <h2 className="landing-heading">Get started today</h2>
+            <h2 className="landing-heading">Want your school on the platform?</h2>
             <p className="landing-intro">
               Join the schools already using the platform to replace paper and
               spreadsheets.

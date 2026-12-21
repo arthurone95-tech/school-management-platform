@@ -1,0 +1,56 @@
+/* Batch 2 (owner console and licensing) styles. Imported by the components that
+   need it; never added to globals.css. */
+
+/* Owner console */
+.owner-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.owner-form--compact {
+  margin-top: 10px;
+}
+.owner-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.owner-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 42px;
+}
+.owner-school-list {
+  display: grid;
+  gap: 16px;
+}
+.owner-school-card {
+  border: 1px solid var(--line, #d8e1d8);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--surface, #fff);
+}
+.owner-school-meta {
+  margin-bottom: 6px;
+}
+.owner-link {
+  word-break: break-all;
+}
+
+/* Plan & usage */
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.plan-grid dt {
+  font-size: 0.85rem;
+  color: var(--muted, #5f6f65);
+}
+.plan-grid dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+}

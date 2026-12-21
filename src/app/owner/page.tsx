@@ -2,34 +2,39 @@ import type { Metadata } from "next";
 
 import { Alert } from "@/components/ui/alert";
 import { StatusPage } from "@/components/ui/status-page";
+import { resolveOwnerAccess } from "@/lib/server/owner-access";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+import OwnerClient from "./owner-client";
 
 export const metadata: Metadata = {
-  title: "Platform owner | School Management Platform",
+  title: "Owner console | School Management Platform",
 };
 
 /**
- * Platform-owner console.
+ * Platform-owner console entry.
  *
- * Honest placeholder until a server-enforced platform-owner access model
- * exists. The earlier version checked the owner flag in the browser only,
- * imported a server-only Supabase module into client code, used `alert()` for
- * errors and reloaded the page after creating a school through an endpoint with
- * no server-side authorization. That is unresolved and is reported separately
- * (see AGENTS.md 4 and 5), so this screen shows no data and offers no
- * privileged action.
+ * Access is decided on the server from the verified session, a server-side
+ * owner allow-list and MFA (AAL2). The API routes repeat the same check, so the
+ * page gate is convenience, not the authorization boundary.
  */
-export default function OwnerPage() {
-  return (
-    <StatusPage title="Platform owner">
-      <Alert variant="info" role={null}>
-        This page is not available yet.
-      </Alert>
+export default async function OwnerPage() {
+  const supabase = await createSupabaseServerClient();
+  const access = await resolveOwnerAccess(supabase);
 
-      <p className="muted">
-        Platform administration is not enabled in this build. Creating schools
-        and viewing the school list will be available once the platform-owner
-        access model is approved and enforced on the server.
-      </p>
-    </StatusPage>
-  );
+  if (!access.ok) {
+    return (
+      <StatusPage title="Platform owner">
+        <Alert variant="error" role={null}>
+          {access.message}
+        </Alert>
+        <p className="muted">
+          The owner console is restricted to configured platform owners with
+          multi-factor authentication enabled.
+        </p>
+      </StatusPage>
+    );
+  }
+
+  return <OwnerClient />;
 }

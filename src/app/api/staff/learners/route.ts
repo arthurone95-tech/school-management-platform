@@ -8,6 +8,7 @@ import {
 } from "@/lib/enrolment/requests";
 import { enrolLearner, listLearners } from "@/lib/server/enrolment";
 import { json } from "@/lib/server/http";
+import { guardLearnerCreate } from "@/lib/server/licence-guards";
 import { resolveSchoolAccess } from "@/lib/server/school-access";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -62,6 +63,9 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!access.ok) {
     return json({ ok: false, error: access.message }, access.status);
   }
+
+  const gate = await guardLearnerCreate(supabase, access.schoolId);
+  if (!gate.ok) return gate.response;
 
   let body: unknown;
   try {
