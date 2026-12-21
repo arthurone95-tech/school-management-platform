@@ -6,6 +6,7 @@ import { resolveOwnerAccess } from "@/lib/server/owner-access";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import OwnerClient from "./owner-client";
+import { OwnerMfaChallenge } from "./owner-mfa-challenge";
 
 export const metadata: Metadata = {
   title: "Owner console | School Management Platform",
@@ -27,6 +28,13 @@ export default async function OwnerPage() {
   const access = await resolveOwnerAccess(supabase);
 
   if (!access.ok) {
+    if (access.reason === "mfa_required") {
+      return (
+        <StatusPage title="Platform owner">
+          <OwnerMfaChallenge />
+        </StatusPage>
+      );
+    }
     return (
       <StatusPage title="Platform owner">
         <Alert variant="error" role={null}>

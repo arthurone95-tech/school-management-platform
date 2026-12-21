@@ -4,7 +4,13 @@ import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type OwnerAccess =
   | { ok: true; userId: string; email: string }
-  | { ok: false; status: 401 | 403 | 500; message: string };
+  | {
+      ok: false;
+      status: 401 | 403 | 500;
+      message: string;
+      /** Set when the only missing requirement is the second factor. */
+      reason?: "mfa_required";
+    };
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -46,6 +52,7 @@ export async function resolveOwnerAccess(supabase: ServerClient): Promise<OwnerA
       ok: false,
       status: 403,
       message: "Multi-factor authentication is required for the owner console.",
+      reason: "mfa_required",
     };
   }
 
