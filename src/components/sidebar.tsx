@@ -193,12 +193,11 @@ export function Sidebar(props: SidebarProps) {
       show: props.role === "teacher",
     },
     {
-      // Visible to every active member: plan/usage is their own school's
-      // licence metadata and must stay readable in read-only mode.
+      // Administrators and owners only: teachers do not need licence details.
       href: "/dashboard/plan",
       label: "Plan & usage",
       icon: CreditCard,
-      show: true,
+      show: props.role !== "teacher",
     },
     {
       href: "/dashboard/privacy",
@@ -213,10 +212,11 @@ export function Sidebar(props: SidebarProps) {
       show: true,
     },
     {
-      href: "/contact",
+      // Inside the dashboard so the sidebar stays visible while reading it.
+      href: "/dashboard/contact",
       label: "Contact us",
       icon: Mail,
-      show: true,
+      show: props.role !== "teacher",
     },
     // Administrator-only reporting (D-048)
     {
