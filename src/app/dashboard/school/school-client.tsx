@@ -15,6 +15,7 @@ import type { SchoolProfile } from "@/lib/administration/types";
 import type { ClassSummary } from "@/lib/enrolment/types";
 import { roleLabel } from "@/lib/staff/roles";
 import { AssessmentModeToggle } from "./assessment-mode-toggle";
+import { DataPrivacyCard } from "./data-privacy-card";
 import { HeadmasterSignoffSettings } from "./headmaster-signoff-settings";
 import { OwnershipPanel } from "./ownership-panel";
 
@@ -124,13 +125,17 @@ export function SchoolClient({
     const target = document.getElementById("assessment-grading");
     if (!target) return;
     scrolledToFramework.current = true;
-    const reduceMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    target.scrollIntoView({
-      behavior: reduceMotion ? "auto" : "smooth",
-      block: "start",
-    });
+    // Defer the scroll until after this effect's state updates have committed.
+    const timer = window.setTimeout(() => {
+      const reduceMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      target.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "start",
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [
     canManageSchool,
     canReadClasses,
@@ -549,6 +554,8 @@ export function SchoolClient({
           ) : null}
         </Card>
       ) : null}
+
+      {canManageSchool || canManageOwnership ? <DataPrivacyCard /> : null}
 
       <Card>
         <CardHeader

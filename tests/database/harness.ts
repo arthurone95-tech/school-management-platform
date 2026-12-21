@@ -34,6 +34,31 @@ const SUPABASE_STUB = `
     as $$
       select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
     $$;
+
+  -- Minimal Supabase Storage shape, enough for the migrations that create
+  -- bucket/object policies to apply locally.
+  create schema storage;
+  create table storage.buckets (
+    id text primary key,
+    name text not null,
+    public boolean not null default false,
+    file_size_limit bigint,
+    allowed_mime_types text[]
+  );
+  create table storage.objects (
+    id uuid primary key default gen_random_uuid(),
+    bucket_id text references storage.buckets (id),
+    name text not null,
+    owner uuid,
+    created_at timestamptz not null default now()
+  );
+  alter table storage.objects enable row level security;
+
+  create or replace function storage.foldername(name text) returns text[]
+    language sql immutable
+    as $$
+      select string_to_array(name, '/');
+    $$;
 `;
 
 const MIGRATIONS_DIR = fileURLToPath(
@@ -52,6 +77,8 @@ export async function createTestDatabase(
   options: {
     /** Apply only migrations whose filename sorts before this one. */
     readonly before?: string;
+    /** Migration filenames to leave out (for migrations unrelated to a test). */
+    readonly skip?: readonly string[];
   } = {},
 ): Promise<PGlite> {
   const db = new PGlite();
@@ -59,9 +86,14 @@ export async function createTestDatabase(
   const files = readdirSync(MIGRATIONS_DIR)
     .filter((name) => name.endsWith(".sql"))
     .filter((name) => options.before === undefined || name < options.before)
+    .filter((name) => !options.skip?.includes(name))
     .sort();
   for (const name of files) {
-    await db.exec(readFileSync(join(MIGRATIONS_DIR, name), "utf8"));
+    // Strip a UTF-8 BOM if an editor saved one: PostgreSQL rejects it as a
+    // stray token at the start of a statement.
+    await db.exec(
+      readFileSync(join(MIGRATIONS_DIR, name), "utf8").replace(/^\uFEFF/, ""),
+    );
   }
   return db;
 }

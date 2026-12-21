@@ -68,7 +68,7 @@ const LEARNER_COLUMNS =
  * list response carries only what the list needs (docs/SECURITY_AND_PRIVACY.md
  * 4, docs/AGENTS.md 7).
  */
-const LEARNER_DETAIL_COLUMNS = `${LEARNER_COLUMNS}, residential_address, guardian_phone, guardian_email, student_email, health_status, created_at, portal_access_state, auth_user_id`;
+const LEARNER_DETAIL_COLUMNS = `${LEARNER_COLUMNS}, residential_address, guardian_phone, guardian_email, student_email, health_status, created_at, portal_access_state, auth_user_id, erased_at`;
 
 interface RawLearner {
   id: string;
@@ -311,6 +311,7 @@ export async function getLearnerDetail(
         created_at: string;
         portal_access_state: string;
         auth_user_id: string | null;
+        erased_at: string | null;
       }
     >();
 
@@ -336,6 +337,7 @@ export async function getLearnerDetail(
     createdAt: data.created_at,
     portalAccessState: data.portal_access_state,
     authUserId: data.auth_user_id,
+    erasedAt: data.erased_at,
     lastSignInAt: null, // Filled from Auth by the route, which owns the admin client.
     placementHistory,
     attendanceHistory,

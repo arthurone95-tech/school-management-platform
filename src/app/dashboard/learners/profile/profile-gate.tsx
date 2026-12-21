@@ -21,11 +21,14 @@ export async function ProfileGate() {
     redirect("/sign-in");
   }
 
-  const [canRead, canCorrect, canPortalManage] = await Promise.all([
-    context.hasPermission("learner.read"),
-    context.hasPermission("learner.update"),
-    context.hasPermission("learner.portal.manage"),
-  ]);
+  const [canRead, canCorrect, canPortalManage, canExport, canErase] =
+    await Promise.all([
+      context.hasPermission("learner.read"),
+      context.hasPermission("learner.update"),
+      context.hasPermission("learner.portal.manage"),
+      context.hasPermission("learner.export"),
+      context.hasPermission("learner.erase"),
+    ]);
 
   return (
     <ProfileClient
@@ -33,6 +36,8 @@ export async function ProfileGate() {
       canRead={canRead}
       canCorrect={canCorrect}
       canPortalManage={canPortalManage}
+      canExport={canExport}
+      canErase={canErase}
     />
   );
 }

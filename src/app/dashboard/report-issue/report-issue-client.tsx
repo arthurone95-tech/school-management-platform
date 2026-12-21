@@ -20,6 +20,7 @@ interface FieldErrors {
 export interface ReportIssueClientProps {
   readonly supportEmail: string;
   readonly supportPhone: string;
+  readonly supportWhatsapp: string;
 }
 
 /**
@@ -33,7 +34,12 @@ export interface ReportIssueClientProps {
 export function ReportIssueClient({
   supportEmail,
   supportPhone,
+  supportWhatsapp,
 }: ReportIssueClientProps) {
+  const emailMissing = supportEmail === "Contact details not set up yet";
+  const phoneMissing = supportPhone === "Contact details not set up yet";
+  const whatsappMissing = supportWhatsapp === "Contact details not set up yet";
+  const whatsappDigits = supportWhatsapp.replace(/[^\d]/g, "");
   const [issue, setIssue] = useState("");
   const [affectedPage, setAffectedPage] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -133,15 +139,38 @@ export function ReportIssueClient({
         <CardBody className="stack stack--sm">
           <p>
             Telephone:{" "}
-            <a className="link" href={`tel:${supportPhone}`}>
-              {supportPhone}
-            </a>
+            {phoneMissing ? (
+              <span className="muted">{supportPhone}</span>
+            ) : (
+              <a className="link" href={`tel:${supportPhone.replace(/[^\d+]/g, "")}`}>
+                {supportPhone}
+              </a>
+            )}
           </p>
           <p>
             Email:{" "}
-            <a className="link" href={`mailto:${supportEmail}`}>
-              {supportEmail}
-            </a>
+            {emailMissing ? (
+              <span className="muted">{supportEmail}</span>
+            ) : (
+              <a className="link" href={`mailto:${supportEmail}`}>
+                {supportEmail}
+              </a>
+            )}
+          </p>
+          <p>
+            WhatsApp:{" "}
+            {whatsappMissing ? (
+              <span className="muted">{supportWhatsapp}</span>
+            ) : (
+              <a
+                className="link"
+                href={`https://wa.me/${whatsappDigits}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {supportWhatsapp}
+              </a>
+            )}
           </p>
         </CardBody>
       </Card>

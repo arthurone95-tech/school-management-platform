@@ -1,6 +1,12 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
 
+import { AgreementGate } from "@/components/agreement-gate";
 import { SidebarLoader } from "@/components/sidebar-loader";
+import { getAgreementStatus } from "@/lib/server/privacy/agreements";
+import { loadStaffContext } from "@/lib/server/staff-context";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
  * Dashboard shell.
@@ -22,7 +28,41 @@ export default function DashboardLayout({
       >
         <SidebarLoader />
       </Suspense>
-      <div className="app-main">{children}</div>
+      <div className="app-main">
+        <Suspense fallback={null}>
+          <AgreementBoundary>{children}</AgreementBoundary>
+        </Suspense>
+      </div>
     </div>
   );
+}
+
+async function AgreementBoundary({
+  children,
+}: {
+  readonly children: React.ReactNode;
+}) {
+  await connection();
+  const supabase = await createSupabaseServerClient();
+  const context = await loadStaffContext(supabase);
+  if (!context) {
+    redirect("/sign-in");
+  }
+
+  // Only school owner / administrator must accept. Teachers are not blocked.
+  if (context.role !== "school_owner" && context.role !== "school_administrator") {
+    return <>{children}</>;
+  }
+
+  const status = await getAgreementStatus(supabase, context.schoolId);
+  if (status.needsAcceptance) {
+    return (
+      <AgreementGate
+        missingTerms={!status.termsAccepted}
+        missingDataProcessing={!status.dataProcessingAccepted}
+      />
+    );
+  }
+
+  return <>{children}</>;
 }

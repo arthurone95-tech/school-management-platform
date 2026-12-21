@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { loadStaffContext } from "@/lib/server/staff-context";
-import { resolveSupportContact } from "@/lib/support/contact";
+import { resolveSupportContact } from "@/lib/config/support";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { ReportIssueClient } from "./report-issue-client";
@@ -17,8 +17,8 @@ import { ReportIssueClient } from "./report-issue-client";
  * repeats the identity, school and role checks, and Row Level Security is the
  * real boundary.
  *
- * Support contact details come from `resolveSupportContact`, which uses the
- * confirmed defaults in configuration. They are display values, never secrets.
+ * Support contact details come from `resolveSupportContact()` and are display
+ * values, never secrets.
  */
 export async function ReportIssueGate() {
   await connection();
@@ -38,6 +38,7 @@ export async function ReportIssueGate() {
     <ReportIssueClient
       supportEmail={contact.email}
       supportPhone={contact.phone}
+      supportWhatsapp={contact.whatsapp}
     />
   );
 }

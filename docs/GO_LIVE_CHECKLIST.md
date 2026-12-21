@@ -22,7 +22,7 @@ This checklist covers: production Supabase project setup, migrations, environmen
 | # | Action | Details |
 |---|--------|---------|
 | 2.1 | verify migrations are present | Check `supabase/migrations/` directory. All Phase 0–5 migrations must be present and numbered sequentially. |
-| 2.2 | apply migrations to the production project | `npx supabase db push --linked --plan=production` <br>or<br>`npx supabase migration deploy --all --linked` |
+| 2.2 | apply migrations to the production project | Follow `docs/PRODUCTION_MIGRATION_RUNBOOK.md` (backup, review, apply, verify). Do not push unreviewed migrations. |
 | 2.3 | validate migration success | Run the live verification suite: `node tests/live/run-all.mjs` <br>(Set `SUPABASE_MGMT_TOKEN` and `SUPABASE_MGMT_PROJECT_REF` if step 06/07/15 need to run) |
 | 2.4 | confirm key schema is present | `grade_bands`, `assessments`, `assessment_results`, `schools` tables with correct columns |
 | 2.5 | backup the dev project schema (optional but recommended) | `npx supabase db dump --linked > dev-schema-backup.sql` |
@@ -39,8 +39,8 @@ This checklist covers: production Supabase project setup, migrations, environmen
 | 3.4 | `PROVISIONING_SECRET` | Shared secret for `/api/admin/provision-school` | Must match the header `x-provision-secret`; keep secret |
 | 3.5 | `SUPABASE_MGMT_TOKEN` | Management API token (optional) | Required for live suite steps 06/07/15 |
 | 3.6 | `SUPABASE_MGMT_PROJECT_REF` | Supabase project ref for management API | Required for live suite steps 06/07/15 |
-| 3.7 | `SUPPORT_EMAIL` | Support email shown on the Privacy and Terms page and the Help & Support page (optional) | Display value, not a secret. Defaults to `arthurtahil64@gmail.com`; override only if the support address changes |
-| 3.8 | `SUPPORT_PHONE` | Support telephone number shown on the same pages (optional) | Display value, not a secret. Defaults to `+233548501161`; override only if the number changes |
+| 3.7 | `SUPPORT_EMAIL` | Dedicated support email shown on the Contact, Privacy and Help & Support pages | Display value, not a secret. There are no personal defaults in code; if unset the pages show "Contact details not set up yet" |
+| 3.8 | `SUPPORT_PHONE` | Dedicated support telephone number shown on the same pages | Display value, not a secret. No personal default |
 | 3.9 | `RESEND_API_KEY` | **Server-only secret** used to email technical issue reports | Create at resend.com. Without it reports are still stored, but no email is sent and the page tells the administrator to contact support directly. Never commit or expose it |
 | 3.10 | `REPORT_FROM_EMAIL` | Verified Resend sender for report emails (optional) | In Resend test mode leave blank to use `onboarding@resend.dev`, which only delivers to the account owner. Set after verifying a domain |
 | 3.11 | `REPORT_EMAIL` | Report notification recipient (optional) | Defaults to `SUPPORT_EMAIL` |
@@ -88,6 +88,8 @@ This checklist covers: production Supabase project setup, migrations, environmen
 | 6.4 | test invitation flow | Invite a teacher to a school; verify single-use activation link |
 | 6.5 | confirm RLS policies are active | Run the security test suite: `npx vitest run tests/` |
 | 6.6 | document known limitations | Note any unresolved risks or unfinished features |
+| 6.7 | verify backup and restore | `node scripts/backup-export.mjs` then follow `scripts/restore-check.md` against a scratch database |
+| 6.8 | verify school offboarding | `node scripts/offboard-school.mjs --school <code>` (dry run), then read the export and confirm nothing is deleted |
 
 ---
 

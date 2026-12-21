@@ -47,3 +47,5 @@ Thumbs.db
 
 # Secrets that must never be committed
 *.pem
+# Backup and offboarding exports contain personal data - never commit.
+/backups/
