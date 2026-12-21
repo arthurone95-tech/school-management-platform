@@ -8,8 +8,8 @@ export type OwnerAccess =
       ok: false;
       status: 401 | 403 | 500;
       message: string;
-      /** Set when the only missing requirement is the second factor. */
-      reason?: "mfa_required";
+      /** Machine-readable cause for the owner page's sign-in steps. */
+      reason?: "not_signed_in" | "mfa_required";
     };
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -33,7 +33,7 @@ function isConfiguredOwner(userId: string): boolean {
 export async function resolveOwnerAccess(supabase: ServerClient): Promise<OwnerAccess> {
   const { data: userData, error: userError } = await supabase.auth.getUser();
   if (userError || !userData.user) {
-    return { ok: false, status: 401, message: "Not signed in." };
+    return { ok: false, status: 401, message: "Not signed in.", reason: "not_signed_in" };
   }
 
   const email = userData.user.email ?? "";
