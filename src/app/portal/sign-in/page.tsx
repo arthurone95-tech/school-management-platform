@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 
 import { AuthShell } from "@/components/ui/auth-shell";
+import { AuthSwitch } from "@/components/ui/auth-switch";
 import {
   normaliseRememberedSchoolCode,
   PORTAL_SCHOOL_CODE_COOKIE,
@@ -46,17 +47,14 @@ export default async function PortalSignInPage({
 
   return (
     <AuthShell
-      brand="Student portal"
       title="Student sign-in"
       description="Enter your school code, username and password to sign in."
+      nav={<AuthSwitch active="student" />}
       footer={
         <>
-          <Link href="/portal/activate" className="link">
+          First time here?{" "}
+          <Link href="/portal/activate" className="auth-footer-action">
             Activate your account
-          </Link>
-          {" · "}
-          <Link href="/sign-in" className="link">
-            Staff sign-in
           </Link>
         </>
       }

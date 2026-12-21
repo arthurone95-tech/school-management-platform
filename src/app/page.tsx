@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+
+import { SiteFooter } from "@/components/ui/site-footer";
 import { site } from "@/config/site";
 
 /* Styling for this page lives in globals.css, in the "Landing page
@@ -249,7 +251,9 @@ const navLinks = [
 /* ------------------------------- Page ---------------------------------- */
 
 export default function HomePage() {
-  const whatsappUrl = `https://wa.me/${site.whatsappNumber.replace(/[^0-9]/g, "")}`;
+  const demoMessage =
+    "Hello, I would like to request a video showing how the School Management Platform works, please.";
+  const whatsappUrl = `https://wa.me/${site.whatsappNumber.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(demoMessage)}`;
 
   return (
     <main className="page">
@@ -499,11 +503,7 @@ export default function HomePage() {
       </section>
 
       {/* ---------------------------- Footer ---------------------------- */}
-      <footer className="landing-footer">
-        <div className="landing-container">
-          © 2026 School Management Platform. All rights reserved.
-        </div>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }

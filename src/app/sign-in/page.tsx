@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { AuthShell } from "@/components/ui/auth-shell";
+import { AuthSwitch } from "@/components/ui/auth-switch";
 
 import { SignInForm } from "./sign-in-form";
 
@@ -21,17 +21,7 @@ export default function SignInPage() {
     <AuthShell
       title="Staff sign-in"
       description="Sign in with the email address your school administrator invited you with, and the password you chose."
-      footer={
-        <>
-          <Link href="/" className="link">
-            Back to home
-          </Link>
-          {" · "}
-          <Link href="/portal/sign-in" className="link">
-            Student sign-in
-          </Link>
-        </>
-      }
+      nav={<AuthSwitch active="staff" />}
     >
       <SignInForm />
     </AuthShell>

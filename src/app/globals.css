@@ -1632,11 +1632,30 @@ body.sidebar-collapsed .sidebar,
 
 .auth-shell {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  padding: 1.5rem 1.25rem;
+  height: 100vh;
+  height: 100dvh;
   background: var(--background);
+}
+
+/* The card area scrolls if it must; the legal bar below stays in view. */
+.auth-shell__center {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 1rem 1.25rem;
+  overflow-y: auto;
+}
+
+.auth-shell__center > .auth-card {
+  margin: auto;
+}
+
+.auth-shell .site-footer {
+  flex-shrink: 0;
+  padding: 0.875rem 0;
 }
 
 .auth-card {
@@ -1665,6 +1684,92 @@ body.sidebar-collapsed .sidebar,
   margin-top: 1rem;
   font-size: 0.875rem;
   color: var(--muted-foreground);
+}
+
+/* Segmented switch between the staff and student sign-in pages. */
+.auth-switch {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  margin-bottom: 0.75rem;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.auth-switch__option {
+  flex: 1 1 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: center;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.auth-switch__option:hover {
+  color: var(--foreground);
+}
+
+.auth-switch__option:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.auth-switch__option[aria-current="page"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* A footer link that reads as an action rather than plain text. */
+.auth-footer-action {
+  display: inline-block;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.auth-footer-action:hover {
+  background: var(--surface-muted);
+}
+
+/* The staff and student sign-in forms differ in length. Reserving the taller
+   one's height keeps the page from jumping when the switch changes sides. */
+.auth-card--switch .card {
+  display: flex;
+  flex-direction: column;
+  min-height: 27rem;
+}
+
+.auth-card--switch .card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.auth-card--switch .auth-shell__footer {
+  min-height: 1.75rem;
+}
+
+/* Slightly tighter card padding on the auth pages so the bar below stays
+   visible on ordinary laptop and phone screens without changing text size. */
+.auth-card .card__header {
+  padding: 1rem 1.25rem;
+}
+
+.auth-card .card__body {
+  padding: 1rem 1.25rem;
+}
+
+@media (max-width: 30rem) {
+  .auth-card--switch .card {
+    min-height: 28rem;
+  }
 }
 
 .table-wrap {
@@ -2305,11 +2410,34 @@ body.sidebar-collapsed .sidebar,
   color: var(--muted-foreground);
 }
 
-.landing-footer {
+.site-footer {
+  width: 100%;
   padding: 1.5rem 0;
   border-top: 1px solid var(--border);
   font-size: 0.875rem;
   color: var(--muted-foreground);
+}
+
+.site-footer__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  width: 100%;
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.site-footer__links {
+  display: flex;
+  gap: 1rem;
+}
+
+.site-footer__links a:hover {
+  color: var(--foreground);
+  text-decoration: underline;
 }
 
 /* ---------- Shared modals and action menus ---------- */
