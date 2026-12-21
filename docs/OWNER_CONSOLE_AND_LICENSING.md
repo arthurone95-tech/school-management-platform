@@ -21,10 +21,11 @@ owned by Batch 3) instead of offering a sign-up button.
 
 ## 2. Owner identity and MFA
 
-- Owner identity is configured **server-side only** through environment
-  variables: `PLATFORM_OWNER_USER_IDS` (comma-separated user ids) and/or
-  `PLATFORM_OWNER_EMAILS` (comma-separated addresses). If neither is set,
-  access is denied (fail closed). These are identifiers, not secrets.
+- Owner identity is configured **server-side only** through
+  `PLATFORM_OWNER_USER_IDS` (comma-separated Supabase user ids). If it is not
+  set, access is denied (fail closed). These are identifiers, not secrets.
+  Email addresses are deliberately not accepted: an email is a weaker identity
+  than a user id.
 - `resolveOwnerAccess` verifies the session with the auth server, checks the
   allow-list, then requires **MFA at AAL2**
   (`mfa.getAuthenticatorAssuranceLevel`). An owner without an enrolled second

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
+import { ChangePasswordCard } from "@/components/account/change-password-card";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import {
   formatCalendarDate,
@@ -195,6 +196,11 @@ export function PortalAccountClient() {
             </dl>
           </CardBody>
         </Card>
+
+        <ChangePasswordCard
+          endpoint="/api/portal/account/password"
+          audience="learner"
+        />
       </div>
     </div>
   );

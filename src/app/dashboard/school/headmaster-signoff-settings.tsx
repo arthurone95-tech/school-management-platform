@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { SchoolProfile, SignOffMode } from "@/lib/administration/types";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const NETWORK_MESSAGE =
   "We could not reach the server. Check your connection and try again.";
@@ -155,12 +156,38 @@ export function HeadmasterSignoffSettings({
   const [signatoryTitle, setSignatoryTitle] = useState(
     profile.headmasterTitle ?? "Headmaster",
   );
-  const [signatureUrl, setSignatureUrl] = useState<string | null>(
+  const [signaturePath, setSignaturePath] = useState<string | null>(
     profile.headmasterSignatureUrl ?? null,
   );
+  const [signaturePreview, setSignaturePreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  // The bucket is private: stored values are object paths, signed for display.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const stored = profile.headmasterSignatureUrl;
+      if (cancelled) return;
+      if (!stored) {
+        setSignaturePreview(null);
+        return;
+      }
+      if (/^https?:\/\//i.test(stored)) {
+        setSignaturePreview(stored);
+        return;
+      }
+      const supabase = createSupabaseBrowserClient();
+      const { data } = await supabase.storage
+        .from("school-assets")
+        .createSignedUrl(stored, 60 * 60);
+      if (!cancelled) setSignaturePreview(data?.signedUrl ?? null);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [profile.headmasterSignatureUrl]);
 
   async function persist(next?: { readonly signatureUrl?: string | null }) {
     setSaving(true);
@@ -172,7 +199,7 @@ export function HeadmasterSignoffSettings({
       headmasterName: signatoryName.trim(),
       headmasterTitle: signatoryTitle.trim(),
       headmasterSignatureUrl:
-        next?.signatureUrl !== undefined ? next.signatureUrl : signatureUrl,
+        next?.signatureUrl !== undefined ? next.signatureUrl : signaturePath,
     });
     setSaving(false);
     if (!result.ok) {
@@ -194,14 +221,16 @@ export function HeadmasterSignoffSettings({
       setError(result.message);
       return;
     }
+    const path = typeof result.data["path"] === "string" ? result.data["path"] : null;
     const url = typeof result.data["url"] === "string" ? result.data["url"] : null;
-    if (!url) {
+    if (!path) {
       setSaving(false);
-      setError("The signature URL could not be read.");
+      setError("The signature path could not be read.");
       return;
     }
-    setSignatureUrl(url);
-    await persist({ signatureUrl: url });
+    setSignaturePath(path);
+    setSignaturePreview(url);
+    await persist({ signatureUrl: path });
   }
 
   return (
@@ -267,9 +296,9 @@ export function HeadmasterSignoffSettings({
             <br />
             <span className="muted">Confirmed • {new Date().toLocaleDateString("en-GB")}</span>
           </div>
-        ) : signatureUrl ? (
+        ) : signaturePreview ? (
           <img
-            src={signatureUrl}
+            src={signaturePreview}
             alt="Headmaster signature preview"
             className="report-card-signoff-image"
             style={{ maxHeight: "48px", filter: "grayscale(1) contrast(2)" }}

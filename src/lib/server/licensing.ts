@@ -11,10 +11,11 @@ export interface SchoolLicenceState {
   readonly activeLearnerCount?: number;
 }
 
-export const READ_ONLY_MESSAGE =
-  "This school is in read-only mode. You can view and export records, but changes are temporarily unavailable. Please contact the platform owner.";
-export const LEARNER_LIMIT_MESSAGE =
-  "This school has reached its learner limit. Contact the platform owner to increase the plan.";
+export {
+  READ_ONLY_MESSAGE,
+  LEARNER_LIMIT_MESSAGE,
+  GRACE_PERIOD_MESSAGE,
+} from "@/lib/school/licence-messages";
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 

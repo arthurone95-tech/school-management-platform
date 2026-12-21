@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
+import { ChangePasswordCard } from "@/components/account/change-password-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { TextField } from "@/components/ui/form";
@@ -179,12 +180,12 @@ export function AccountClient({
         return;
       }
 
-      const { data } = supabase.storage.from("school-assets").getPublicUrl(path);
-
+      // Store the object path, not a public URL: the bucket is private and the
+      // server signs a short-lived URL when the profile is read.
       const response = await fetch("/api/staff/account/update", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profileImageUrl: data.publicUrl }),
+        body: JSON.stringify({ profileImageUrl: path }),
       });
       const body = (await response.json().catch(() => ({}))) as {
         readonly ok?: boolean;
@@ -415,6 +416,11 @@ export function AccountClient({
           </CardBody>
         </Card>
       )}
+
+      <ChangePasswordCard
+        endpoint="/api/staff/account/password"
+        audience="staff"
+      />
 
       <Card>
         <CardHeader title="Class and subject assignments" />

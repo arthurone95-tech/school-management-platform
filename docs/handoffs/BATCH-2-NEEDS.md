@@ -34,6 +34,6 @@ file ownership. Batch 2's own files lint with zero errors.
 
 ## 4. Owner environment configuration
 
-The deployment owner must set `PLATFORM_OWNER_USER_IDS` and/or
-`PLATFORM_OWNER_EMAILS` (see `.env.example`), and the owner account must have
+The deployment owner must set `PLATFORM_OWNER_USER_IDS` (user ids only; see
+`.env.example`), and the owner account must have
 MFA enrolled, or `/owner` and its API routes will deny access.

@@ -53,6 +53,10 @@ const SUPABASE_STUB = `
     created_at timestamptz not null default now()
   );
   alter table storage.objects enable row level security;
+  -- Supabase grants these to client roles; RLS is the boundary, not the grant.
+  grant usage on schema storage to anon, authenticated;
+  grant select on storage.objects to anon, authenticated;
+  grant all on storage.objects to service_role;
 
   create or replace function storage.foldername(name text) returns text[]
     language sql immutable

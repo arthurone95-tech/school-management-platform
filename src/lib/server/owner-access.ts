@@ -13,19 +13,11 @@ function configuredOwnerIds(): Set<string> {
   return new Set(raw.split(",").map((v) => v.trim()).filter(Boolean));
 }
 
-function configuredOwnerEmails(): Set<string> {
-  const raw = process.env.PLATFORM_OWNER_EMAILS ?? "";
-  return new Set(raw.split(",").map((v) => v.trim().toLowerCase()).filter(Boolean));
-}
-
-function isConfiguredOwner(userId: string, email: string | null | undefined): boolean {
+function isConfiguredOwner(userId: string): boolean {
   const ids = configuredOwnerIds();
-  const emails = configuredOwnerEmails();
   // Fail closed when no owner identity is configured.
-  if (ids.size === 0 && emails.size === 0) return false;
-  if (ids.has(userId)) return true;
-  const normalized = (email ?? "").trim().toLowerCase();
-  return normalized.length > 0 && emails.has(normalized);
+  if (ids.size === 0) return false;
+  return ids.has(userId);
 }
 
 /**
@@ -39,7 +31,7 @@ export async function resolveOwnerAccess(supabase: ServerClient): Promise<OwnerA
   }
 
   const email = userData.user.email ?? "";
-  if (!isConfiguredOwner(userData.user.id, email)) {
+  if (!isConfiguredOwner(userData.user.id)) {
     return { ok: false, status: 403, message: "Not permitted." };
   }
 

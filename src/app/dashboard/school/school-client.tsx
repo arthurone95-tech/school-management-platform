@@ -105,6 +105,7 @@ export function SchoolClient({
   const [officialEmailDraft, setOfficialEmailDraft] = useState("");
   const [websiteDraft, setWebsiteDraft] = useState("");
   const [logoUrlDraft, setLogoUrlDraft] = useState<string | null>(null);
+  const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
@@ -155,6 +156,18 @@ export function SchoolClient({
     setLogoUrlDraft(school.logoUrl ?? null);
   }
 
+  // The bucket is private, so a stored value is an object path. Sign it for
+  // display only; the path itself is what gets saved back.
+  async function signLogoForPreview(stored: string | null): Promise<string | null> {
+    if (!stored) return null;
+    if (/^https?:\/\//i.test(stored)) return stored;
+    const supabase = createSupabaseBrowserClient();
+    const { data, error } = await supabase.storage
+      .from("school-assets")
+      .createSignedUrl(stored, 60 * 60);
+    return error ? null : (data?.signedUrl ?? null);
+  }
+
   useEffect(() => {
     if (!canReadClasses) {
       return;
@@ -198,6 +211,8 @@ export function SchoolClient({
         setProfileError(null);
         setProfile(result.value);
         applyProfileToDrafts(result.value);
+        const preview = await signLogoForPreview(result.value.logoUrl);
+        if (!cancelled) setLogoPreviewUrl(preview);
       } else {
         setProfileError(result.message);
       }
@@ -270,8 +285,11 @@ export function SchoolClient({
       return;
     }
 
-    const { data } = supabase.storage.from("school-assets").getPublicUrl(path);
-    setLogoUrlDraft(data.publicUrl);
+    const { data: signed } = await supabase.storage
+      .from("school-assets")
+      .createSignedUrl(path, 60 * 60);
+    setLogoUrlDraft(path);
+    setLogoPreviewUrl(signed?.signedUrl ?? URL.createObjectURL(file));
 
     const saveResult = await postJson("/api/staff/school/update", {
       name: nameDraft,
@@ -280,7 +298,7 @@ export function SchoolClient({
       secondaryPhone: secondaryPhoneDraft,
       officialEmail: officialEmailDraft,
       website: websiteDraft,
-      logoUrl: data.publicUrl,
+      logoUrl: path,
       headmasterSignatureUrl: profile.headmasterSignatureUrl,
     });
 
@@ -295,7 +313,9 @@ export function SchoolClient({
     setProfileEditing(false);
   }
 
-  const logoPreview = logoUrlDraft ?? profile?.logoUrl ?? null;
+  const logoPreview =
+    logoPreviewUrl ??
+    (logoUrlDraft && /^https?:\/\//i.test(logoUrlDraft) ? logoUrlDraft : null);
 
   return (
     <div className="dashboard-shell stack">
@@ -356,6 +376,7 @@ export function SchoolClient({
                       variant="ghost"
                       onClick={() => {
                         setLogoUrlDraft(null);
+                        setLogoPreviewUrl(null);
                         setProfile((current) =>
                           current ? { ...current, logoUrl: null } : current,
                         );

@@ -7,6 +7,7 @@ import { SidebarLoader } from "@/components/sidebar-loader";
 import { getAgreementStatus } from "@/lib/server/privacy/agreements";
 import { loadStaffContext } from "@/lib/server/staff-context";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { LicenceBanner } from "./licence-banner";
 
 /**
  * Dashboard shell.
@@ -29,6 +30,7 @@ export default function DashboardLayout({
         <SidebarLoader />
       </Suspense>
       <div className="app-main">
+        <LicenceBanner />
         <Suspense fallback={null}>
           <AgreementBoundary>{children}</AgreementBoundary>
         </Suspense>
