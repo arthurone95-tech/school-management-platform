@@ -746,6 +746,94 @@ Evaluate costs, credentials, reliability, security, and alternatives before intr
 - **How to re-enable:** The platform owner applies the migration, confirms the school with `select id, name from public.schools where assessment_mode = 'custom'`, and then uses a trusted server-side service-role write (never browser code) to set `custom_assessment_allowed = true` for the one school. That school's administrator can then select custom through the existing UI; setting it back to false must happen while the school is in GES mode.
 - **Dependencies:** Migration `20261220000001_custom_assessment_pause.sql`; `src/lib/server/assessment-mode.ts`; staff assessment-mode and framework routes; `src/app/dashboard/school/assessment-mode-toggle.tsx`; dashboard setup prompt; `tests/database/custom-assessment-pause.test.ts`; `tests/unit/custom-assessment-pause-api.test.ts`.
 
+### D-050: Public school sign-up removed; the platform owner creates schools
+
+- **Status:** Confirmed by the project owner on 2026-12-20; implemented in code. Supersedes the public-registration parts of D-037 and D-038.
+- **Date:** 2026-12-20
+- **Context:** Public self-service registration and the secret-key provisioning routes created schools with no commercial or identity check. The pilot needs a single, explicitly authorized place to create a school, assign its owner and record its licence.
+- **Decision:** Remove `POST /api/signup`, `POST /api/admin/create-school`, `POST /api/admin/provision-school`, the `/signup` page and the signup form. Schools are created only through the owner console (`/owner`) and `POST /api/owner/schools/create`, which requires a server-side owner user-id allow-list and MFA at AAL2. The school code is generated server-side and is never accepted from the client.
+- **Reasoning:** An owner-only console keeps school creation, licensing and support in one authorized, auditable place and removes a public write path.
+- **Alternatives:** Keeping a secret-header route was rejected because a shared static secret identifies no person and cannot be MFA-protected. Keeping public sign-up was rejected because it bypasses licensing.
+- **Consequences:** No school can onboard itself. The platform owner must be available to create a school. Existing D-037 ownership protections remain.
+- **Dependencies:** `src/lib/server/owner-access.ts`, `src/lib/server/owner-console.ts`, `src/app/api/owner/schools/**`, `src/app/owner/**`, migration `20261222000001_school_licensing.sql`.
+
+### D-051: Per-learner licensing and a read-only school mode
+
+- **Status:** Confirmed by the project owner on 2026-12-20; implemented in code and a prepared migration.
+- **Date:** 2026-12-20
+- **Context:** Schools are licensed per learner per term. Over-limit or unpaid schools must not keep writing indefinitely, but they must never lose access to their records or to legally required data-rights actions.
+- **Decision:** Add licence columns to `schools` and a server-only `school_licences` history table. `school_write_allowed` gates normal writes for read-only, expired, suspended and cancelled schools while still allowing read, export and erasure. A trigger prevents signed-in school users from changing licence columns. A learner-limit trigger blocks new or reactivated active learners but never deactivation or erasure. The owner console records changes with an optional payment reference and amount.
+- **Reasoning:** A single database gate is enforceable even if an application route is missed, and explicitly preserving data rights avoids holding a child's data hostage for a school's unpaid bill.
+- **Alternatives:** Blocks only in the UI were rejected. Hard-locking the whole school was rejected because it would also block export and erasure.
+- **Consequences:** A school can be read-only while still exporting, erasing and accepting agreements. The owner must respond to licence requests.
+- **Dependencies:** Migrations `20261222000001_school_licensing.sql` and `20261222000002_school_write_gate.sql`; `src/lib/server/licensing.ts`, `src/lib/server/licence-guards.ts`; owner licence route and pages.
+
+### D-052: One password policy for staff and learners
+
+- **Status:** Confirmed by the project owner on 2026-12-20; implemented in code.
+- **Date:** 2026-12-20
+- **Context:** Password rules were enforced by Supabase Auth alone (a single global minimum) with no application-level guidance.
+- **Decision:** Staff, administrators and owners need at least 10 characters; learners and parents at least 8; maximum 128 for everyone. No composition rules. Reject passwords containing the person's email, username or school code, a single repeated character, simple sequences and a built-in common-password list. Supabase Auth's global minimum is set to 8. Passwords are never trimmed or altered.
+- **Reasoning:** Length plus context-aware rejection is more effective than forced symbols, and one shared function keeps every entry point consistent.
+- **Alternatives:** Composition rules were rejected as usability-hostile and weak.
+- **Consequences:** The Supabase project setting must be 8 or learners cannot use their minimum.
+- **Dependencies:** `src/lib/auth/password-policy.ts`; `src/app/api/staff/account/password/route.ts`; `src/app/api/portal/account/password/route.ts`.
+
+### D-053: Database-backed rate limiting
+
+- **Status:** Confirmed by the project owner on 2026-12-20; implemented in code and a prepared migration.
+- **Date:** 2026-12-20
+- **Context:** The in-memory limiter does not work across serverless instances.
+- **Decision:** Store rate-limit events in `public.rate_limit_events` and consume them through a `SECURITY DEFINER` function under an advisory lock. Keys are SHA-256 hashed with the server-only `RATE_LIMIT_SALT`. Client addresses come only from trusted proxy headers. Repeated failures trigger a progressive lockout. Credential endpoints fail closed if the limiter is unavailable. The table and functions are revoked from `anon` and `authenticated`; only the service role may use them.
+- **Reasoning:** A shared store makes limits effective across instances, and the advisory lock prevents concurrent requests racing past them.
+- **Alternatives:** A hosted rate-limit service was rejected as an added dependency and cost.
+- **Consequences:** Every limited request performs a small database operation. Events are purged opportunistically and by `/api/health`.
+- **Dependencies:** Migration `20261221000001_rate_limit.sql`; `src/lib/security/rate-limit.ts`.
+
+### D-054: Private `school-assets` storage with short-lived signed URLs
+
+- **Status:** Confirmed by the project owner on 2026-12-20; implemented in code and a prepared migration.
+- **Date:** 2026-12-20
+- **Context:** Uploaded notices, signatures, logos and avatars were readable through permanent public URLs.
+- **Decision:** Make the bucket private. Replace the public read policy with a school-scoped read policy on `storage.objects` (first folder is the caller's active school, or the user's own id for avatars). Store object paths, not URLs, and render through signed URLs: 10 minutes for notice attachments, 1 hour for report-card signatures and staff avatars. Legacy public/signed URLs are reduced to their object path. Signed URLs are issued only after the existing permission or audience check.
+- **Reasoning:** A private bucket plus per-request signing ties file access to the same authorization as the database row.
+- **Alternatives:** Keeping the bucket public and relying on unguessable names was rejected: a leaked URL stays valid forever.
+- **Consequences:** Files cannot be linked directly; every view signs a URL. The browser upload screens store paths and display signed previews.
+- **Dependencies:** Migration `20261221000002_private_storage.sql`; `src/lib/security/private-storage.ts`.
+
+### D-055: Personal-data erasure, export and retention
+
+- **Status:** Confirmed by the project owner on 2026-12-20; implemented in code and a prepared migration. The 60-month default retention is a placeholder pending legal confirmation.
+- **Date:** 2026-12-20
+- **Context:** A school must be able to answer a guardian's access, export and erasure request without destroying academic history.
+- **Decision:** Add `learner.erase` and `learner.export` for owners and administrators only. Erasure is an irreversible in-place overwrite of an inactive learner's personal fields, free-text report remarks and portal credentials, with an audit event that records no personal data. The learner row and academic/attendance references remain. Export one learner's data as JSON. Add a per-school retention setting (1–600 months, default 60) and a bounded bulk erasure of learners past it.
+- **Reasoning:** Overwriting keeps referential integrity while removing identifying data. Requiring the learner to be inactive and requiring a matching registration number and explicit confirmation prevents accidental erasure.
+- **Alternatives:** Hard-deleting the learner row was rejected because it would break attendance and result history. Allowing teachers was rejected: it is a school-level legal action.
+- **Consequences:** Erasure cannot be undone. Retention default needs legal review.
+- **Dependencies:** Migration `20261223000001_privacy_data_lifecycle.sql`; `src/lib/server/privacy/**`; privacy API routes.
+
+### D-056: Recorded school agreements
+
+- **Status:** Confirmed by the project owner on 2026-12-20; implemented in code and a prepared migration.
+- **Date:** 2026-12-20
+- **Context:** Terms and data-processing acceptance must be evidenced per school and must remain readable and acceptable even when a school is read-only.
+- **Decision:** Add append-only `school_agreements` rows written only by `accept_school_agreement`, which binds the school and user from the session and repeats the owner/administrator role check. Rows are readable only by that school's owner/administrator and cannot be updated or deleted even by the server key. Acceptance is checked at the dashboard boundary and blocks only owners/administrators until accepted.
+- **Reasoning:** An append-only, server-written record is evidence; a mutable flag is not.
+- **Alternatives:** Storing a boolean on `schools` was rejected because it would lose version history and could be edited.
+- **Consequences:** A new agreement version requires a new acceptance row.
+- **Dependencies:** Migration `20261223000001_privacy_data_lifecycle.sql`; `src/lib/server/privacy/agreements.ts`; `src/components/agreement-gate.tsx`.
+
+### D-057: Verified backups and school offboarding
+
+- **Status:** Confirmed by the project owner on 2026-12-20; implemented as scripts.
+- **Date:** 2026-12-20
+- **Context:** Backups must be verifiable and a school leaving the platform must not cause an uncontrolled destructive operation.
+- **Decision:** `scripts/backup-export.mjs` exports data with the server key and writes a manifest with row counts that can be verified; `scripts/offboard-school.mjs` supports reviewed school off-boarding. Backups are treated as copies of personal data and must be access-restricted and disposed of under the same retention rules. Production restore requires explicit owner authorization and the documented procedure.
+- **Reasoning:** A backup that is never verified is not a backup, and offboarding must be deliberate and reversible until confirmed.
+- **Alternatives:** Ad-hoc database dumps were rejected as unverifiable and undocumented.
+- **Consequences:** The owner is responsible for storing and protecting exported copies.
+- **Dependencies:** `scripts/backup-export.mjs`; `scripts/offboard-school.mjs`; `scripts/restore-check.md`; `docs/PRODUCTION_MIGRATION_RUNBOOK.md`.
+
 ## 5. Decisions Required Before Relevant Features
 
 These questions do not all need to be answered immediately. Resolve each one before it materially affects implementation.

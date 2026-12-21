@@ -881,27 +881,28 @@ Document actual implemented behavior. Do not describe planned endpoints as opera
 - **Student page:** a read-only compact row list in the student portal shell, with one Notice Board navigation entry and no management controls.
 - **Error states:** loading, empty, network/server error and success messages are shown in the client workspace. Page gates are UX only; the API and RLS remain the enforcement boundary.
 
-### 14.60 `POST /api/signup` — public school registration (updated 2026-11-30; D-037, D-038)
+### 14.60 Removed: `POST /api/signup`, `POST /api/admin/create-school`, `POST /api/admin/provision-school` (removed 2026-12-21; supersedes D-037, D-038)
 
-- **Purpose:** self-service school registration. The initial registrant becomes `schools.owner_user_id` and receives an active `school_owner` membership, not an ordinary administrator membership.
-- **Authentication:** none; the route is public and uses the server-only admin client. Abuse/rate limiting remains an operational concern.
-- **Request schema:** `{ "schoolName": string, "adminEmail": string, "adminPassword": string }`. The `admin*` field names are retained for form compatibility; they identify the school owner. A `schoolCode` supplied by an older client is ignored (D-038).
-- **Response schema (201):** the existing `{ ok, needsEmailVerification, school, admin, message }` envelope is retained. `school.code` is the server-generated immutable code; `admin.userId` is the owner's Auth user id. No password is returned.
-- **Database writes:** generates a unique school code server-side, creates the school and Auth user, inserts the owner membership, records `owner_user_id`, and seeds grade bands. Ownership changes are protected by migration `20261129000010_school_owner.sql`.
-- **Code generation:** uses `src/lib/server/school-code.ts` with a cryptographically secure generator over the approved alphabet; a uniqueness collision is retried with a fresh code.
+- **Status:** these three routes no longer exist. Public school sign-up and the secret-key school provisioning routes were removed in favour of the platform-owner console.
+- **Replacement:** schools are created only by the platform owner through `/owner` and `POST /api/owner/schools/create` (14.61). The `/signup` page and the `signup-form` component were removed; public entry points link to sign-in or contact.
+- **Why:** the owner-only console keeps school creation, licensing and support in one explicitly authorized, auditable place instead of a public form or a shared secret in a header.
 
-### 14.61 `POST /api/admin/provision-school` — secret-gated provisioning (updated 2026-11-29; D-037)
+### 14.61 `GET /api/owner/schools` and `POST /api/owner/schools/create` — platform-owner school management (implemented 2026-12-20)
 
-- **Authentication:** `x-provision-secret` must match the server-only `PROVISIONING_SECRET`; otherwise `401`.
-- **Request schema:** `{ schoolName, schoolCode, adminEmail, adminPassword }`; password must be at least 8 characters.
-- **Effect:** creates the school and its first **school owner** (`owner_user_id` plus active `school_owner` membership), then seeds grade bands.
-- **Response:** school and owner email/user id; the password is never returned.
+- **Authentication:** Supabase session required, and the caller must be in the server-side `PLATFORM_OWNER_USER_IDS` allow-list with **MFA at AAL2**. No session → `401`; not an owner → `403`; owner without MFA → `403`. Owner identity is never accepted from client input.
+- **`GET` response (200):** `{ "ok": true, "schools": [ ... ] }` with each school's summary for the owner console. The query runs on the server-only admin client because the owner is not a member of other schools.
+- **`POST /create` request schema (JSON):** the school details and owner-invite details validated by `normalizeCreateSchoolInput`. The school code is generated server-side and is not accepted from the client.
+- **`POST /create` response (201):** `{ "ok": true, ... }` with the created school and the owner invitation. An invalid body → `400`; a failure while creating the school or invite → the status returned by `createSchoolWithOwnerInvite`.
+- **Effect:** creates the school workspace and invites the school owner through Supabase Auth. This is the only school-creation path in the application.
+- **Related page:** `/owner` (owner console) is gated by the same `resolveOwnerAccess` check.
 
-### 14.62 `POST /api/admin/create-school` — secret-gated platform administration (updated 2026-11-29; D-037)
+### 14.62 `POST /api/owner/schools/[schoolId]/licence` — update a school's licence (implemented 2026-12-20)
 
-- **Authentication:** the former public route is locked down with the same `x-provision-secret` / `PROVISIONING_SECRET` check as `/api/admin/provision-school`. Missing or mismatched secret → `401`.
-- **Request schema:** `{ schoolName, schoolCode, ownerEmail, ownerPassword }`; `adminEmail` / `adminPassword` are accepted as aliases. There are no generated credentials and no hard-coded password.
-- **Effect and response:** creates the school, owner account, owner membership and ownership record. The response carries only school details and owner email/user id; no password. Grade-band seeding failure is reported as a warning rather than a provisioning failure.
+- **Authentication/authorization:** as 14.61 (`resolveOwnerAccess`, AAL2).
+- **Request schema (JSON):** `{ "planName"?: string, "learnerLimit"?: number|null, "subscriptionStatus": "active"|"grace"|"expired"|"suspended"|"cancelled", "licenceExpiresOn"?: "YYYY-MM-DD"|null, "readOnly"?: boolean, "note"?: string, "amountPaid"?: number|null, "paymentReference"?: string }`.
+- **Effect:** updates the licence columns on `schools` through the server-only admin client and appends a history row to `school_licences` recording the owner as `recorded_by_user_id`.
+- **Response (200):** `{ "ok": true }`. `400` for an invalid learner limit, status or expiry date; `500` when the school update fails or the history row cannot be recorded.
+
 
 ### 14.63 `GET /api/staff/ownership` — owner-only ownership panel (implemented 2026-11-29; D-037)
 
@@ -932,6 +933,78 @@ Document actual implemented behavior. Do not describe planned endpoints as opera
 - **Database writes:** one `public.support_reports` row on the caller's session client, so RLS (`school.manage` for select/insert/update and `created_by = auth.uid()` on insert) remains the boundary. There is no delete path. The free-text description is not written to `audit_events`.
 - **Email notification:** after the insert, `sendSupportReportEmail` posts the report to Resend's HTTPS API with the server-only `RESEND_API_KEY`. `notified` is `true` only when the provider accepted the message. A missing key or provider failure leaves the stored row intact and returns `notified: false`; the page then tells the administrator to use the contact details shown above the form. The sender defaults to `onboarding@resend.dev` and can be overridden with `REPORT_FROM_EMAIL`; the recipient defaults to the support email and can be overridden with `REPORT_EMAIL`.
 - **Related page:** `GET /dashboard/report-issue` is the administrator-only Help & Support page: a thin server page with a session gate that redirects non-administrators to `/dashboard`. Contact details default to the values in `src/lib/support/contact.ts` and can be overridden with `SUPPORT_EMAIL` and `SUPPORT_PHONE`.
+
+### 14.66 `GET /api/staff/licence` — the caller's school plan and usage (implemented 2026-12-20)
+
+- **Authentication:** Supabase session with an active membership. No session/membership → `401`/`403`.
+- **Authorization:** any active member may read it; it deliberately does not require a write permission so it works in read-only mode.
+- **Response (200):** `{ "ok": true, "plan": { "planName": string, "learnerLimit": number|null, "activeLearnerCount": number, "subscriptionStatus": string, "licenceExpiresOn": "YYYY-MM-DD"|null, "readOnly": boolean } }`. `readOnly` combines the stored flag with an expired/suspended/cancelled status or past expiry date.
+- **Errors:** `500` when the plan cannot be loaded.
+
+### 14.67 `GET /api/health` — liveness/keep-alive probe (implemented 2026-12-21)
+
+- **Authentication:** none. Called by a Vercel cron so the free database plan does not pause.
+- **Rate limit:** 20 requests per minute per IP; over the limit → `429`.
+- **Effect:** runs one trivial query against `schools` and best-effort purges old rate-limit events; a purge failure does not make the probe unhealthy.
+- **Response:** `{ "ok": true }` with `Cache-Control: no-store`, or `{ "ok": false }` with `503`/`429`. No version, environment or error details are returned.
+
+### 14.68 `POST /api/csp-report` — Content-Security-Policy reports (implemented 2026-12-21)
+
+- **Authentication:** none. The CSP starts in Report-Only mode.
+- **Rate limit:** 30 reports per minute per IP; over the limit → `429`.
+- **Input handling:** bodies over 16 KB are ignored; reports are untrusted input. Only the violated directive, blocked origin and document path (query string removed) are logged. Nothing is stored, and malformed reports are dropped.
+- **Response:** `204` with no body.
+
+### 14.69 `POST /api/staff/agreements/accept` — accept the current agreements (implemented 2026-12-21)
+
+- **Authentication:** Supabase session required → `401`.
+- **Authorization:** the caller must be `school_owner` or `school_administrator` of their own school; another role → `403`. This check is direct, not write-gated, so acceptance still works while the school is read-only or suspended.
+- **Request schema (JSON):** `{ "agreementKey": "terms"|"data_processing" }`. The version is chosen server-side from the current constants, never from the client.
+- **Effect:** calls `accept_school_agreement`, which binds the school and user from the session, appends an immutable row to `school_agreements` and writes an audit event without personal data.
+- **Response (200):** `{ "ok": true, "agreement": { ... } }`; `400` unknown agreement or invalid body; `403` not permitted.
+
+### 14.70 `POST /api/staff/privacy/learners/erase` — erase one learner's personal data (implemented 2026-12-21)
+
+- **Authentication:** Supabase session required → `401`.
+- **Required permission:** `learner.erase` (school owner/administrator only) → `403`.
+- **Request schema (JSON):** `{ "learnerId": uuid, "registrationNumber": string, "confirm": "ERASE", "reason"?: string }`. The registration number must match the learner in the caller's school.
+- **Effect:** calls `erase_learner_personal_data` for an **inactive** learner: overwrites personal fields, clears free-text report fields, removes portal credentials and stamps `erased_at`. The learner row and academic/attendance references remain. The linked Auth user is removed afterwards by the server.
+- **Response (200):** `{ "ok": true }`; `400` missing/mismatched confirmation; `404` learner not found; errors from the erasure function (already erased, active learner) are returned with their status.
+
+### 14.71 `POST /api/staff/privacy/learners/erase-bulk` — erase learners past retention (implemented 2026-12-21)
+
+- **Authentication/permission:** as 14.70.
+- **Request schema (JSON):** `{ "confirm": "ERASE PAST RETENTION" }`.
+- **Effect:** reads the school's retention setting (default 60 months), selects up to 50 inactive, not-yet-erased learners older than the cutoff, and erases each one, reporting per-row success/failure.
+- **Response (200):** `{ "ok": true, "erased": number, "failed": number, "considered": number }`.
+
+### 14.72 `POST /api/staff/privacy/learners/export` — export one learner's data (implemented 2026-12-21)
+
+- **Authentication/permission:** session plus `learner.export` (owner/administrator).
+- **Request schema (JSON):** `{ "learnerId": uuid }` (posted in the body so it is not logged in a URL).
+- **Response (200):** `{ "ok": true, "export": { "exportedAt", "schoolId", "learner": { ... } } }` with the personal record, placement history, attendance history and results. No credential hashes or secrets are included.
+- **Errors:** `404` learner not found in the caller's school; `400` missing id; `403`; `401`.
+
+### 14.73 `GET`/`POST /api/staff/privacy/retention` — retention setting and due learners (implemented 2026-12-21)
+
+- **Authentication/permission:** session plus `school.manage` or `ownership.manage` (the route tries them in that order).
+- **`GET` response (200):** `{ "ok": true, "retentionMonths": number, "pastRetention": [ { "id", "firstName", "lastName", "registrationNumber", "deactivatedAt" } ] }` (up to 50 inactive, non-erased learners past the window).
+- **`POST` request (JSON):** `{ "retentionMonths": number }` where the value is a whole number from 1 to 600.
+- **`POST` effect/response:** upserts `school_retention_settings` for the caller's own school → `{ "ok": true }`; `400` invalid value; `500` save failure.
+
+### 14.74 `POST /api/staff/account/password` — change the staff member's own password (implemented 2026-12-21)
+
+- **Authentication:** session plus active staff membership → `401`.
+- **Request schema (JSON):** `{ "currentPassword": string, "newPassword": string, "confirmPassword": string }`.
+- **Rules:** the new password must satisfy the staff policy (minimum 10 characters, maximum 128, not a common/sequential/repeated password, and not containing the email). The current password is verified by re-authentication.
+- **Protections:** IP and account rate limits, plus a progressive lockout after repeated failures; the limiter fails closed (`503`) when unavailable. `429` carries a retry-after message.
+- **Response (200):** `{ "ok": true }`; `400` missing fields, mismatched confirmation, policy failure or wrong current password.
+
+### 14.75 `POST /api/portal/account/password` — change the learner's own password (implemented 2026-12-21)
+
+- **Authentication:** session linked to an active learner portal account (`portal_access_state = 'active'`) → `401`.
+- **Request schema and protections:** as 14.74, with the learner policy (minimum 8 characters) and the learner's username and school code as disallowed tokens.
+- **Response (200):** `{ "ok": true }`; `400` as 14.74.
 
 ## 15. Implementation Gate
 

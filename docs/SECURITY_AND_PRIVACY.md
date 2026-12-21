@@ -325,3 +325,19 @@ ext.config.ts\. Keep the report-only header off once enforcing (or keep a second
 ### 17.6 Invitations and activation codes
 
 Invitation links and learner activation codes are single-use and expire (72 hours by default). The stored credential is a keyed hash, the raw value is shown once, and a used, expired or revoked value returns the same uniform failure. The credential is claimed atomically before a password is applied, so concurrent submissions cannot both succeed.
+
+## 18. Licensing, Read-Only Mode and Platform Owner (Batch 2)
+
+- **Licence data is platform-owner data.** `schools.plan_name`, `learner_limit`, `subscription_status`, `licence_expires_on` and `read_only` may be changed only by the service role or a migration: the `protect_school_licence_columns` trigger refuses any signed-in school user's change, so a school administrator cannot raise their own limit, clear read-only mode or extend an expiry.
+- **One write gate.** `school_write_allowed(school_id, permission)` is the single source of truth for normal writes. A read-only, expired, suspended or cancelled school is refused, while read, export and erasure permissions remain available. `has_school_permission` combines the membership/role check with this gate, and the learner-limit trigger on `learners` blocks only new or reactivated active learners (never deactivation or erasure).
+- **History is server-only.** `school_licences` has RLS enabled, no authenticated policies and no authenticated grants, so licence/payment history is reachable only by trusted server code.
+- **Owner identity is a user id.** The owner console accepts only the server-side `PLATFORM_OWNER_USER_IDS` allow-list and requires MFA at AAL2. Email-based owner identity was deliberately removed: an email address is mutable and is a weaker identity than an Auth user id. Owner access is platform-level, separate from school membership, and does not grant access to learner personal data through the app.
+
+## 19. Privacy, Data Rights and Operations (Batch 3)
+
+- **Agreements are evidence.** `school_agreements` is append-only: authenticated users have no insert/update/delete path, acceptance is written by a `SECURITY DEFINER` function that binds the school and user from the session, and a trigger blocks update/delete even for the server key. Acceptance remains possible while a school is read-only or suspended.
+- **Erasure is irreversible and reference-safe.** Erasing an inactive learner overwrites personal fields with placeholders, clears free-text report-card remarks, removes portal credentials and stamps `erased_at`. The learner row and academic/attendance references remain, so history is not corrupted; a second erasure is refused. The audit event records that a reason was given but never the reason or the learner's personal data.
+- **Export is a disclosure.** A single-learner export is permission-gated (`learner.export`), school-scoped and posts the learner id in the body rather than a URL. It contains no credential hashes.
+- **Retention is a school decision with a placeholder default.** `school_retention_settings` stores 1–600 months per school; the 60-month default is a placeholder that requires legal confirmation. Bulk erasure is bounded to 50 learners per call and requires an explicit confirmation phrase.
+- **Backups are copies of personal data.** `scripts/backup-export.mjs` exports with the server key and writes a manifest with row counts for verification; backups and exports must be stored with restricted access and disposed of under the same retention rules. `scripts/offboard-school.mjs` supports school off-boarding.
+- **Abuse protection is server-side.** All of the above run behind the database-backed rate limiter, whose table and functions are revoked from `anon` and `authenticated` (service role only).

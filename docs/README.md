@@ -35,8 +35,8 @@
 - `docs/ROADMAP_AND_TESTING.md`
 - `docs/ASSESSMENT_FRAMEWORK_SPEC.md`
 
-## Current direction (2026-12-20)
+## Current direction (2026-12-21)
 
-The pilot starts with one school at first. Schools will be created only by the platform owner: public sign-up and the secret-key school routes are being removed in favour of a platform-owner console. Schools are licensed per learner per term. Custom grading is paused and GES is the pilot standard; existing custom schools are preserved behind a service-role-only per-school flag. Personal data erasure and export are being added, together with password, rate-limit, private-file and security-header hardening.
+The pilot starts with one school at first. Schools are created only by the platform owner through the owner console; public sign-up and the secret-key school routes have been removed. Schools are licensed per learner per term. Custom grading is paused and GES is the pilot standard; existing custom schools are preserved behind a service-role-only per-school flag. Personal-data erasure and export are implemented, together with password, rate-limit, private-file, licensing and security-header hardening.
 
-These are being built in three parallel batches; until they are merged, the documents SECURITY_AND_PRIVACY, API_DOCUMENTATION, DATABASE_DOCUMENTATION, GO_LIVE_CHECKLIST and DEPLOYMENT_AND_OPERATIONS may not yet match the code.
+The Batches 1–3 work has been merged into the integration branch. The documents SECURITY_AND_PRIVACY, API_DOCUMENTATION, DATABASE_DOCUMENTATION, GO_LIVE_CHECKLIST and DEPLOYMENT_AND_OPERATIONS describe the merged behaviour; where a live step is still pending, the document says so explicitly.

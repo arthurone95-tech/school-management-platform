@@ -138,6 +138,11 @@ There is no `headmaster` role in code. The approved school-level administrator r
 - Assign administrator roles
 - Restrict access to sensitive records (server-side permissions and RLS)
 - Suspend staff accounts
+- Change your own password (staff policy: at least 10 characters)
+- View your school's plan, learner limit and licence state (Plan & usage page)
+- Read-only/grace warning banner on the dashboard overview
+- Privacy & data controls: export one learner's data, erase an inactive learner's personal data, configure the retention window and see learners past it
+- Accept the current Terms and Data Processing agreements (still available in read-only mode)
 - Read-only audit log viewer showing actor, action, target and changed field names
 - Read-only access-rights summary for the signed-in staff member
 
@@ -215,6 +220,7 @@ Parent/Guardian access is deferred under D-021. Only the student authentication 
 - Log in using assigned credentials (school code, username and password)
 - Activate an account using the school's activation code
 - Create their own password during activation
+- Change their own password after signing in (learner policy: at least 8 characters)
 
 ### K. Restrictions — enforced
 
@@ -242,6 +248,18 @@ Parent/Guardian access is deferred under D-021. Only the student authentication 
 ### N. Backup, Security and System Administration
 
 - Data export — see Administrator → Student Management and Results
+
+---
+
+## 5. Platform Owner (platform-level role)
+
+The `platform_owner` role is not a school role: it is configured by the server-side `PLATFORM_OWNER_USER_IDS` user-id allow-list and requires MFA at AAL2. It does not grant access to learner personal data through the app.
+
+- Open the owner console at `/owner`
+- List every school workspace
+- Create a school and invite its first school owner (the only school-creation path; public sign-up is removed)
+- Set or change a school's plan, learner limit, subscription status, expiry and read-only state, with a recorded licence history entry
+- Record payment reference, amount paid and a note with the licence change
 
 ---
 
