@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Request parsing and validation for the student portal endpoints.
  *
  * Pure and isomorphic (no Node-only or database imports) so the rules are
@@ -17,11 +17,15 @@ import {
   normaliseSchoolCode,
 } from "@/lib/domain/identifiers";
 import { isValidUsername, USERNAME_MAX_LENGTH } from "@/lib/domain/username";
+import {
+  LEARNER_MIN_PASSWORD_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  validatePassword,
+} from "@/lib/auth/password-policy";
 
-/** Interim minimum for a student-chosen password. */
-export const PASSWORD_MIN_LENGTH = 8;
-/** Upper bound accepted from a client; bcrypt ignores bytes beyond 72. */
-export const PASSWORD_MAX_LENGTH = 72;
+/** Student/learner password minimum (portal). */
+export const PASSWORD_MIN_LENGTH = LEARNER_MIN_PASSWORD_LENGTH;
+export { PASSWORD_MAX_LENGTH };
 
 export const SCHOOL_CODE_MAX_LENGTH = 10;
 
@@ -47,16 +51,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function readString(body: Record<string, unknown>, key: string): string | null {
   const value = body[key];
   return typeof value === "string" ? value : null;
-}
-
-function invalidPasswordMessage(password: string): string | null {
-  if (password.length < PASSWORD_MIN_LENGTH) {
-    return `Your password must be at least ${PASSWORD_MIN_LENGTH} characters.`;
-  }
-  if (password.length > PASSWORD_MAX_LENGTH) {
-    return `Your password must be ${PASSWORD_MAX_LENGTH} characters or fewer.`;
-  }
-  return null;
 }
 
 export function parseSignInInput(body: unknown): ParseResult<SignInInput> {
@@ -108,7 +102,10 @@ export function parseSignInInput(body: unknown): ParseResult<SignInInput> {
   return { ok: true, value: { schoolCode, username, password } };
 }
 
-export function parseActivateInput(body: unknown): ParseResult<ActivateInput> {
+export function parseActivateInput(
+  body: unknown,
+  context?: { disallowed?: readonly (string | null | undefined)[] },
+): ParseResult<ActivateInput> {
   if (!isRecord(body)) {
     return {
       ok: false,
@@ -143,9 +140,16 @@ export function parseActivateInput(body: unknown): ParseResult<ActivateInput> {
     return { ok: false, message: "The two passwords do not match." };
   }
 
-  const passwordProblem = invalidPasswordMessage(newPassword);
-  if (passwordProblem) {
-    return { ok: false, message: passwordProblem };
+  const passwordCheck = validatePassword(newPassword, {
+    audience: "learner",
+    disallowed: context?.disallowed ?? [],
+  });
+  if (!passwordCheck.ok) {
+    return {
+      ok: false,
+      message:
+        passwordCheck.message ?? "Please choose a different password.",
+    };
   }
 
   return { ok: true, value: { code, newPassword } };

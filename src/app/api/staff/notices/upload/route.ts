@@ -85,11 +85,16 @@ export async function POST(request: Request): Promise<NextResponse> {
     return json({ ok: false, error: "The attachment could not be uploaded." }, 500);
   }
 
-  const { data } = supabase.storage.from("school-assets").getPublicUrl(path);
+  // The bucket is private: return the object path to store, plus a short-lived
+  // signed URL (10 minutes) only for the immediate preview in the form.
+  const { data: signed } = await supabase.storage
+    .from("school-assets")
+    .createSignedUrl(path, 10 * 60);
   return json(
     {
       ok: true,
-      url: data.publicUrl,
+      path,
+      url: signed?.signedUrl ?? null,
       name: name || `notice-attachment.${extension}`,
       contentType,
     },

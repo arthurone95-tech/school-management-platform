@@ -8,7 +8,15 @@ import {
   parseSignInInput,
   SIGN_IN_FAILURE_MESSAGE,
 } from "@/lib/portal/requests";
-import { rateLimitKey, signInLimiter } from "@/lib/portal/rate-limit";
+import {
+  clientAddressFromHeaders,
+  consumeRateLimit,
+  hashRateLimitKey,
+  progressiveLockoutRetryAfter,
+  RATE_LIMITS,
+  recordRateLimitEvent,
+  retryAfterMessage,
+} from "@/lib/security/rate-limit";
 import { resolvePortalAccount } from "@/lib/server/portal-accounts";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -26,14 +34,6 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * in a long-lived, HttpOnly browser cookie so returning users only enter their
  * username and password.
  */
-
-function clientAddress(request: NextRequest): string | null {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0]?.trim() ?? null;
-  }
-  return request.headers.get("x-real-ip");
-}
 
 function json(body: unknown, status = 200): NextResponse {
   return NextResponse.json(body, {
@@ -57,21 +57,54 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const { schoolCode, username, password } = parsed.value;
 
-  const decision = signInLimiter.check(
-    rateLimitKey(
-      "sign-in",
-      clientAddress(request),
-      `${schoolCode}:${username}`,
-    ),
-  );
-  if (!decision.allowed) {
-    return json(
-      {
-        ok: false,
-        error: "Too many attempts. Please wait a moment and try again.",
-      },
-      429,
-    );
+  const ip = clientAddressFromHeaders(request.headers);
+  const ipKey = hashRateLimitKey(["portal-sign-in-ip", ip]);
+  const accountKey = hashRateLimitKey([
+    "portal-sign-in-account",
+    schoolCode,
+    username,
+  ]);
+  const failureKey = hashRateLimitKey([
+    "portal-sign-in-fail",
+    schoolCode,
+    username,
+  ]);
+
+  try {
+    const [ipLimit, accountLimit] = await Promise.all([
+      consumeRateLimit({
+        key: ipKey,
+        limit: RATE_LIMITS.signInPerIp.limit,
+        windowSeconds: RATE_LIMITS.signInPerIp.windowSeconds,
+      }),
+      consumeRateLimit({
+        key: accountKey,
+        limit: RATE_LIMITS.signInPerAccount.limit,
+        windowSeconds: RATE_LIMITS.signInPerAccount.windowSeconds,
+      }),
+    ]);
+    const blocked = !ipLimit.allowed
+      ? ipLimit
+      : !accountLimit.allowed
+        ? accountLimit
+        : null;
+    if (blocked) {
+      return json(
+        { ok: false, error: retryAfterMessage(blocked.retryAfterSeconds) },
+        429,
+      );
+    }
+    const lockout = await progressiveLockoutRetryAfter({
+      failureKey,
+      windowSeconds: 15 * 60,
+    });
+    if (lockout > 0) {
+      return json({ ok: false, error: retryAfterMessage(lockout) }, 429);
+    }
+  } catch (error) {
+    // Fail closed: without a working limiter, credential guessing is unprotected.
+    console.error("[portal-sign-in] rate limit unavailable", error);
+    return json({ ok: false, error: "Please try again in a minute." }, 503);
   }
 
   let account;
@@ -85,6 +118,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   if (!account) {
+    try {
+      await recordRateLimitEvent(failureKey);
+    } catch (error) {
+      console.error("[portal-sign-in] failed to record sign-in failure", error);
+      return json({ ok: false, error: "Please try again in a minute." }, 503);
+    }
     return json({ ok: false, error: SIGN_IN_FAILURE_MESSAGE }, 401);
   }
 
@@ -109,6 +148,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         },
         503,
       );
+    }
+    try {
+      await recordRateLimitEvent(failureKey);
+    } catch (recordError) {
+      console.error("[portal-sign-in] failed to record sign-in failure", recordError);
+      return json({ ok: false, error: "Please try again in a minute." }, 503);
     }
     return json({ ok: false, error: SIGN_IN_FAILURE_MESSAGE }, 401);
   }

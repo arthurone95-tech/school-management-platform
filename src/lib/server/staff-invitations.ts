@@ -14,6 +14,7 @@ import {
 import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 import { hashCredential } from "./credentials";
+import { validatePassword } from "@/lib/auth/password-policy";
 import { activateMembership } from "./staff-accounts";
 
 /**
@@ -357,7 +358,7 @@ async function releaseClaim(
  */
 export async function acceptStaffInvitation(
   client: AdminClient,
-  params: { token: string; newPassword: string },
+  params: { token: string; newPassword: string; disallowed?: readonly (string | null | undefined)[] },
 ): Promise<StaffInvitationAcceptance> {
   if (!isValidInvitationTokenShape(params.token)) {
     return { ok: false, reason: "invalid" };
@@ -392,6 +393,16 @@ export async function acceptStaffInvitation(
   ) {
     await releaseClaim(client, claimed.id);
     return { ok: false, reason: "invalid" };
+  }
+
+  // Defence in depth: enforce staff password policy server-side.
+  const policy = validatePassword(params.newPassword, {
+    audience: "staff",
+    disallowed: [claimed.email, ...(params.disallowed ?? [])],
+  });
+  if (!policy.ok) {
+    await releaseClaim(client, claimed.id);
+    return { ok: false, reason: "password" };
   }
 
   const { error: passwordError } = await client.auth.admin.updateUserById(

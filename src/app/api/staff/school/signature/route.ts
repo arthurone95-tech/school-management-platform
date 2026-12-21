@@ -76,6 +76,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     return json({ ok: false, error: "The signature could not be uploaded." }, 500);
   }
 
-  const { data } = supabase.storage.from("school-assets").getPublicUrl(path);
-  return json({ ok: true, url: data.publicUrl });
+  // The bucket is private: return the object path plus a 1-hour signed URL for
+  // the settings preview. Readers re-sign the stored value before display.
+  const { data: signed } = await supabase.storage
+    .from("school-assets")
+    .createSignedUrl(path, 60 * 60);
+  return json({ ok: true, path, url: signed?.signedUrl ?? null });
 }

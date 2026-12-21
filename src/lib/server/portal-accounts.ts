@@ -9,6 +9,7 @@ import {
 import { buildInternalAccountIdentifier } from "@/lib/domain/identifiers";
 
 import { hashCredential } from "./credentials";
+import { validatePassword } from "@/lib/auth/password-policy";
 
 /**
  * Trusted account operations for the student portal, using the server-only
@@ -291,7 +292,7 @@ export type ApplyCredentialResult =
  */
 export async function applyPortalCredential(
   client: AdminClient,
-  params: { code: string; newPassword: string },
+  params: { code: string; newPassword: string; disallowed?: readonly (string | null | undefined)[] },
 ): Promise<ApplyCredentialResult> {
   const claimed = await claimCredential(client, params.code);
   if (!claimed) {
@@ -314,6 +315,19 @@ export async function applyPortalCredential(
   ) {
     await releaseClaim(client, claimed.id);
     return { ok: false, reason: "invalid" };
+  }
+
+  // Defence in depth: enforce learner password policy server-side.
+  const learnerRow = await client.from("learners").select("username, schools(code)").eq("id", learner.id).maybeSingle<{ username: string | null; schools: { code: string | null } | { code: string | null }[] | null }>();
+  const schoolRel = learnerRow.data?.schools;
+  const schoolCode = schoolRel ? (Array.isArray(schoolRel) ? schoolRel[0]?.code : schoolRel.code) ?? null : null;
+  const policy = validatePassword(params.newPassword, {
+    audience: "learner",
+    disallowed: [learnerRow.data?.username ?? null, schoolCode, ...(params.disallowed ?? [])],
+  });
+  if (!policy.ok) {
+    await releaseClaim(client, claimed.id);
+    return { ok: false, reason: "password" };
   }
 
   const { error: passwordError } = await client.auth.admin.updateUserById(

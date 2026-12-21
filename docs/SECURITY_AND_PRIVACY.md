@@ -280,3 +280,48 @@ Do not launch with known critical authorization failures, cross-tenant data expo
 Before launch, confirm that the privacy notice, data lifecycle rules, incident-response process, backups, access controls, and applicable legal review are complete enough for the intended use.
 
 Security requirements must remain part of ongoing development, testing, deployment, and maintenance.
+
+## 17. Launch Hardening (Batch 1)
+
+This section records the pre-launch security changes and the operational facts an owner needs.
+
+### 17.1 Passwords
+
+One policy (\src/lib/auth/password-policy.ts\) applies wherever a password is set: staff invitation acceptance, learner portal activation, staff password change and portal password change. Passwords are never trimmed or altered.
+
+- Staff, administrators and owners: at least 10 characters. Learners and parents: at least 8.
+- Maximum 128 characters for everyone. No composition rules (no forced symbol or digit).
+- Rejected: a password equal to or containing the person's email, username or school code; one repeated character; simple sequences (123456..., qwerty...); and a built-in list of common passwords.
+- Supabase Auth has one global minimum password length. It must be set to **8** in the dashboard (learners use 8); the application enforces 10 for staff on top of that.
+
+### 17.2 Rate limiting
+
+The previous in-memory limiter was replaced by a database-backed one (\src/lib/security/rate-limit.ts\), because serverless hosting runs many isolated instances. A Postgres function consumes an event per key under an advisory lock, so concurrent requests cannot race past the limit.
+
+- Keys are SHA-256 hashed with the server secret \RATE_LIMIT_SALT\ before they reach the database. The limiter refuses to run in production without that variable.
+- Client addresses come from \x-vercel-forwarded-for\, then \x-real-ip\. The first value of a client-supplied \x-forwarded-for\ is never trusted.
+- Defaults: sign-in 10 attempts / 10 minutes per IP and 5 / 15 minutes per account; activation and invitation 10 / 10 minutes per IP; password change 10 / 10 minutes per IP and 5 / 15 minutes per account.
+- Progressive lockout on one account: after repeated failures the wait grows (1, 2, 5, then 15 minutes).
+- Responses are identical whether or not an account exists.
+- On a credential endpoint, if the limiter cannot be reached the request **fails closed** with a friendly "try again in a minute" message, and the error is logged without secrets.
+- Events older than 24 hours are purged opportunistically and by \purge_rate_limit_events()\ from \/api/health\.
+
+### 17.3 Private file storage
+
+The \school-assets\ bucket is private. The public read policy was removed and replaced by a policy that lets authenticated members read objects whose first path folder is their own school (plus a user's own avatar folder). Notice attachments and headmaster signatures are stored as object paths (an older public URL is reduced to its path) and rendered through short-lived signed URLs: 10 minutes for notice attachments, 1 hour for a report-card signature and staff avatar. Signed URLs are only issued after the reader's existing permission or audience check. A learner can only obtain a notice attachment for a notice addressed to them.
+
+### 17.4 Security headers
+
+\
+ext.config.ts\ sends \Strict-Transport-Security\, \X-Content-Type-Options: nosniff\, \X-Frame-Options: DENY\, \Referrer-Policy: strict-origin-when-cross-origin\ and a restrictive \Permissions-Policy\ on every route, and disables \X-Powered-By\. API, dashboard and portal responses are \Cache-Control: no-store\.
+
+The Content-Security-Policy starts in **report-only** mode, with violations sent to the rate-limited \/api/csp-report\ (which stores nothing personal). To enforce it after about a week of clean reports: review the logged violations, fix any legitimate ones, then rename the header \Content-Security-Policy-Report-Only\ to \Content-Security-Policy\ in \
+ext.config.ts\. Keep the report-only header off once enforcing (or keep a second, stricter report-only policy) and verify sign-in, dashboards, printing a report card and file previews.
+
+### 17.5 Health check and keep-alive
+
+\GET /api/health\ needs no login, is rate limited, runs one trivial query and purges old rate-limit events. It returns only \{"ok":true}\ (never versions or details). A \ercel.json\ cron calls it once a day so a free-plan database does not pause from inactivity. Vercel's plan limits how often cron may run; adjust the schedule if the plan requires it.
+
+### 17.6 Invitations and activation codes
+
+Invitation links and learner activation codes are single-use and expire (72 hours by default). The stored credential is a keyed hash, the raw value is shown once, and a used, expired or revoked value returns the same uniform failure. The credential is claimed atomically before a password is applied, so concurrent submissions cannot both succeed.

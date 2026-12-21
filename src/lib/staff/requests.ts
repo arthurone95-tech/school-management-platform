@@ -7,10 +7,8 @@
  * happen in trusted server code (docs/DECISIONS.md D-021, D-024).
  */
 
-import {
-  PASSWORD_MAX_LENGTH,
-  PASSWORD_MIN_LENGTH,
-} from "@/lib/portal/requests";
+import { PASSWORD_MAX_LENGTH } from "@/lib/portal/requests";
+import { validatePassword } from "@/lib/auth/password-policy";
 import { isValidInvitationTokenShape } from "@/lib/staff/invitations";
 
 /** Longest address accepted for a staff invitation or sign-in. */
@@ -335,6 +333,7 @@ export function parseStaffInvitationTokenInput(
 /** Validates an acceptance body: the link token plus the chosen password. */
 export function parseStaffInvitationAcceptInput(
   body: unknown,
+  context?: { disallowed?: readonly (string | null | undefined)[] },
 ): ParseResult<StaffInvitationAcceptInput> {
   if (!isRecord(body)) {
     return { ok: false, message: INVITATION_INVALID_MESSAGE };
@@ -349,16 +348,16 @@ export function parseStaffInvitationAcceptInput(
   if (password === null) {
     return { ok: false, message: "Choose a password." };
   }
-  if (password.length < PASSWORD_MIN_LENGTH) {
+  // Staff (administrators, owners, teachers) use the staff policy: at least
+  // STAFF_MIN_PASSWORD_LENGTH characters and not a common/guessable password.
+  const policy = validatePassword(password, {
+    audience: "staff",
+    disallowed: context?.disallowed ?? [],
+  });
+  if (!policy.ok) {
     return {
       ok: false,
-      message: `Your password must be at least ${PASSWORD_MIN_LENGTH} characters.`,
-    };
-  }
-  if (password.length > PASSWORD_MAX_LENGTH) {
-    return {
-      ok: false,
-      message: `Your password must be ${PASSWORD_MAX_LENGTH} characters or fewer.`,
+      message: policy.message ?? "Please choose a different password.",
     };
   }
 

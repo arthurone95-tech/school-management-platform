@@ -1,8 +1,40 @@
 import type { NextResponse } from "next/server";
 
 import { json } from "@/lib/server/http";
+import {
+  REPORT_SIGNATURE_TTL_SECONDS,
+  signedAssetUrl,
+} from "@/lib/security/private-storage";
 import { resolveSchoolAccess } from "@/lib/server/school-access";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+
+/**
+ * The signature lives in the private school-assets bucket. The stored value may
+ * be an object path or an older URL, so it is always re-signed (1 hour) with the
+ * caller's session client after the permission check above.
+ */
+async function withSignedSignature<T>(
+  supabase: ServerClient,
+  data: T,
+): Promise<T> {
+  if (typeof data !== "object" || data === null) return data;
+  const copy: Record<string, unknown> = { ...(data as Record<string, unknown>) };
+  let changed = false;
+  for (const key of ["headmaster_signature_url", "signature_asset_url"]) {
+    const value = copy[key];
+    if (typeof value === "string" && value.trim() !== "") {
+      copy[key] = await signedAssetUrl(
+        supabase,
+        value,
+        REPORT_SIGNATURE_TTL_SECONDS,
+      );
+      changed = true;
+    }
+  }
+  return changed ? (copy as T) : data;
+}
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -85,7 +117,10 @@ export async function POST(request: Request): Promise<NextResponse> {
       return json({ ok: false, error: "The report card could not be loaded." }, 500);
     }
 
-    return json({ ok: true, reportCard: data ?? null });
+    return json({
+      ok: true,
+      reportCard: await withSignedSignature(supabase, data ?? null),
+    });
   }
 
   if (!isUuid(termId)) {
@@ -185,5 +220,5 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  return json({ ok: true, reportCard: data });
+  return json({ ok: true, reportCard: await withSignedSignature(supabase, data) });
 }

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PasswordField } from "@/components/ui/form";
+import { passwordRequirementText } from "@/lib/auth/password-policy";
 import { parseInvitationTokenFragment } from "@/lib/staff/invitations";
 
 interface InvitationPreview {
@@ -232,9 +233,9 @@ export function JoinForm() {
         label="Password"
         name="password"
         autoComplete="new-password"
-        minLength={8}
-        maxLength={72}
-        hint="Between 8 and 72 characters."
+        minLength={10}
+        maxLength={128}
+        hint={passwordRequirementText("staff")}
         required
         value={password}
         onChange={(event) => setPassword(event.target.value)}
@@ -244,8 +245,8 @@ export function JoinForm() {
         label="Confirm password"
         name="confirmPassword"
         autoComplete="new-password"
-        minLength={8}
-        maxLength={72}
+        minLength={10}
+        maxLength={128}
         required
         value={confirmPassword}
         onChange={(event) => setConfirmPassword(event.target.value)}

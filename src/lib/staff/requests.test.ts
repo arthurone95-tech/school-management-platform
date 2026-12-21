@@ -245,7 +245,19 @@ describe("parseStaffInvitationAcceptInput", () => {
       }),
     ).toEqual({
       ok: false,
-      message: "Your password must be at least 8 characters.",
+      message: "Your password must be at least 10 characters.",
+    });
+  });
+
+  it("rejects a common password", () => {
+    expect(
+      parseStaffInvitationAcceptInput({
+        token: VALID_TOKEN,
+        password: "password123",
+      }),
+    ).toEqual({
+      ok: false,
+      message: "That password is too common. Please choose a different one.",
     });
   });
 
@@ -257,7 +269,7 @@ describe("parseStaffInvitationAcceptInput", () => {
       }),
     ).toEqual({
       ok: false,
-      message: "Your password must be 72 characters or fewer.",
+      message: "Your password must be 128 characters or fewer.",
     });
   });
 

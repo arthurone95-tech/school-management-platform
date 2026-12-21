@@ -1,6 +1,10 @@
 import "server-only";
 
 import type { NoticeItem, NoticeWriteInput } from "@/lib/notices/types";
+import {
+  NOTICE_ATTACHMENT_TTL_SECONDS,
+  signedAssetUrl,
+} from "@/lib/security/private-storage";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -73,6 +77,21 @@ export async function listNotices(input: {
     byNotice.set(noticeId, list);
   }
 
+  // Attachments live in a private bucket: hand the reader short-lived signed
+  // URLs, never the stored path or a permanent URL.
+  const signedAttachments = new Map<string, string | null>();
+  await Promise.all(
+    rows.map(async (row) => {
+      const stored = row.attachment_url as string | null;
+      signedAttachments.set(
+        row.id as string,
+        stored
+          ? await signedAssetUrl(supabase, stored, NOTICE_ATTACHMENT_TTL_SECONDS)
+          : null,
+      );
+    }),
+  );
+
   return rows.map((row) => {
     const classIds = byNotice.get(row.id as string) ?? [];
     return {
@@ -80,7 +99,7 @@ export async function listNotices(input: {
       category: row.category as NoticeItem["category"],
       title: row.title as string,
       description: row.description as string,
-      attachmentUrl: (row.attachment_url as string | null) ?? null,
+      attachmentUrl: signedAttachments.get(row.id as string) ?? null,
       attachmentName: (row.attachment_name as string | null) ?? null,
       attachmentContentType: (row.attachment_content_type as string | null) ?? null,
       publishedOn: row.published_on as string,
@@ -203,7 +222,11 @@ export async function createNotice(input: {
       category: row.category as NoticeItem["category"],
       title: row.title as string,
       description: row.description as string,
-      attachmentUrl: (row.attachment_url as string | null) ?? null,
+      attachmentUrl: await signedAssetUrl(
+        supabase,
+        row.attachment_url as string | null,
+        NOTICE_ATTACHMENT_TTL_SECONDS,
+      ),
       attachmentName: (row.attachment_name as string | null) ?? null,
       attachmentContentType: (row.attachment_content_type as string | null) ?? null,
       publishedOn: row.published_on as string,
@@ -279,7 +302,11 @@ export async function updateNotice(input: {
       category: row.category as NoticeItem["category"],
       title: row.title as string,
       description: row.description as string,
-      attachmentUrl: (row.attachment_url as string | null) ?? null,
+      attachmentUrl: await signedAssetUrl(
+        supabase,
+        row.attachment_url as string | null,
+        NOTICE_ATTACHMENT_TTL_SECONDS,
+      ),
       attachmentName: (row.attachment_name as string | null) ?? null,
       attachmentContentType: (row.attachment_content_type as string | null) ?? null,
       publishedOn: row.published_on as string,

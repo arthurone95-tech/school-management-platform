@@ -1,11 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { invitationLimiter, rateLimitKey } from "@/lib/portal/rate-limit";
+import {
+  clientAddressFromHeaders,
+  consumeRateLimit,
+  hashRateLimitKey,
+  RATE_LIMITS,
+  retryAfterMessage,
+} from "@/lib/security/rate-limit";
 import {
   INVITATION_INVALID_MESSAGE,
   parseStaffInvitationAcceptInput,
 } from "@/lib/staff/requests";
-import { acceptStaffInvitation } from "@/lib/server/staff-invitations";
+import {
+  acceptStaffInvitation,
+  previewStaffInvitation,
+} from "@/lib/server/staff-invitations";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -20,14 +29,6 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
  * Failures are uniform for unusable links (malformed, unknown, expired, revoked
  * or already used).
  */
-
-function clientAddress(request: NextRequest): string | null {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0]?.trim() ?? null;
-  }
-  return request.headers.get("x-real-ip");
-}
 
 function json(body: unknown, status = 200): NextResponse {
   return NextResponse.json(body, {
@@ -49,26 +50,31 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return json({ ok: false, error: parsed.message }, 400);
   }
 
-  const decision = invitationLimiter.check(
-    rateLimitKey(
-      "invitation-accept",
-      clientAddress(request),
-      parsed.value.token,
-    ),
-  );
-  if (!decision.allowed) {
-    return json(
-      {
-        ok: false,
-        error: "Too many attempts. Please wait a moment and try again.",
-      },
-      429,
-    );
+  const ip = clientAddressFromHeaders(request.headers);
+  try {
+    const limit = await consumeRateLimit({
+      key: hashRateLimitKey(["invitation-accept-ip", ip]),
+      limit: RATE_LIMITS.invitationPerIp.limit,
+      windowSeconds: RATE_LIMITS.invitationPerIp.windowSeconds,
+    });
+    if (!limit.allowed) {
+      return json(
+        { ok: false, error: retryAfterMessage(limit.retryAfterSeconds) },
+        429,
+      );
+    }
+  } catch (error) {
+    console.error("[invitation-accept] rate limit unavailable", error);
+    return json({ ok: false, error: "Please try again in a minute." }, 503);
   }
 
-  const result = await acceptStaffInvitation(createSupabaseAdminClient(), {
+  const admin = createSupabaseAdminClient();
+  // The invitation email is used only to reject a password that contains it.
+  const preview = await previewStaffInvitation(admin, parsed.value.token);
+  const result = await acceptStaffInvitation(admin, {
     token: parsed.value.token,
     newPassword: parsed.value.password,
+    disallowed: preview ? [preview.email] : [],
   });
 
   if (!result.ok) {

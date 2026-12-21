@@ -1,5 +1,12 @@
-import type { NextResponse } from "next/server";
+import type { NextRequest, NextResponse } from "next/server";
 
+import {
+  clientAddressFromHeaders,
+  consumeRateLimit,
+  hashRateLimitKey,
+  RATE_LIMITS,
+  retryAfterMessage,
+} from "@/lib/security/rate-limit";
 import { sendSupportReportEmail } from "@/lib/server/email";
 import { json } from "@/lib/server/http";
 import { resolveSchoolAccess } from "@/lib/server/school-access";
@@ -23,7 +30,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * report; the response tells the page whether the email went out so the
  * administrator can fall back to the contact details shown on the page.
  */
-export async function POST(request: Request): Promise<NextResponse> {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   const supabase = await createSupabaseServerClient();
 
   const access = await resolveSchoolAccess(supabase, "school.manage");
@@ -36,6 +43,24 @@ export async function POST(request: Request): Promise<NextResponse> {
       { ok: false, error: "Only school administrators can report an issue." },
       403,
     );
+  }
+
+  const ip = clientAddressFromHeaders(request.headers);
+  try {
+    const limit = await consumeRateLimit({
+      key: hashRateLimitKey(["support-report-ip", ip, access.userId]),
+      limit: RATE_LIMITS.reportPerIp.limit,
+      windowSeconds: RATE_LIMITS.reportPerIp.windowSeconds,
+    });
+    if (!limit.allowed) {
+      return json(
+        { ok: false, error: retryAfterMessage(limit.retryAfterSeconds) },
+        429,
+      );
+    }
+  } catch (error) {
+    console.error("[admin-reports] rate limit unavailable", error);
+    return json({ ok: false, error: "Please try again in a minute." }, 503);
   }
 
   let body: unknown;

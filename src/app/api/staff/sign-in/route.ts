@@ -1,6 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { rateLimitKey, signInLimiter } from "@/lib/portal/rate-limit";
+import {
+  clientAddressFromHeaders,
+  consumeRateLimit,
+  hashRateLimitKey,
+  progressiveLockoutRetryAfter,
+  RATE_LIMITS,
+  recordRateLimitEvent,
+  retryAfterMessage,
+} from "@/lib/security/rate-limit";
 import {
   parseStaffSignInInput,
   STAFF_SIGN_IN_FAILURE_MESSAGE,
@@ -26,14 +34,6 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * accounts exist, and the path is rate-limited like the student portal.
  */
 
-function clientAddress(request: NextRequest): string | null {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0]?.trim() ?? null;
-  }
-  return request.headers.get("x-real-ip");
-}
-
 function json(body: unknown, status = 200): NextResponse {
   return NextResponse.json(body, {
     status,
@@ -56,17 +56,46 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const { email, password } = parsed.value;
 
-  const decision = signInLimiter.check(
-    rateLimitKey("staff-sign-in", clientAddress(request), email),
-  );
-  if (!decision.allowed) {
-    return json(
-      {
-        ok: false,
-        error: "Too many attempts. Please wait a moment and try again.",
-      },
-      429,
-    );
+  const ip = clientAddressFromHeaders(request.headers);
+  const ipKey = hashRateLimitKey(["staff-sign-in-ip", ip]);
+  const accountKey = hashRateLimitKey(["staff-sign-in-account", email]);
+  const failureKey = hashRateLimitKey(["staff-sign-in-fail", email]);
+
+  try {
+    const [ipLimit, accountLimit] = await Promise.all([
+      consumeRateLimit({
+        key: ipKey,
+        limit: RATE_LIMITS.signInPerIp.limit,
+        windowSeconds: RATE_LIMITS.signInPerIp.windowSeconds,
+      }),
+      consumeRateLimit({
+        key: accountKey,
+        limit: RATE_LIMITS.signInPerAccount.limit,
+        windowSeconds: RATE_LIMITS.signInPerAccount.windowSeconds,
+      }),
+    ]);
+    const blocked = !ipLimit.allowed
+      ? ipLimit
+      : !accountLimit.allowed
+        ? accountLimit
+        : null;
+    if (blocked) {
+      return json(
+        { ok: false, error: retryAfterMessage(blocked.retryAfterSeconds) },
+        429,
+      );
+    }
+    const lockout = await progressiveLockoutRetryAfter({
+      failureKey,
+      windowSeconds: 15 * 60,
+    });
+    if (lockout > 0) {
+      return json({ ok: false, error: retryAfterMessage(lockout) }, 429);
+    }
+  } catch (error) {
+    // Fail closed: without a working limiter, credential guessing is unprotected.
+    console.error("[staff-sign-in] rate limit unavailable", error);
+    return json({ ok: false, error: "Please try again in a minute." }, 503);
   }
 
   const supabase = await createSupabaseServerClient();
@@ -109,6 +138,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         },
         503,
       );
+    }
+    try {
+      await recordRateLimitEvent(failureKey);
+    } catch (error) {
+      console.error("[staff-sign-in] failed to record sign-in failure", error);
+      return json({ ok: false, error: "Please try again in a minute." }, 503);
     }
     return json({ ok: false, error: STAFF_SIGN_IN_FAILURE_MESSAGE }, 401);
   }

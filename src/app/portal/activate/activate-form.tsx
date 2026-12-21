@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PasswordField, TextField } from "@/components/ui/form";
+import { passwordRequirementText } from "@/lib/auth/password-policy";
 
 interface PortalActivateResponse {
   readonly ok?: boolean;
@@ -87,8 +88,8 @@ export function ActivateForm() {
         name="newPassword"
         autoComplete="new-password"
         minLength={8}
-        maxLength={72}
-        hint="At least 8 characters."
+        maxLength={128}
+        hint={passwordRequirementText("learner")}
         required
         value={newPassword}
         onChange={(event) => setNewPassword(event.target.value)}
@@ -99,7 +100,7 @@ export function ActivateForm() {
         name="confirmPassword"
         autoComplete="new-password"
         minLength={8}
-        maxLength={72}
+        maxLength={128}
         required
         value={confirmPassword}
         onChange={(event) => setConfirmPassword(event.target.value)}

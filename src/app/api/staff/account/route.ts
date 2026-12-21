@@ -3,6 +3,10 @@ import type { NextResponse } from "next/server";
 import { loadStaffContext } from "@/lib/server/staff-context";
 import { getSchoolMemberDetail } from "@/lib/server/staff-members";
 import { json } from "@/lib/server/http";
+import {
+  REPORT_SIGNATURE_TTL_SECONDS,
+  signedAssetUrl,
+} from "@/lib/security/private-storage";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -48,5 +52,15 @@ export async function GET(): Promise<NextResponse> {
     return json({ ok: false, error: "Your account could not be loaded." }, 404);
   }
 
-  return json({ ok: true, member });
+  // The avatar lives in the private bucket; sign it for this authorized reader.
+  const profileImageUrl = await signedAssetUrl(
+    supabase,
+    member.profileImageUrl,
+    REPORT_SIGNATURE_TTL_SECONDS,
+  );
+
+  return json({
+    ok: true,
+    member: { ...member, profileImageUrl },
+  });
 }

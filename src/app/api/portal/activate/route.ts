@@ -4,7 +4,13 @@ import {
   ACTIVATION_FAILURE_MESSAGE,
   parseActivateInput,
 } from "@/lib/portal/requests";
-import { activationLimiter, rateLimitKey } from "@/lib/portal/rate-limit";
+import {
+  clientAddressFromHeaders,
+  consumeRateLimit,
+  hashRateLimitKey,
+  RATE_LIMITS,
+  retryAfterMessage,
+} from "@/lib/security/rate-limit";
 import { applyPortalCredential } from "@/lib/server/portal-accounts";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -19,14 +25,6 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
  * Failures are uniform so a code cannot be probed: an expired, already-used,
  * revoked and unknown code all produce the same response.
  */
-
-function clientAddress(request: NextRequest): string | null {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0]?.trim() ?? null;
-  }
-  return request.headers.get("x-real-ip");
-}
 
 function json(body: unknown, status = 200): NextResponse {
   return NextResponse.json(body, {
@@ -48,17 +46,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return json({ ok: false, error: parsed.message }, 400);
   }
 
-  const decision = activationLimiter.check(
-    rateLimitKey("activate", clientAddress(request), parsed.value.code),
-  );
-  if (!decision.allowed) {
-    return json(
-      {
-        ok: false,
-        error: "Too many attempts. Please wait a moment and try again.",
-      },
-      429,
-    );
+  const ip = clientAddressFromHeaders(request.headers);
+  try {
+    const limit = await consumeRateLimit({
+      key: hashRateLimitKey(["portal-activate-ip", ip]),
+      limit: RATE_LIMITS.activationPerIp.limit,
+      windowSeconds: RATE_LIMITS.activationPerIp.windowSeconds,
+    });
+    if (!limit.allowed) {
+      return json(
+        { ok: false, error: retryAfterMessage(limit.retryAfterSeconds) },
+        429,
+      );
+    }
+  } catch (error) {
+    // Fail closed: activation codes are high-entropy, but never leave the path unprotected.
+    console.error("[portal-activate] rate limit unavailable", error);
+    return json({ ok: false, error: "Please try again in a minute." }, 503);
   }
 
   let result;

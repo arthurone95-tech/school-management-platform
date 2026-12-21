@@ -215,6 +215,9 @@ export function parseNoticeWriteInput(body: unknown): ParseResult<NoticeWriteInp
   }
   if (
     attachmentUrl &&
+    // Object path inside the private bucket: <school-id>/notice/<file>.
+    !/^[0-9a-f-]+\/notice\/[A-Za-z0-9._-]+$/i.test(attachmentUrl) &&
+    // Legacy public URL or a signed URL (the path is re-extracted on read).
     !/^\/storage\/v1\/object\/public\/school-assets\/[0-9a-f-]+\//i.test(attachmentUrl) &&
     !/^https?:\/\//i.test(attachmentUrl)
   ) {
