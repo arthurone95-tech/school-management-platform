@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen, CalendarDays, ClipboardList, FileText, Menu, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { SidebarAccount } from "@/components/sidebar-account";
 
@@ -11,6 +11,8 @@ interface PortalAccountSummary {
   readonly name: string;
   readonly email: string;
 }
+
+const emptySubscribe = () => () => {};
 
 /**
  * Student-portal shell. Authentication pages keep their own centred layout;
@@ -21,13 +23,9 @@ export function PortalShell({ children }: { readonly children: ReactNode }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [account, setAccount] = useState<PortalAccountSummary | null>(null);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const isAuthPage =
     pathname === "/portal/sign-in" || pathname === "/portal/activate";
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     if (isAuthPage) return;

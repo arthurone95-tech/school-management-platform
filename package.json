@@ -11,6 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "seed:demo": "node scripts/seed-demo.mjs",
+    "backup:export": "node scripts/backup-export.mjs",
+    "offboard:school": "node scripts/offboard-school.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

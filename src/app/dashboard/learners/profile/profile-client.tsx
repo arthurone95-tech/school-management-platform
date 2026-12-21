@@ -26,6 +26,7 @@ import {
 } from "@/lib/enrolment/requests";
 import type { LearnerDetail } from "@/lib/enrolment/types";
 
+import { LearnerDataActions } from "./data-actions";
 import {
   GENDER_OPTIONS,
   LearnerPrintableProfile,
@@ -82,11 +83,15 @@ export function ProfileClient({
   canRead,
   canCorrect,
   canPortalManage,
+  canExport,
+  canErase,
 }: {
   readonly schoolName: string | null;
   readonly canRead: boolean;
   readonly canCorrect: boolean;
   readonly canPortalManage: boolean;
+  readonly canExport: boolean;
+  readonly canErase: boolean;
 }) {
   const learnerId = useSyncExternalStore(subscribeToHash, readHash, () => "");
 
@@ -507,6 +512,15 @@ export function ProfileClient({
           )}
         </CardBody>
       </Card>
+
+      <LearnerDataActions
+        learnerId={detail.id}
+        registrationNumber={detail.registrationNumber}
+        status={detail.status}
+        erased={detail.erasedAt !== null}
+        canExport={canExport}
+        canErase={canErase}
+      />
 
       <div className="profile-split">
         <Card>

@@ -2,11 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendSupportReportEmail } from "@/lib/server/email";
 import { parseSupportReportInput } from "@/lib/server/support-reports";
-import {
-  DEFAULT_SUPPORT_EMAIL,
-  DEFAULT_SUPPORT_PHONE,
-  resolveSupportContact,
-} from "@/lib/support/contact";
+import { resolveSupportContact } from "@/lib/support/contact";
 
 const VALID = {
   issue: "  The examinations form refuses to save a term.  ",
@@ -30,6 +26,7 @@ afterEach(() => {
   delete process.env.REPORT_FROM_EMAIL;
   delete process.env.SUPPORT_EMAIL;
   delete process.env.SUPPORT_PHONE;
+  delete process.env.SUPPORT_WHATSAPP;
 });
 
 describe("parseSupportReportInput", () => {
@@ -84,19 +81,21 @@ describe("parseSupportReportInput", () => {
 });
 
 describe("resolveSupportContact", () => {
-  it("uses the confirmed owner details by default", () => {
-    expect(resolveSupportContact()).toEqual({
-      email: DEFAULT_SUPPORT_EMAIL,
-      phone: DEFAULT_SUPPORT_PHONE,
-    });
+  it("has no personal contact defaults baked into the code", () => {
+    const contact = resolveSupportContact();
+    expect(contact.email).not.toMatch(/@gmail\.com$/);
+    expect(contact.phone).not.toBe("+233548501161");
+    expect(contact.whatsapp).not.toBe("+233548501161");
   });
 
-  it("can be overridden by environment variables", () => {
+  it("uses the configured environment variables", () => {
     process.env.SUPPORT_EMAIL = "support@example.com";
     process.env.SUPPORT_PHONE = "+233200000000";
+    process.env.SUPPORT_WHATSAPP = "+233200000001";
     expect(resolveSupportContact()).toEqual({
       email: "support@example.com",
       phone: "+233200000000",
+      whatsapp: "+233200000001",
     });
   });
 });
@@ -114,6 +113,7 @@ describe("sendSupportReportEmail", () => {
 
   it("posts the report to Resend and reports success", async () => {
     process.env.RESEND_API_KEY = "test-key";
+    process.env.SUPPORT_EMAIL = "support@example.com";
     const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
@@ -132,7 +132,7 @@ describe("sendSupportReportEmail", () => {
       subject: string;
       text: string;
     };
-    expect(body.to).toEqual([DEFAULT_SUPPORT_EMAIL]);
+    expect(body.to).toEqual(["support@example.com"]);
     expect(body.subject).toContain("Academics > Examinations");
     expect(body.text).toContain("Alpha Basic School");
     expect(body.text).toContain("admin.alpha@example.com");

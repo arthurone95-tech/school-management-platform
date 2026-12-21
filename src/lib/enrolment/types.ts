@@ -69,6 +69,8 @@ export interface LearnerDetail extends LearnerSummary {
   readonly createdAt: string;
   /** Enrolment-level portal state, deliberately separate from `status`. */
   readonly portalAccessState: string;
+  /** Set when personal data has been irreversibly erased (Batch 3). */
+  readonly erasedAt: string | null;
   /** Supabase Auth last sign-in, or null when the student has not signed in. */
   readonly lastSignInAt: string | null;
   readonly placementHistory: readonly LearnerPlacementHistoryEntry[];

@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -165,25 +165,32 @@ function buildTable(entries: TimetableEntry[]) {
   return { days, ranges, cell };
 }
 
+const emptySubscribe = () => () => {};
+
+/** localStorage is unavailable during prerender, so read lazily on the client. */
+function loadInitialPlans(): TimetablePlan[] {
+  if (typeof window === "undefined") return [];
+  return loadPlans();
+}
+
 export function PortalTimetableClient() {
-  const [plans, setPlans] = useState<TimetablePlan[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const hydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+  const [plans, setPlans] = useState<TimetablePlan[]>(loadInitialPlans);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => loadInitialPlans()[0]?.id ?? null,
+  );
   const [editing, setEditing] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [status, setStatus] = useState<{ kind: "success" | "error"; text: string } | null>(null);
-  const [hydrated, setHydrated] = useState(false);
 
   const [draftName, setDraftName] = useState("My timetable");
   const [draftTerm, setDraftTerm] = useState("");
   const [draftDays, setDraftDays] = useState<DayName[]>([...DEFAULT_DAYS]);
   const [draftEntries, setDraftEntries] = useState<TimetableEntry[]>([]);
-
-  useEffect(() => {
-    const loaded = loadPlans();
-    setPlans(loaded);
-    setSelectedId(loaded[0]?.id ?? null);
-    setHydrated(true);
-  }, []);
 
   const selected = plans.find((p) => p.id === selectedId) ?? null;
 
@@ -324,13 +331,23 @@ export function PortalTimetableClient() {
 
   const availableExtraDays = DAY_ORDER.filter((d) => !draftDays.includes(d));
 
-  const activePlanName = showAll
-    ? "All timetables"
-    : editing
-      ? draftName || "My timetable"
-      : selected?.name ?? "My timetable";
+  // Keep the first client render identical to the server render; the saved
+  // plans are read from localStorage only after hydration.
+  const activePlanName = !hydrated
+    ? "My timetable"
+    : showAll
+      ? "All timetables"
+      : editing
+        ? draftName || "My timetable"
+        : selected?.name ?? "My timetable";
 
-  const activePlanTerm = !showAll && !editing ? selected?.term : !showAll && editing ? draftTerm : "";
+  const activePlanTerm = !hydrated
+    ? ""
+    : !showAll && !editing
+      ? selected?.term
+      : !showAll && editing
+        ? draftTerm
+        : "";
 
   return (
     <div className="dashboard-shell stack portal-timetable">
