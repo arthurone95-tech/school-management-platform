@@ -17,7 +17,6 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
  * The response never includes version numbers, environment names or error
  * details: only `{ "ok": true }` on success.
  */
-export const dynamic = "force-dynamic";
 
 const noStore = { "Cache-Control": "no-store" } as const;
 

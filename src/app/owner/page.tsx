@@ -11,6 +11,10 @@ export const metadata: Metadata = {
   title: "Owner console | School Management Platform",
 };
 
+// The console reads the session, so it cannot be prerendered. Cache Components
+// requires this explicit opt-out for a blocking, session-dependent route.
+export const instant = false;
+
 /**
  * Platform-owner console entry.
  *
