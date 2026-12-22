@@ -283,7 +283,6 @@ function AcademicYearsTab({
   const [editExamEnd, setEditExamEnd] = useState("");
 
   const [events, setEvents] = useState<AcademicEvent[] | null>(null);
-  const [eventTitle, setEventTitle] = useState("");
   const [eventType, setEventType] = useState<string>("GENERAL");
   const [eventDescription, setEventDescription] = useState("");
   const [eventTermId, setEventTermId] = useState("");
@@ -544,7 +543,8 @@ function AcademicYearsTab({
     setCreatingEvent(true);
     const result = await postJson("/api/staff/academic-events", {
       termId: eventTermId || null,
-      title: eventTitle,
+      // The type is the event's identity; the free-text details carry the rest.
+      title: EVENT_TYPE_LABELS[eventType] ?? eventType,
       description: eventDescription || null,
       eventType,
       startsOn: eventStart,
@@ -555,8 +555,7 @@ function AcademicYearsTab({
       setError(result.message);
       return;
     }
-    setNotice("Activity added to the school events and holidays calendar.");
-    setEventTitle("");
+    setNotice("Event added to the school events and holidays calendar.");
     setEventDescription("");
     setEventStart("");
     setEventEnd("");
@@ -578,7 +577,7 @@ function AcademicYearsTab({
       setError(result.message);
       return;
     }
-    setNotice("Activity removed from the calendar.");
+    setNotice("Event removed from the calendar.");
     await refreshEvents();
   }
 
@@ -1158,17 +1157,10 @@ function AcademicYearsTab({
                   onSubmit={handleCreateEvent}
                   noValidate
                 >
-                  <TextField
-                    label="Activity"
-                    value={eventTitle}
-                    onChange={(e) => setEventTitle(e.target.value)}
-                    required
-                  />
                   <SelectField
                     label="Type"
                     value={eventType}
                     onChange={(e) => setEventType(e.target.value)}
-                    hint="Examinations are set on the term and in the Examinations tab."
                     options={EVENT_TYPES.map((type) => ({
                       value: type,
                       label: EVENT_TYPE_LABELS[type] ?? type,
@@ -1206,18 +1198,18 @@ function AcademicYearsTab({
                     onChange={(e) => setEventDescription(e.target.value)}
                   />
                   <Button type="submit" loading={creatingEvent}>
-                    Add activity
+                    Add event
                   </Button>
                 </form>
               ) : null}
 
               {events === null ? (
                 <p className="muted" role="status">
-                  Loading activities…
+                  Loading events…
                 </p>
               ) : events.length === 0 ? (
                 <EmptyState
-                  title="No activities scheduled"
+                  title="No events scheduled"
                   description="Add a date to the school events and holidays calendar when one is confirmed."
                 />
               ) : (
@@ -1225,12 +1217,16 @@ function AcademicYearsTab({
                   {events.map((event) => (
                     <li className="record" key={event.id}>
                       <div className="record__main">
-                        <p className="record__title">{event.title}</p>
+                        <p className="record__title">
+                          {EVENT_TYPE_LABELS[event.eventType] ?? event.eventType}
+                        </p>
                         <p className="record__meta">
-                          <span>
-                            {EVENT_TYPE_LABELS[event.eventType] ??
-                              event.eventType}
-                          </span>
+                          {event.title &&
+                          event.title !==
+                            (EVENT_TYPE_LABELS[event.eventType] ??
+                              event.eventType) ? (
+                            <span>{event.title}</span>
+                          ) : null}
                           <span>
                             {event.startsOn} → {event.endsOn}
                           </span>
