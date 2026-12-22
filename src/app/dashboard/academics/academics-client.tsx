@@ -245,6 +245,7 @@ function AcademicYearsTab({
   const [notice, setNotice] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [showTermForm, setShowTermForm] = useState(false);
+  const [showEventForm, setShowEventForm] = useState(false);
   const [confirmClose, setConfirmClose] = useState<{
     kind: "year" | "term";
     id: string;
@@ -559,6 +560,7 @@ function AcademicYearsTab({
     setEventDescription("");
     setEventStart("");
     setEventEnd("");
+    setShowEventForm(false);
     await refreshEvents();
   }
 
@@ -671,18 +673,25 @@ function AcademicYearsTab({
       {canManage ? (
         <Card>
           <CardHeader
-            title="Create academic year"
-            description="Set the opening and closing dates for the academic year, then add terms below. The year's label is derived from its dates."
+            title="Academic year"
+            description={
+              activeYears.length > 0
+                ? `This school already has ${activeYears.length} open academic year${activeYears.length === 1 ? "" : "s"}. Add another only when a new academic year begins.`
+                : "Set the opening and closing dates for the academic year, then add terms below. The year's label is derived from its dates."
+            }
+            actions={
+              <Button
+                type="button"
+                size="sm"
+                variant={showYearForm ? "ghost" : "primary"}
+                onClick={() => setShowYearForm((value) => !value)}
+              >
+                {activeYears.length > 0 ? "Add" : "Create"}
+              </Button>
+            }
           />
-          <CardBody className="stack stack--sm">
-            {activeYears.length > 0 ? (
-              <p className="muted" style={{ margin: 0 }}>
-                This school already has {activeYears.length} open academic
-                year{activeYears.length === 1 ? "" : "s"}. Create another only
-                when a new academic year begins.
-              </p>
-            ) : null}
-            {showYearForm ? (
+          {showYearForm ? (
+            <CardBody>
               <form
                 className="inline-form"
                 onSubmit={handleCreateYear}
@@ -703,7 +712,7 @@ function AcademicYearsTab({
                   required
                 />
                 <Button type="submit" loading={creatingYear}>
-                  Create academic year
+                  Create
                 </Button>
                 <Button
                   type="button"
@@ -713,22 +722,26 @@ function AcademicYearsTab({
                   Cancel
                 </Button>
               </form>
-            ) : (
-              <div>
-                <Button type="button" onClick={() => setShowYearForm(true)}>
-                  Create academic year
-                </Button>
-              </div>
-            )}
-          </CardBody>
+            </CardBody>
+          ) : null}
         </Card>
       ) : null}
 
       {canManage ? (
         <Card id="add-term">
           <CardHeader
-            title="Add academic term"
+            title="Academic term"
             description="Select the academic year and term. Exams stay inside the term; vacation begins on the closing day or the day after."
+            actions={
+              <Button
+                type="button"
+                size="sm"
+                variant={showTermForm ? "ghost" : "primary"}
+                onClick={() => setShowTermForm((value) => !value)}
+              >
+                Add
+              </Button>
+            }
           />
           <CardBody className="stack stack--sm">
             {showTermForm ? (
@@ -818,13 +831,7 @@ function AcademicYearsTab({
                 Cancel
               </Button>
             </form>
-            ) : (
-              <div>
-                <Button type="button" onClick={() => setShowTermForm(true)}>
-                  Add academic term
-                </Button>
-              </div>
-            )}
+            ) : null}
           </CardBody>
         </Card>
       ) : null}
@@ -1149,9 +1156,19 @@ function AcademicYearsTab({
             <CardHeader
               title="School events and holidays"
               description="Schedule holidays, midterms, and school events. Holidays and midterms close attendance for every class."
+              actions={
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={showEventForm ? "ghost" : "primary"}
+                  onClick={() => setShowEventForm((value) => !value)}
+                >
+                  Add Event
+                </Button>
+              }
             />
             <CardBody className="stack stack--sm">
-              {canManage ? (
+              {canManage && showEventForm ? (
                 <form
                   className="inline-form"
                   onSubmit={handleCreateEvent}
@@ -1199,6 +1216,13 @@ function AcademicYearsTab({
                   />
                   <Button type="submit" loading={creatingEvent}>
                     Add event
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setShowEventForm(false)}
+                  >
+                    Cancel
                   </Button>
                 </form>
               ) : null}
