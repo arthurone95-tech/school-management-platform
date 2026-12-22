@@ -7,6 +7,10 @@ export const metadata: Metadata = {
   title: "School overview | School Management Platform",
 };
 
+// The session-dependent part streams behind Suspense below. Opt this segment
+// out of instant-navigation validation, which cannot observe a dropped segment.
+export const instant = false;
+
 /**
  * Staff dashboard shell (D-024 Phase 2 slice).
  *
