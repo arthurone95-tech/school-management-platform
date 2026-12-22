@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 
 import { Alert } from "@/components/ui/alert";
 import { StatusPage } from "@/components/ui/status-page";
@@ -25,6 +26,9 @@ export const instant = false;
  * page gate is convenience, not the authorization boundary.
  */
 export default async function OwnerPage() {
+  // Render at request time: the Supabase session handling reads the clock,
+  // which Cache Components must not evaluate during prerendering.
+  await connection();
   const supabase = await createSupabaseServerClient();
   const access = await resolveOwnerAccess(supabase);
 
