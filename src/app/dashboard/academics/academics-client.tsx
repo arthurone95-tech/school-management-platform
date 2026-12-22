@@ -4,9 +4,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
+import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Modal } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { SelectField, TextField } from "@/components/ui/form";
 
@@ -240,7 +243,13 @@ function AcademicYearsTab({
   const [years, setYears] = useState<AcademicYear[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [showHistory, setShowHistory] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [showTermForm, setShowTermForm] = useState(false);
+  const [confirmClose, setConfirmClose] = useState<{
+    kind: "year" | "term";
+    id: string;
+    name: string;
+  } | null>(null);
 
   const [showYearForm, setShowYearForm] = useState(false);
   const [yearStart, setYearStart] = useState("");
@@ -468,6 +477,7 @@ function AcademicYearsTab({
     setTermVacationEnd("");
     setTermExamStart("");
     setTermExamEnd("");
+    setShowTermForm(false);
     await refreshYears();
   }
 
@@ -545,7 +555,7 @@ function AcademicYearsTab({
       setError(result.message);
       return;
     }
-    setNotice("Activity added to the academic calendar.");
+    setNotice("Activity added to the school events and holidays calendar.");
     setEventTitle("");
     setEventDescription("");
     setEventStart("");
@@ -581,7 +591,78 @@ function AcademicYearsTab({
   }
 
   const activeYears = (years ?? []).filter((year) => year.status !== "CLOSED");
-  const closedYears = (years ?? []).filter((year) => year.status === "CLOSED");
+  // The activation card shows exactly one year: the active one, else the first
+  // open one. Everything else lives in the read-only history modal.
+  const currentYear =
+    activeYears.find((year) => year.status === "ACTIVE") ?? activeYears[0] ?? null;
+  const currentTerms = [...(currentYear?.terms ?? [])]
+    .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
+    .slice(0, 3);
+  const historyYears = (years ?? []).filter((year) => year.id !== currentYear?.id);
+
+  function statusClass(status: string | null | undefined): string {
+    return status === "ACTIVE" ? "badge badge--accepted" : "badge";
+  }
+
+  function yearActions(year: AcademicYear): ActionMenuItem[] {
+    const items: ActionMenuItem[] = [
+      { label: "Edit details", onSelect: () => startEditYear(year) },
+    ];
+    if (year.status === "ACTIVE") {
+      items.push({
+        label: "Deactivate",
+        onSelect: () => void setYearStatus(year.id, "UPCOMING"),
+      });
+    } else {
+      items.push({
+        label: "Activate",
+        onSelect: () => void setYearStatus(year.id, "ACTIVE"),
+      });
+    }
+    items.push({
+      label: "Close year",
+      tone: "danger",
+      onSelect: () =>
+        setConfirmClose({ kind: "year", id: year.id, name: year.name }),
+    });
+    return items;
+  }
+
+  function termActions(term: TermSummary): ActionMenuItem[] {
+    const items: ActionMenuItem[] = [
+      { label: "Edit details", onSelect: () => startEditTerm(term) },
+    ];
+    if (term.status === "ACTIVE") {
+      items.push({
+        label: "Deactivate",
+        onSelect: () => void setTermStatus(term.id, "UPCOMING"),
+      });
+    } else {
+      items.push({
+        label: "Activate",
+        onSelect: () => void setTermStatus(term.id, "ACTIVE"),
+      });
+    }
+    if (term.status !== "CLOSED") {
+      items.push({
+        label: "Close term",
+        tone: "danger",
+        onSelect: () =>
+          setConfirmClose({ kind: "term", id: term.id, name: term.name }),
+      });
+    }
+    return items;
+  }
+
+  async function handleConfirmClose() {
+    if (!confirmClose) return;
+    if (confirmClose.kind === "year") {
+      await setYearStatus(confirmClose.id, "CLOSED");
+    } else {
+      await setTermStatus(confirmClose.id, "CLOSED");
+    }
+    setConfirmClose(null);
+  }
 
   return (
     <div className="stack">
@@ -650,7 +731,8 @@ function AcademicYearsTab({
             title="Add academic term"
             description="Select the academic year and term. Exams stay inside the term; vacation begins on the closing day or the day after."
           />
-          <CardBody>
+          <CardBody className="stack stack--sm">
+            {showTermForm ? (
             <form
               className="inline-form"
               onSubmit={handleCreateTerm}
@@ -729,7 +811,21 @@ function AcademicYearsTab({
               >
                 Add term
               </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setShowTermForm(false)}
+              >
+                Cancel
+              </Button>
             </form>
+            ) : (
+              <div>
+                <Button type="button" onClick={() => setShowTermForm(true)}>
+                  Add academic term
+                </Button>
+              </div>
+            )}
           </CardBody>
         </Card>
       ) : null}
@@ -739,28 +835,19 @@ function AcademicYearsTab({
           <Card>
             <CardHeader
               title="Academic years and terms"
-              description="Activate the current academic year and term so attendance and school calendars use them."
-            />
-            <CardBody>
-              <form
-                className="inline-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setShowHistory((prev) => !prev);
-                }}
-              >
+              description="Activate the current academic year and term so attendance and school calendars use them. Only the current year and its three terms are shown here; older ones are in History."
+              actions={
                 <Button
                   type="button"
                   size="sm"
                   variant="secondary"
-                  onClick={() => setShowHistory((prev) => !prev)}
+                  onClick={() => setHistoryOpen(true)}
                 >
-                  {showHistory
-                    ? "Hide history"
-                    : `Show history (${closedYears.length})`}
+                  History ({historyYears.length})
                 </Button>
-              </form>
-              <CardBody className="stack">
+              }
+            />
+            <CardBody className="stack">
                 {years === null ? (
                   <p className="muted" role="status">
                     Loading…
@@ -772,7 +859,7 @@ function AcademicYearsTab({
                   />
                 ) : (
                   <ul className="record-list">
-                    {activeYears.map((year) => (
+                    {(currentYear ? [currentYear] : []).map((year) => (
                       <li className="record" key={year.id}>
                         <div className="record__main">
                           {editingYearId === year.id ? (
@@ -831,7 +918,7 @@ function AcademicYearsTab({
 
                           {year.terms.length > 0 ? (
                             <ul className="record-list list--spaced">
-                              {year.terms.map((term) => (
+                              {currentTerms.map((term) => (
                                 <li className="record" key={term.id}>
                                   <div className="record__main">
                                     {editingTermId === term.id ? (
@@ -962,64 +1049,10 @@ function AcademicYearsTab({
                                   </div>
                                   {canManage && editingTermId !== term.id ? (
                                     <div className="record__actions">
-                                      <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        onClick={() => startEditTerm(term)}
-                                      >
-                                        Edit
-                                      </Button>
-                                      {term.status === "ACTIVE" ? (
-                                        <Button
-                                          size="sm"
-                                          variant="secondary"
-                                          loading={
-                                            busyKey ===
-                                            `term-upcoming-${term.id}`
-                                          }
-                                          onClick={() =>
-                                            void setTermStatus(
-                                              term.id,
-                                              "UPCOMING",
-                                            )
-                                          }
-                                        >
-                                          Deactivate
-                                        </Button>
-                                      ) : (
-                                        <Button
-                                          size="sm"
-                                          variant="secondary"
-                                          loading={
-                                            busyKey === `term-active-${term.id}`
-                                          }
-                                          onClick={() =>
-                                            void setTermStatus(
-                                              term.id,
-                                              "ACTIVE",
-                                            )
-                                          }
-                                        >
-                                          Activate
-                                        </Button>
-                                      )}
-                                      {term.status !== "CLOSED" ? (
-                                        <Button
-                                          size="sm"
-                                          variant="ghost"
-                                          loading={
-                                            busyKey === `term-closed-${term.id}`
-                                          }
-                                          onClick={() =>
-                                            void setTermStatus(
-                                              term.id,
-                                              "CLOSED",
-                                            )
-                                          }
-                                        >
-                                          Close
-                                        </Button>
-                                      ) : null}
+                                      <ActionMenu
+                                        label={`Actions for ${term.name}`}
+                                        items={termActions(term)}
+                                      />
                                     </div>
                                   ) : null}
                                 </li>
@@ -1033,48 +1066,10 @@ function AcademicYearsTab({
                         </div>
                         {canManage && editingYearId !== year.id ? (
                           <div className="record__actions">
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => startEditYear(year)}
-                            >
-                              Edit
-                            </Button>
-                            {year.status === "ACTIVE" ? (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                loading={busyKey === `year-upcoming-${year.id}`}
-                                onClick={() =>
-                                  void setYearStatus(year.id, "UPCOMING")
-                                }
-                              >
-                                Deactivate
-                              </Button>
-                            ) : (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                loading={busyKey === `year-active-${year.id}`}
-                                onClick={() =>
-                                  void setYearStatus(year.id, "ACTIVE")
-                                }
-                              >
-                                Activate
-                              </Button>
-                            )}
-                            {year.status !== "CLOSED" ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                loading={busyKey === `year-closed-${year.id}`}
-                                onClick={() =>
-                                  void setYearStatus(year.id, "CLOSED")
-                                }
-                              >
-                                Close
-                              </Button>
-                            ) : null}
+                            <ActionMenu
+                              label={`Actions for ${year.name}`}
+                              items={yearActions(year)}
+                            />
                           </div>
                         ) : null}
                       </li>
@@ -1082,26 +1077,49 @@ function AcademicYearsTab({
                   </ul>
                 )}
 
-                {showHistory ? (
-                  <div className="stack stack--sm">
-                    <h3 style={{ margin: 0, fontSize: "1rem" }}>
-                      Closed Academic Years History
-                    </h3>
-                    {closedYears.length === 0 ? (
-                      <p className="muted">
-                        No closed academic years in history.
-                      </p>
+              </CardBody>
+          </Card>
+
+          <Modal
+            open={historyOpen}
+            onClose={() => setHistoryOpen(false)}
+            title="Academic history"
+            description="Past academic years and terms. This view is read-only."
+            size="lg"
+          >
+            {historyYears.length === 0 ? (
+              <p className="muted">No past academic years yet.</p>
+            ) : (
+              <div className="stack">
+                {historyYears.map((year) => (
+                  <div key={year.id} className="stack stack--sm">
+                    <div
+                      className="cluster"
+                      style={{ justifyContent: "space-between" }}
+                    >
+                      <strong>{year.name}</strong>
+                      <span className={statusClass(year.status)}>
+                        {year.status ?? "UPCOMING"}
+                      </span>
+                    </div>
+                    <p className="record__meta" style={{ margin: 0 }}>
+                      {year.startsOn} → {year.endsOn}
+                    </p>
+                    {year.terms.length === 0 ? (
+                      <p className="muted">No terms recorded.</p>
                     ) : (
                       <ul className="record-list">
-                        {closedYears.map((year) => (
-                          <li className="record" key={year.id}>
+                        {year.terms.map((term) => (
+                          <li className="record" key={term.id}>
                             <div className="record__main">
-                              <p className="record__title">{year.name}</p>
+                              <p className="record__title">{term.name}</p>
                               <p className="record__meta">
                                 <span>
-                                  {year.startsOn} → {year.endsOn}
+                                  {term.startsOn} → {term.endsOn}
                                 </span>
-                                <span className="badge">Closed</span>
+                                <span className={statusClass(term.status)}>
+                                  {term.status}
+                                </span>
                               </p>
                             </div>
                           </li>
@@ -1109,14 +1127,28 @@ function AcademicYearsTab({
                       </ul>
                     )}
                   </div>
-                ) : null}
-              </CardBody>
-            </CardBody>
-          </Card>
+                ))}
+              </div>
+            )}
+          </Modal>
+
+          <ConfirmDialog
+            open={confirmClose !== null}
+            title={
+              confirmClose?.kind === "year"
+                ? "Close this academic year?"
+                : "Close this term?"
+            }
+            message={`${confirmClose?.name ?? "This item"} will be marked CLOSED and moved to History. It stays readable but cannot be re-activated from this page.`}
+            confirmLabel="Close"
+            loading={busyKey !== null}
+            onCancel={() => setConfirmClose(null)}
+            onConfirm={() => void handleConfirmClose()}
+          />
 
           <Card>
             <CardHeader
-              title="Academic calendar"
+              title="School events and holidays"
               description="Schedule holidays, midterms, and school events. Holidays and midterms close attendance for every class."
             />
             <CardBody className="stack stack--sm">
@@ -1186,7 +1218,7 @@ function AcademicYearsTab({
               ) : events.length === 0 ? (
                 <EmptyState
                   title="No activities scheduled"
-                  description="Add a date to the academic calendar when one is confirmed."
+                  description="Add a date to the school events and holidays calendar when one is confirmed."
                 />
               ) : (
                 <ul className="record-list">
