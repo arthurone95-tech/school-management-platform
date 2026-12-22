@@ -20,7 +20,7 @@ export default function SignInPage() {
   return (
     <AuthShell
       title="Staff sign-in"
-      description="Sign in with the email address your school administrator invited you with, and the password you chose."
+      description="Sign in with the email address your invitation was sent to, and the password you chose. School owners, administrators and teachers all use this page."
       nav={<AuthSwitch active="staff" />}
     >
       <SignInForm />
