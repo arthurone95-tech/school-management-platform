@@ -26,7 +26,7 @@ export default function PrivacyPage() {
       <div className="dashboard-shell stack policy">
         <PageHeader title="Privacy and terms" description="How this platform handles school, staff and learner information." />
         <PolicySection title="Summary">
-          <p>This is a short in-app summary. The full public notices are on the <Link className="link" href="/privacy">Privacy notice</Link> and <Link className="link" href="/terms">Terms of use</Link> pages.</p>
+          <p>This is a short in-app summary. The full public notices are on the <Link className="link" href="/privacy" target="_blank" rel="noreferrer">Privacy notice</Link> and <Link className="link" href="/terms" target="_blank" rel="noreferrer">Terms of use</Link> pages (they open in a new tab so this page stays open).</p>
           <p>Each school controls the records it keeps. The platform processes data for the school and enforces school-by-school access on the server and in the database. Learner and guardian information is confidential and must not be included in technical support reports.</p>
         </PolicySection>
         <PolicySection title="Data and privacy tools">

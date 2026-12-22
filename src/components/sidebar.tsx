@@ -12,7 +12,6 @@ import {
   CalendarRange,
   ClipboardList,
   CreditCard,
-  FileText,
   GraduationCap,
   History,
   LayoutDashboard,
@@ -203,12 +202,6 @@ export function Sidebar(props: SidebarProps) {
       href: "/dashboard/privacy",
       label: "Privacy & Terms",
       icon: ShieldCheck,
-      show: true,
-    },
-    {
-      href: "/terms",
-      label: "Terms of use",
-      icon: FileText,
       show: true,
     },
     {
