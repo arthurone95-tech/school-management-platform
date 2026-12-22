@@ -411,6 +411,8 @@ export function parseLearnerGenderFilter(
 
 export interface ClassCreateInput {
   readonly name: string;
+  /** Optional existing class whose subjects are copied to the new one. */
+  readonly copyFromClassId?: string;
 }
 
 export interface ClassUpdateInput {
@@ -464,7 +466,19 @@ export function parseClassCreateInput(
   if (!name.ok) {
     return name;
   }
-  return { ok: true, value: { name: name.value } };
+  const rawCopy = readString(body, "copyFromClassId");
+  let copyFromClassId: string | undefined;
+  if (rawCopy !== null && rawCopy.trim().length > 0) {
+    const trimmed = rawCopy.trim();
+    if (!UUID_PATTERN.test(trimmed)) {
+      return { ok: false, message: "Choose a valid class to copy from." };
+    }
+    copyFromClassId = trimmed;
+  }
+  return {
+    ok: true,
+    value: { name: name.value, ...(copyFromClassId ? { copyFromClassId } : {}) },
+  };
 }
 
 /**

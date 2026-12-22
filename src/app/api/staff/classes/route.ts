@@ -64,10 +64,18 @@ export async function POST(request: Request): Promise<NextResponse> {
     supabase,
     schoolId: access.schoolId,
     name: parsed.value.name,
+    ...(parsed.value.copyFromClassId
+      ? { copyFromClassId: parsed.value.copyFromClassId }
+      : {}),
   });
 
   if (!result.ok) {
-    const status = result.reason === "duplicate" ? 409 : 500;
+    const status =
+      result.reason === "duplicate"
+        ? 409
+        : result.reason === "not_found"
+          ? 404
+          : 500;
     return json({ ok: false, error: result.message }, status);
   }
 

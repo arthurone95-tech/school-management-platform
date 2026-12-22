@@ -705,7 +705,7 @@ export type ClassWriteResult =
   | { readonly ok: true; readonly klass: ClassSummary }
   | {
       readonly ok: false;
-      readonly reason: "duplicate" | "other";
+      readonly reason: "duplicate" | "not_found" | "other";
       readonly message: string;
     };
 
@@ -814,8 +814,31 @@ export async function createClass(params: {
   readonly supabase: ServerClient;
   readonly schoolId: string;
   readonly name: string;
+  /** Existing class whose level order and subject links are copied. */
+  readonly copyFromClassId?: string;
 }): Promise<ClassWriteResult> {
-  const { supabase, schoolId, name } = params;
+  const { supabase, schoolId, name, copyFromClassId } = params;
+
+  let source: { id: string; sort_order: number | null } | null = null;
+  if (copyFromClassId) {
+    const { data, error } = await supabase
+      .from("classes")
+      .select("id, sort_order")
+      .eq("id", copyFromClassId)
+      .eq("school_id", schoolId)
+      .maybeSingle<{ id: string; sort_order: number | null }>();
+    if (error) {
+      return { ok: false, reason: "other", message: CLASS_WRITE_FAILED_MESSAGE };
+    }
+    if (!data) {
+      return {
+        ok: false,
+        reason: "not_found",
+        message: "The class to copy from does not exist in your school.",
+      };
+    }
+    source = data;
+  }
 
   const taken = await isClassNameTaken(supabase, schoolId, name);
   if (taken === null) {
@@ -831,7 +854,11 @@ export async function createClass(params: {
 
   const { data, error } = await supabase
     .from("classes")
-    .insert({ school_id: schoolId, name })
+    .insert({
+      school_id: schoolId,
+      name,
+      ...(source ? { sort_order: source.sort_order } : {}),
+    })
     .select("id, name, is_active, ges_level")
     .single<RawClass>();
 
@@ -847,6 +874,36 @@ export async function createClass(params: {
       };
     }
     return { ok: false, reason: "other", message: CLASS_WRITE_FAILED_MESSAGE };
+  }
+
+  if (source) {
+    // Same level order and offered subjects as the class it was copied from.
+    const { data: links, error: linksError } = await supabase
+      .from("class_subjects")
+      .select("subject_id, is_compulsory")
+      .eq("class_id", source.id)
+      .eq("school_id", schoolId);
+    if (linksError) {
+      return { ok: false, reason: "other", message: CLASS_WRITE_FAILED_MESSAGE };
+    }
+    if (links && links.length > 0) {
+      const { error: copyError } = await supabase.from("class_subjects").insert(
+        links.map((link) => ({
+          school_id: schoolId,
+          class_id: data.id,
+          subject_id: link.subject_id as string,
+          is_compulsory: link.is_compulsory as boolean,
+        })),
+      );
+      if (copyError) {
+        return {
+          ok: false,
+          reason: "other",
+          message:
+            "The class was created, but its subjects could not be copied. Edit the class to add them.",
+        };
+      }
+    }
   }
 
   return { ok: true, klass: toClassSummary(data) };

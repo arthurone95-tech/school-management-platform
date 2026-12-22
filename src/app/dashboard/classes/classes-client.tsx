@@ -8,7 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { TextField } from "@/components/ui/form";
+import { SelectField, TextField } from "@/components/ui/form";
 import { formatDateTime } from "@/lib/domain/display";
 import {
   parseClassCreateInput,
@@ -169,6 +169,7 @@ export function ClassesClient({
   const [reloadKey, setReloadKey] = useState(0);
 
   const [newName, setNewName] = useState("");
+  const [copyFromClassId, setCopyFromClassId] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -226,7 +227,10 @@ export function ClassesClient({
       const response = await fetch("/api/staff/classes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed.value),
+        body: JSON.stringify({
+          ...parsed.value,
+          ...(copyFromClassId ? { copyFromClassId } : {}),
+        }),
       });
       const payload = (await response.json().catch(() => ({}))) as {
         readonly ok?: boolean;
@@ -240,6 +244,7 @@ export function ClassesClient({
       }
 
       setNewName("");
+      setCopyFromClassId("");
       setNotice(`Created ${payload.klass.name}.`);
       reloadList();
     } catch {
@@ -407,6 +412,24 @@ export function ClassesClient({
                       required
                       value={newName}
                       onChange={(event) => setNewName(event.target.value)}
+                    />
+                    <SelectField
+                      label="Copy from (optional)"
+                      name="copyFromClassId"
+                      value={copyFromClassId}
+                      onChange={(event) => setCopyFromClassId(event.target.value)}
+                      hint="Copies the level's class subjects to a parallel class, e.g. Basic 4B."
+                      options={[
+                        { value: "", label: "Do not copy" },
+                        ...(listState.kind === "ready"
+                          ? listState.classes
+                              .filter((klass) => klass.isActive)
+                              .map((klass) => ({
+                                value: klass.id,
+                                label: klass.name,
+                              }))
+                          : []),
+                      ]}
                     />
                     <Button type="submit" loading={creating}>
                       {creating ? "Creating…" : "Create class"}

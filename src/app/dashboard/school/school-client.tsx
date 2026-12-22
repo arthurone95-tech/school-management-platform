@@ -13,7 +13,6 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { parseSchoolProfileUpdateInput } from "@/lib/administration/requests";
 import type { SchoolProfile } from "@/lib/administration/types";
 import type { ClassSummary } from "@/lib/enrolment/types";
-import { roleLabel } from "@/lib/staff/roles";
 import { AssessmentModeToggle } from "./assessment-mode-toggle";
 import { DataPrivacyCard } from "./data-privacy-card";
 import { HeadmasterSignoffSettings } from "./headmaster-signoff-settings";
@@ -77,7 +76,6 @@ async function getJson<T>(
 }
 
 export function SchoolClient({
-  role,
   canManageSchool,
   canManageSubjects,
   canManageGrading,
@@ -574,18 +572,6 @@ export function SchoolClient({
       ) : null}
 
       {canManageSchool || canManageOwnership ? <DataPrivacyCard /> : null}
-
-      <Card>
-        <CardHeader
-          title="Roles and permissions"
-          description="Authority comes from the permission catalogue, not from a role name. The configuration is fixed in this release; the Staff page shows the resulting access rights for your account."
-        />
-        <CardBody>
-          <p className="record__meta">
-            Your role: <strong>{roleLabel(role)}</strong>
-          </p>
-        </CardBody>
-      </Card>
 
       <div id="assessment-grading">
         <AssessmentModeToggle

@@ -715,6 +715,61 @@ export async function updateTerm(input: {
         message: "The term could not be updated.",
       };
     }
+
+    // Activating a term also orders its siblings: everything earlier is
+    // closed, everything later is upcoming. Exactly one term is current.
+    const { data: siblings, error: siblingsError } = await supabase
+      .from("terms")
+      .select("id, starts_on")
+      .eq("school_id", schoolId)
+      .eq("academic_year_id", current.academic_year_id as string)
+      .neq("id", termId);
+    if (siblingsError) {
+      return {
+        ok: false,
+        reason: "other",
+        message: "The term could not be updated.",
+      };
+    }
+
+    const currentStart = current.starts_on as string;
+    const earlier = (siblings ?? [])
+      .filter((row) => (row.starts_on as string) < currentStart)
+      .map((row) => row.id as string);
+    const later = (siblings ?? [])
+      .filter((row) => (row.starts_on as string) > currentStart)
+      .map((row) => row.id as string);
+
+    if (earlier.length > 0) {
+      const { error } = await supabase
+        .from("terms")
+        .update({ status: "CLOSED", is_current: false })
+        .eq("school_id", schoolId)
+        .in("id", earlier);
+      if (error) {
+        return {
+          ok: false,
+          reason: "other",
+          message: "The term could not be updated.",
+        };
+      }
+    }
+    if (later.length > 0) {
+      // A deliberately closed term is not silently reopened.
+      const { error } = await supabase
+        .from("terms")
+        .update({ status: "UPCOMING", is_current: false })
+        .eq("school_id", schoolId)
+        .neq("status", "CLOSED")
+        .in("id", later);
+      if (error) {
+        return {
+          ok: false,
+          reason: "other",
+          message: "The term could not be updated.",
+        };
+      }
+    }
   }
 
   const patch: Record<string, unknown> = {};

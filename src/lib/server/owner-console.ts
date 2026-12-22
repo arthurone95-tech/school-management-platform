@@ -5,6 +5,24 @@ import { generateSchoolCode } from "@/lib/server/school-code";
 
 type AdminClient = ReturnType<typeof createSupabaseAdminClient>;
 
+/** GES standard classes, kept in step with migration 20261129000004. */
+const GES_STANDARD_CLASSES = [
+  { name: "Creche", level: "creche", sortOrder: 1 },
+  { name: "Nursery 1", level: "nursery1", sortOrder: 2 },
+  { name: "Nursery 2", level: "nursery2", sortOrder: 3 },
+  { name: "Kindergarten 1", level: "kg1", sortOrder: 4 },
+  { name: "Kindergarten 2", level: "kg2", sortOrder: 5 },
+  { name: "Basic 1", level: "basic1", sortOrder: 6 },
+  { name: "Basic 2", level: "basic2", sortOrder: 7 },
+  { name: "Basic 3", level: "basic3", sortOrder: 8 },
+  { name: "Basic 4", level: "basic4", sortOrder: 9 },
+  { name: "Basic 5", level: "basic5", sortOrder: 10 },
+  { name: "Basic 6", level: "basic6", sortOrder: 11 },
+  { name: "JHS 1", level: "jhs1", sortOrder: 12 },
+  { name: "JHS 2", level: "jhs2", sortOrder: 13 },
+  { name: "JHS 3", level: "jhs3", sortOrder: 14 },
+] as const;
+
 export type SubscriptionStatus = "active" | "grace" | "expired" | "suspended" | "cancelled";
 
 export interface OwnerSchoolRow {
@@ -214,6 +232,7 @@ export async function createSchoolWithOwnerInvite(
   let createdOwnerUserId: string | null = null;
 
   const rollback = async () => {
+    await admin.from("classes").delete().eq("school_id", school.id);
     await admin.from("school_licences").delete().eq("school_id", school.id);
     await admin.from("school_members").delete().eq("school_id", school.id);
     await admin.from("schools").delete().eq("id", school.id);
@@ -221,6 +240,22 @@ export async function createSchoolWithOwnerInvite(
       await admin.auth.admin.deleteUser(createdOwnerUserId);
     }
   };
+
+  // A new school starts with the full GES class structure (Creche to JHS 3) so
+  // staff and learners can be assigned immediately.
+  const { error: classesError } = await admin.from("classes").insert(
+    GES_STANDARD_CLASSES.map((klass) => ({
+      school_id: school.id,
+      name: klass.name,
+      ges_level: klass.level,
+      sort_order: klass.sortOrder,
+      is_active: true,
+    })),
+  );
+  if (classesError) {
+    await rollback();
+    return { ok: false, message: "The school classes could not be created.", status: 500 };
+  }
 
   const { error: licenceError } = await admin.from("school_licences").insert({
     school_id: school.id,
