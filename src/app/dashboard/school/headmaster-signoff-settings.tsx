@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { TextField } from "@/components/ui/form";
 import type { SchoolProfile, SignOffMode } from "@/lib/administration/types";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -258,27 +259,23 @@ export function HeadmasterSignoffSettings({
           ))}
         </div>
 
-        <div className="cluster cluster--wide">
-          <label className="stack stack--sm" style={{ flex: "1 1 220px" }}>
-            <span>Signatory name</span>
-            <input
-              className="input"
-              value={signatoryName}
-              onChange={(event) => setSignatoryName(event.target.value)}
-              maxLength={120}
-              placeholder="e.g. Ama Mensah"
-            />
-          </label>
-          <label className="stack stack--sm" style={{ flex: "1 1 180px" }}>
-            <span>Signatory title</span>
-            <input
-              className="input"
-              value={signatoryTitle}
-              onChange={(event) => setSignatoryTitle(event.target.value)}
-              maxLength={80}
-              placeholder="e.g. Headteacher"
-            />
-          </label>
+        <div className="form-grid">
+          <TextField
+            label="Signatory name"
+            name="signatoryName"
+            value={signatoryName}
+            onChange={(event) => setSignatoryName(event.target.value)}
+            maxLength={120}
+            placeholder="e.g. Ama Mensah"
+          />
+          <TextField
+            label="Signatory title"
+            name="signatoryTitle"
+            value={signatoryTitle}
+            onChange={(event) => setSignatoryTitle(event.target.value)}
+            maxLength={80}
+            placeholder="e.g. Headteacher"
+          />
         </div>
 
         {mode === "draw" ? <DrawingPad onSave={uploadSignature} /> : null}
