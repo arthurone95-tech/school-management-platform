@@ -66,6 +66,7 @@ export interface StaffInvitationView {
   readonly role: string;
   readonly expiresAt: string;
   readonly schoolName: string | null;
+  readonly invitedByUserId: string | null;
 }
 
 export type StaffInvitationAcceptance =
@@ -86,6 +87,7 @@ interface InvitationRow {
   expires_at: string;
   accepted_at: string | null;
   revoked_at: string | null;
+  invited_by: string | null;
 }
 
 interface MembershipRow {
@@ -303,7 +305,7 @@ export async function previewStaffInvitation(
   const nowIso = new Date().toISOString();
   const { data, error } = await client
     .from("staff_invitations")
-    .select("id, school_id, email, role, expires_at, accepted_at, revoked_at")
+    .select("id, school_id, email, role, expires_at, accepted_at, revoked_at, invited_by")
     .eq("credential_hash", hashCredential(token))
     .gt("expires_at", nowIso)
     .is("accepted_at", null)
@@ -325,6 +327,7 @@ export async function previewStaffInvitation(
     role: data.role,
     expiresAt: data.expires_at,
     schoolName: school?.name ?? null,
+    invitedByUserId: data.invited_by ?? null,
   };
 }
 

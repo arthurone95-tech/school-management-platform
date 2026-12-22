@@ -7,22 +7,16 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PasswordField } from "@/components/ui/form";
 import { passwordRequirementText } from "@/lib/auth/password-policy";
+import { site } from "@/config/site";
 import { parseInvitationTokenFragment } from "@/lib/staff/invitations";
+import { roleLabel } from "@/lib/staff/roles";
 
 interface InvitationPreview {
   readonly email: string;
   readonly role: string;
   readonly expiresAt: string;
   readonly schoolName: string | null;
-}
-
-const ROLE_LABELS: Record<string, string> = {
-  school_administrator: "School administrator",
-  teacher: "Teacher",
-};
-
-function roleLabel(role: string): string {
-  return ROLE_LABELS[role] ?? role;
+  readonly inviterIsPlatformOwner: boolean;
 }
 
 /** The URL fragment as an external store, so it is read without an effect. */
@@ -97,6 +91,7 @@ export function JoinForm() {
               typeof payload.schoolName === "string"
                 ? payload.schoolName
                 : null,
+            inviterIsPlatformOwner: payload.inviterIsPlatformOwner === true,
           });
           return;
         }
@@ -205,14 +200,28 @@ export function JoinForm() {
   return (
     <form className="stack stack--sm" onSubmit={onSubmit} noValidate>
       <p>
-        {preview.schoolName ? (
+        {preview.inviterIsPlatformOwner ? (
+          <>
+            <strong>{site.productName}</strong> has invited you
+            {preview.schoolName ? (
+              <>
+                {" "}
+                to join <strong>{preview.schoolName}</strong>
+              </>
+            ) : null}{" "}
+            as <strong>{roleLabel(preview.role)}</strong>.
+          </>
+        ) : preview.schoolName ? (
           <>
             <strong>{preview.schoolName}</strong> has invited you to join as{" "}
+            <strong>{roleLabel(preview.role)}</strong>.
           </>
         ) : (
-          <>You have been invited to join as </>
+          <>
+            You have been invited to join as{" "}
+            <strong>{roleLabel(preview.role)}</strong>.
+          </>
         )}
-        <strong>{roleLabel(preview.role)}</strong>.
       </p>
 
       <p className="muted">

@@ -19,6 +19,18 @@ function configuredOwnerIds(): Set<string> {
   return new Set(raw.split(",").map((v) => v.trim()).filter(Boolean));
 }
 
+/**
+ * Whether a user id is on the platform-owner allow-list.
+ *
+ * This is a display/classification helper only (for example, to word an
+ * invitation). It performs no session or MFA check and must never be used to
+ * authorize an operation; use {@link resolveOwnerAccess} for that.
+ */
+export function isPlatformOwnerId(userId: string | null | undefined): boolean {
+  if (!userId) return false;
+  return configuredOwnerIds().has(userId);
+}
+
 function isConfiguredOwner(userId: string): boolean {
   const ids = configuredOwnerIds();
   // Fail closed when no owner identity is configured.

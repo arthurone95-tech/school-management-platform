@@ -12,6 +12,7 @@ import {
   parseStaffInvitationTokenInput,
 } from "@/lib/staff/requests";
 import { previewStaffInvitation } from "@/lib/server/staff-invitations";
+import { isPlatformOwnerId } from "@/lib/server/owner-access";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -80,6 +81,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       role: view.role,
       expiresAt: view.expiresAt,
       schoolName: view.schoolName,
+      // Display hint only: the platform owner creates school-owner invitations.
+      inviterIsPlatformOwner: isPlatformOwnerId(view.invitedByUserId),
     },
     200,
   );
