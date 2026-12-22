@@ -16,7 +16,6 @@ import {
 
 const EMPTY = {
   schoolName: "",
-  schoolCode: "",
   ownerEmail: "",
   ownerFirstName: "",
   ownerLastName: "",
@@ -65,7 +64,7 @@ export default function OwnerCreateSchoolPage() {
         return;
       }
       setCreated({
-        schoolCode: data.schoolCode ?? form.schoolCode,
+        schoolCode: data.schoolCode ?? "",
         activationLink: data.activationLink ?? null,
       });
       setForm(EMPTY);
@@ -119,16 +118,6 @@ export default function OwnerCreateSchoolPage() {
                   required
                   value={form.schoolName}
                   onChange={(event) => set("schoolName", event.target.value)}
-                />
-                <TextField
-                  label="School code"
-                  name="schoolCode"
-                  required
-                  hint="4–10 characters: A–Z and 2–9, without I, O, 0, 1 or S."
-                  value={form.schoolCode}
-                  onChange={(event) =>
-                    set("schoolCode", event.target.value.toUpperCase())
-                  }
                 />
                 <TextField
                   label="Owner email"

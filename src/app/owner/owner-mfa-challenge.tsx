@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { TextField } from "@/components/ui/form";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { isNetworkError, NETWORK_ERROR_MESSAGE } from "@/lib/network";
 
 /**
  * Second-factor step for the owner console.
@@ -32,7 +33,9 @@ export function OwnerMfaChallenge() {
       const { data, error: listError } = await supabase.auth.mfa.listFactors();
       if (cancelled) return;
       if (listError) {
-        setError(listError.message);
+        setError(
+          isNetworkError(listError) ? NETWORK_ERROR_MESSAGE : listError.message,
+        );
         setLoading(false);
         return;
       }
@@ -69,7 +72,11 @@ export function OwnerMfaChallenge() {
     });
     if (verifyError) {
       setBusy(false);
-      setError(verifyError.message);
+      setError(
+        isNetworkError(verifyError)
+          ? NETWORK_ERROR_MESSAGE
+          : verifyError.message,
+      );
       return;
     }
     // The session cookie now carries AAL2; re-render the server gate.

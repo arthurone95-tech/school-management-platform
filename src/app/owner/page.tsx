@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { connection } from "next/server";
 
 import { Alert } from "@/components/ui/alert";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -14,9 +13,6 @@ export const metadata: Metadata = {
 };
 
 export default async function OwnerOverviewPage() {
-  // The overview reads live data, so it is rendered per request rather than
-  // prerendered (Cache Components requirement).
-  await connection();
   const admin = createSupabaseAdminClient();
   const schools = await listOwnerSchools(admin);
 

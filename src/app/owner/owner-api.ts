@@ -11,6 +11,8 @@ export interface OwnerSchool {
   readonly readOnly: boolean;
   readonly activeLearnerCount: number;
   readonly totalLearnerCount: number;
+  readonly primaryPhone: string | null;
+  readonly physicalAddress: string | null;
 }
 
 export type OwnerSchoolsResult =

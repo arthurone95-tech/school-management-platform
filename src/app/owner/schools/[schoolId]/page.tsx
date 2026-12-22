@@ -223,6 +223,10 @@ export default function OwnerSchoolDetailPage() {
 
             <div className="owner-detail-grid">
               <div className="owner-kv">
+                <p className="owner-kv__label">School code</p>
+                <p className="owner-kv__value">{school.code}</p>
+              </div>
+              <div className="owner-kv">
                 <p className="owner-kv__label">Plan</p>
                 <p className="owner-kv__value">{school.planName}</p>
               </div>
@@ -249,6 +253,18 @@ export default function OwnerSchoolDetailPage() {
               <div className="owner-kv">
                 <p className="owner-kv__label">Learner records</p>
                 <p className="owner-kv__value">{school.totalLearnerCount}</p>
+              </div>
+              <div className="owner-kv">
+                <p className="owner-kv__label">Phone</p>
+                <p className="owner-kv__value">
+                  {school.primaryPhone ?? "Not recorded"}
+                </p>
+              </div>
+              <div className="owner-kv">
+                <p className="owner-kv__label">Location</p>
+                <p className="owner-kv__value">
+                  {school.physicalAddress ?? "Not recorded"}
+                </p>
               </div>
               <div className="owner-kv">
                 <p className="owner-kv__label">School id</p>

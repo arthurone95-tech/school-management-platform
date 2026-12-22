@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 
 import { Alert } from "@/components/ui/alert";
@@ -10,24 +10,40 @@ import { OwnerMfaChallenge } from "./owner-mfa-challenge";
 import { OwnerShell } from "./owner-shell";
 import { OwnerSignIn } from "./owner-sign-in";
 
-// The console reads the session and live school data, so it cannot be
-// prerendered. Cache Components requires this explicit opt-out for a blocking,
-// session-dependent route.
-export const instant = false;
-
 /**
  * Owner-console boundary for every /owner route.
  *
  * Access is decided on the server from the verified session, the server-side
  * owner user-id allow-list and MFA (AAL2). API routes repeat the same check,
  * so this page gate is convenience and defence in depth, not the only check.
- * Children are not rendered at all when access is denied.
+ * The session-dependent part is streamed behind <Suspense> (Cache Components),
+ * and children are not rendered at all when access is denied.
  */
-export default async function OwnerLayout({
+export default function OwnerLayout({
   children,
 }: {
   readonly children: ReactNode;
 }) {
+  return (
+    <Suspense fallback={<OwnerLoading />}>
+      <OwnerBoundary>{children}</OwnerBoundary>
+    </Suspense>
+  );
+}
+
+function OwnerLoading() {
+  return (
+    <main className="page" id="main">
+      <div className="dashboard-shell stack" aria-busy="true">
+        <p className="muted" role="status">
+          Loading owner console…
+        </p>
+      </div>
+    </main>
+  );
+}
+
+async function OwnerBoundary({ children }: { readonly children: ReactNode }) {
   // Request time: Supabase session handling reads the clock, which Cache
   // Components must not evaluate while prerendering.
   await connection();

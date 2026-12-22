@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PasswordField, TextField } from "@/components/ui/form";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { isNetworkError, NETWORK_ERROR_MESSAGE } from "@/lib/network";
 
 /**
  * Sign-in for the platform owner on /owner.
@@ -32,17 +33,30 @@ export function OwnerSignIn() {
     }
     setBusy(true);
     setError(null);
-    const supabase = createSupabaseBrowserClient();
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    if (signInError) {
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (signInError) {
+        setBusy(false);
+        setError(
+          isNetworkError(signInError)
+            ? NETWORK_ERROR_MESSAGE
+            : "Sign-in failed. Check your email and password.",
+        );
+        return;
+      }
+      router.refresh();
+    } catch (thrown) {
       setBusy(false);
-      setError("Sign-in failed. Check your email and password.");
-      return;
+      setError(
+        isNetworkError(thrown)
+          ? NETWORK_ERROR_MESSAGE
+          : "Sign-in could not be completed. Try again.",
+      );
     }
-    router.refresh();
   }
 
   return (

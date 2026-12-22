@@ -17,8 +17,8 @@ import "@/app/owner/owner.css";
 
 const NAV = [
   { href: "/owner", label: "Overview", icon: LayoutDashboard, exact: true },
-  { href: "/owner/schools", label: "Schools", icon: Building2, exact: false },
   { href: "/owner/schools/new", label: "Create school", icon: PlusCircle, exact: true },
+  { href: "/owner/schools", label: "Schools", icon: Building2, exact: false },
   { href: "/owner/licences", label: "Licence history", icon: ReceiptText, exact: false },
 ] as const;
 
