@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { TextField } from "@/components/ui/form";
 
 interface PastRow {
   readonly id: string;
@@ -15,6 +16,7 @@ interface PastRow {
 
 export function DataPrivacyCard() {
   const [retentionMonths, setRetentionMonths] = useState<number>(60);
+  const [editingRetention, setEditingRetention] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -53,6 +55,7 @@ export function DataPrivacyCard() {
       });
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || body.ok !== true) throw new Error(body.error ?? "Could not save.");
+      setEditingRetention(false);
       setNotice("Retention setting saved.");
       await load();
     } catch (e) {
@@ -100,23 +103,60 @@ export function DataPrivacyCard() {
           </div>
         ) : (
           <>
-            <form className="stack stack--sm" onSubmit={saveRetention}>
-              <label className="field">
-                <span className="field__label">Keep inactive learner personal data for (months)</span>
-                <input
-                  className="input"
+            {editingRetention ? (
+              <form className="stack stack--sm" onSubmit={saveRetention}>
+                <TextField
+                  label="Keep inactive learner personal data for (months)"
+                  name="retentionMonths"
                   type="number"
                   min={1}
                   max={600}
+                  required
                   value={retentionMonths}
                   onChange={(e) => setRetentionMonths(Number(e.target.value))}
+                  hint="Default is 60 months (placeholder until legal review). Applies to inactive learners."
                 />
-                <span className="field__hint">Default is 60 months (placeholder until legal review). Applies to inactive learners.</span>
-              </label>
-              <div>
-                <Button type="submit" variant="secondary" loading={saving}>{saving ? "Saving..." : "Save retention setting"}</Button>
+                <div className="cluster">
+                  <Button type="submit" variant="secondary" loading={saving}>
+                    {saving ? "Saving..." : "Save retention setting"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      setEditingRetention(false);
+                      void load();
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <div
+                className="cluster"
+                style={{ alignItems: "flex-start", justifyContent: "space-between" }}
+              >
+                <div className="stack stack--sm">
+                  <p className="field__label" style={{ margin: 0 }}>
+                    Keep inactive learner personal data for
+                  </p>
+                  <p className="record__title" style={{ margin: 0 }}>
+                    {retentionMonths} months
+                  </p>
+                  <p className="field__hint" style={{ margin: 0 }}>
+                    Default is 60 months (placeholder until legal review). Applies to inactive learners.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setEditingRetention(true)}
+                >
+                  Edit retention
+                </Button>
               </div>
-            </form>
+            )}
 
             <div className="stack stack--sm">
               <p className="field__label">Inactive learners past the retention period ({rows.length})</p>
@@ -137,10 +177,13 @@ export function DataPrivacyCard() {
               {rows.length > 0 ? (
                 <div className="stack stack--sm">
                   <p className="muted">This will erase personal data for up to 50 learners at a time. It cannot be undone. Type <strong>ERASE PAST RETENTION</strong> to confirm.</p>
-                  <label className="field">
-                    <span className="field__label">Confirmation</span>
-                    <input className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="ERASE PAST RETENTION" />
-                  </label>
+                  <TextField
+                    label="Confirmation"
+                    name="confirmRetention"
+                    value={confirm}
+                    onChange={(e) => setConfirm(e.target.value)}
+                    placeholder="ERASE PAST RETENTION"
+                  />
                   <div>
                     <Button type="button" variant="danger" onClick={() => void erasePastRetention()} loading={busyErase} disabled={busyErase}>
                       {busyErase ? "Erasing..." : "Erase all past retention (max 50)"}
