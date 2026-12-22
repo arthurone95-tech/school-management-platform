@@ -1,0 +1,267 @@
+/* Platform-owner console styles. Imported once by owner-shell.tsx. */
+
+.owner-sidebar .sidebar__brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.owner-sidebar__eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.owner-main {
+  min-width: 0;
+}
+
+/* Page furniture */
+.owner-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.owner-back:hover {
+  color: var(--foreground);
+}
+.owner-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Stat cards */
+.owner-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+.owner-stat {
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.owner-stat__label {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.owner-stat__value {
+  margin: 4px 0 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.owner-stat--warning {
+  background: var(--warning-surface);
+  border-color: var(--warning-border);
+}
+.owner-stat--danger {
+  background: var(--danger-surface);
+  border-color: var(--danger-border);
+}
+
+/* Status pills */
+.owner-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.owner-pill--ok {
+  color: var(--success);
+  background: var(--success-surface);
+  border-color: var(--success-border);
+}
+.owner-pill--warning {
+  color: var(--warning);
+  background: var(--warning-surface);
+  border-color: var(--warning-border);
+}
+.owner-pill--danger {
+  color: var(--danger);
+  background: var(--danger-surface);
+  border-color: var(--danger-border);
+}
+
+/* School list */
+.owner-school-list {
+  display: grid;
+  gap: 10px;
+}
+.owner-school-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  color: inherit;
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.owner-school-row:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+.owner-school-row__main {
+  flex: 1;
+  min-width: 0;
+}
+.owner-school-row__name {
+  display: block;
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.owner-school-row__meta {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.85rem;
+  color: var(--muted-foreground);
+}
+.owner-school-row__chevron {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+/* Detail + forms */
+.owner-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.owner-kv {
+  padding: 12px 14px;
+  background: var(--surface-muted);
+  border-radius: var(--radius-sm);
+}
+.owner-kv__label {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.owner-kv__value {
+  margin: 3px 0 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.owner-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.owner-form-grid .field {
+  margin: 0;
+}
+.owner-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  grid-column: 1 / -1;
+}
+.owner-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 42px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* Learner usage meter */
+.owner-usage {
+  display: grid;
+  gap: 8px;
+}
+.owner-usage__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+.owner-meter {
+  height: 10px;
+  overflow: hidden;
+  background: var(--surface-muted);
+  border-radius: 999px;
+}
+.owner-meter span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  border-radius: inherit;
+}
+.owner-meter--full span {
+  background: var(--danger);
+}
+
+/* Licence history table */
+.owner-table-wrap {
+  overflow-x: auto;
+}
+.owner-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.owner-table th,
+.owner-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.owner-table th {
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.owner-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.owner-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--muted-foreground);
+  background: var(--surface-muted);
+  border-radius: var(--radius);
+}
+.owner-activation {
+  word-break: break-all;
+}
+.owner-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+@media (max-width: 640px) {
+  .owner-school-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .owner-school-row__chevron {
+    display: none;
+  }
+}
