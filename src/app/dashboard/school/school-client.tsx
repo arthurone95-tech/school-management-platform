@@ -102,7 +102,6 @@ export function SchoolClient({
   const [physicalAddressDraft, setPhysicalAddressDraft] = useState("");
   const [primaryPhoneDraft, setPrimaryPhoneDraft] = useState("");
   const [secondaryPhoneDraft, setSecondaryPhoneDraft] = useState("");
-  const [officialEmailDraft, setOfficialEmailDraft] = useState("");
   const [websiteDraft, setWebsiteDraft] = useState("");
   const [logoUrlDraft, setLogoUrlDraft] = useState<string | null>(null);
   const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null);
@@ -151,7 +150,6 @@ export function SchoolClient({
     setPhysicalAddressDraft(school.physicalAddress ?? "");
     setPrimaryPhoneDraft(school.primaryPhone ?? "");
     setSecondaryPhoneDraft(school.secondaryPhone ?? "");
-    setOfficialEmailDraft(school.officialEmail ?? "");
     setWebsiteDraft(school.website ?? "");
     setLogoUrlDraft(school.logoUrl ?? null);
   }
@@ -232,7 +230,6 @@ export function SchoolClient({
       physicalAddress: physicalAddressDraft,
       primaryPhone: primaryPhoneDraft,
       secondaryPhone: secondaryPhoneDraft,
-      officialEmail: officialEmailDraft,
       website: websiteDraft,
       logoUrl: logoUrlDraft,
     });
@@ -296,7 +293,6 @@ export function SchoolClient({
       physicalAddress: physicalAddressDraft,
       primaryPhone: primaryPhoneDraft,
       secondaryPhone: secondaryPhoneDraft,
-      officialEmail: officialEmailDraft,
       website: websiteDraft,
       logoUrl: path,
       headmasterSignatureUrl: profile.headmasterSignatureUrl,
@@ -418,15 +414,6 @@ export function SchoolClient({
                   }
                 />
                 <TextField
-                  label="Official email"
-                  name="officialEmail"
-                  type="email"
-                  value={officialEmailDraft}
-                  onChange={(event) =>
-                    setOfficialEmailDraft(event.target.value)
-                  }
-                />
-                <TextField
                   label="Website"
                   name="website"
                   value={websiteDraft}
@@ -484,8 +471,18 @@ export function SchoolClient({
                       School code: <strong>{profile.code}</strong>
                     </p>
                     <p className="record__meta" style={{ margin: 0 }}>
-                      {profile.officialEmail ?? "No official email"}
+                      {profile.primaryPhone ?? "No telephone number"}
                     </p>
+                    {profile.physicalAddress ? (
+                      <p className="record__meta" style={{ margin: 0 }}>
+                        {profile.physicalAddress}
+                      </p>
+                    ) : null}
+                    {profile.website ? (
+                      <p className="record__meta" style={{ margin: 0 }}>
+                        {profile.website}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
                 <Button

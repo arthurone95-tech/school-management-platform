@@ -94,7 +94,7 @@ export const GES_REFERENCE_SECTIONS: readonly GesReferenceSection[] = [
   },
   {
     id: "creche",
-    title: "2. Crèche developmental assessment",
+    title: "2. Crèche developmental assessment (optional)",
     summary:
       "Crèche uses developmental rubrics rather than numeric scores or letter grades.",
     points: [
@@ -106,7 +106,7 @@ export const GES_REFERENCE_SECTIONS: readonly GesReferenceSection[] = [
   },
   {
     id: "nursery-kg",
-    title: "3. Nursery and Kindergarten learning areas",
+    title: "3. Nursery (optional) and Kindergarten learning areas",
     summary:
       "Nursery and KG are assessed through learning areas using the same VG / G / NH rubric.",
     points: [
