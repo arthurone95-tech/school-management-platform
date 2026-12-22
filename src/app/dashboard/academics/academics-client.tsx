@@ -242,13 +242,12 @@ function AcademicYearsTab({
   const [notice, setNotice] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
 
-  const [yearName, setYearName] = useState("");
+  const [showYearForm, setShowYearForm] = useState(false);
   const [yearStart, setYearStart] = useState("");
   const [yearEnd, setYearEnd] = useState("");
   const [creatingYear, setCreatingYear] = useState(false);
 
   const [editingYearId, setEditingYearId] = useState<string | null>(null);
-  const [editYearName, setEditYearName] = useState("");
   const [editYearStart, setEditYearStart] = useState("");
   const [editYearEnd, setEditYearEnd] = useState("");
 
@@ -351,7 +350,6 @@ function AcademicYearsTab({
 
   function startEditYear(year: AcademicYear) {
     setEditingYearId(year.id);
-    setEditYearName(year.name);
     setEditYearStart(year.startsOn);
     setEditYearEnd(year.endsOn);
   }
@@ -377,7 +375,6 @@ function AcademicYearsTab({
       startsOn: yearStart,
       endsOn: yearEnd,
     };
-    if (yearName.trim().length > 0) payload.name = yearName.trim();
     const result = await postJson("/api/staff/academic-years", payload);
     setCreatingYear(false);
     if (!result.ok) {
@@ -387,9 +384,9 @@ function AcademicYearsTab({
     setNotice(
       "Academic year created. You can now add your terms below and activate the current year and term.",
     );
-    setYearName("");
     setYearStart("");
     setYearEnd("");
+    setShowYearForm(false);
     await refreshYears();
   }
 
@@ -401,7 +398,6 @@ function AcademicYearsTab({
     setBusyKey(key);
     const result = await postJson("/api/staff/academic-years/update", {
       academicYearId: yearId,
-      ...(editYearName.trim().length > 0 ? { name: editYearName.trim() } : {}),
       startsOn: editYearStart,
       endsOn: editYearEnd,
     });
@@ -596,38 +592,54 @@ function AcademicYearsTab({
         <Card>
           <CardHeader
             title="Create academic year"
-            description="Set the opening and closing dates for the academic year, then add terms below."
+            description="Set the opening and closing dates for the academic year, then add terms below. The year's label is derived from its dates."
           />
-          <CardBody>
-            <form
-              className="inline-form"
-              onSubmit={handleCreateYear}
-              noValidate
-            >
-              <TextField
-                label="Name"
-                value={yearName}
-                onChange={(e) => setYearName(e.target.value)}
-                hint="Optional. Leave blank to use the date range."
-              />
-              <TextField
-                label="Opens"
-                type="date"
-                value={yearStart}
-                onChange={(e) => setYearStart(e.target.value)}
-                required
-              />
-              <TextField
-                label="Closes"
-                type="date"
-                value={yearEnd}
-                onChange={(e) => setYearEnd(e.target.value)}
-                required
-              />
-              <Button type="submit" loading={creatingYear}>
-                Create
-              </Button>
-            </form>
+          <CardBody className="stack stack--sm">
+            {activeYears.length > 0 ? (
+              <p className="muted" style={{ margin: 0 }}>
+                This school already has {activeYears.length} open academic
+                year{activeYears.length === 1 ? "" : "s"}. Create another only
+                when a new academic year begins.
+              </p>
+            ) : null}
+            {showYearForm ? (
+              <form
+                className="inline-form"
+                onSubmit={handleCreateYear}
+                noValidate
+              >
+                <TextField
+                  label="Opens"
+                  type="date"
+                  value={yearStart}
+                  onChange={(e) => setYearStart(e.target.value)}
+                  required
+                />
+                <TextField
+                  label="Closes"
+                  type="date"
+                  value={yearEnd}
+                  onChange={(e) => setYearEnd(e.target.value)}
+                  required
+                />
+                <Button type="submit" loading={creatingYear}>
+                  Create academic year
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setShowYearForm(false)}
+                >
+                  Cancel
+                </Button>
+              </form>
+            ) : (
+              <div>
+                <Button type="button" onClick={() => setShowYearForm(true)}>
+                  Create academic year
+                </Button>
+              </div>
+            )}
           </CardBody>
         </Card>
       ) : null}
@@ -772,14 +784,6 @@ function AcademicYearsTab({
                               }}
                               noValidate
                             >
-                              <TextField
-                                label="Name"
-                                value={editYearName}
-                                onChange={(e) =>
-                                  setEditYearName(e.target.value)
-                                }
-                                hint="Optional. Leave blank to keep the current name."
-                              />
                               <TextField
                                 label="Opens"
                                 type="date"

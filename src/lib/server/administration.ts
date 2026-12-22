@@ -293,9 +293,11 @@ function addIsoDays(value: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** A date-only label used when the school leaves the academic-year name blank. */
+/** A compact label used when the school leaves the academic-year name blank. */
 function defaultAcademicYearName(startsOn: string, endsOn: string): string {
-  return `${startsOn} to ${endsOn}`;
+  const startYear = startsOn.slice(0, 4);
+  const endYear = endsOn.slice(0, 4);
+  return startYear === endYear ? startYear : `${startYear}/${endYear}`;
 }
 
 interface TermCalendarValues {
