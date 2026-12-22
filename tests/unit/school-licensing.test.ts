@@ -15,6 +15,8 @@ const VALID = {
   ownerEmail: "owner@example.org",
   ownerFirstName: "Ama",
   ownerLastName: "Owusu",
+  primaryPhone: "+233200000000",
+  physicalAddress: "1 Alpha Street, Accra",
 };
 
 describe("normalizeCreateSchoolInput", () => {
@@ -54,6 +56,11 @@ describe("normalizeCreateSchoolInput", () => {
   it("rejects an invalid expiry date", () => {
     const result = normalizeCreateSchoolInput({ ...VALID, licenceExpiresOn: "31-12-2026" });
     expect(result.ok).toBe(false);
+  });
+
+  it("requires the school telephone and location", () => {
+    expect(normalizeCreateSchoolInput({ ...VALID, primaryPhone: "" }).ok).toBe(false);
+    expect(normalizeCreateSchoolInput({ ...VALID, physicalAddress: "" }).ok).toBe(false);
   });
 
   it("rejects a non-object body", () => {

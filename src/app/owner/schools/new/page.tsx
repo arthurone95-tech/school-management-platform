@@ -16,6 +16,8 @@ import {
 
 const EMPTY = {
   schoolName: "",
+  primaryPhone: "",
+  physicalAddress: "",
   ownerEmail: "",
   ownerFirstName: "",
   ownerLastName: "",
@@ -142,6 +144,21 @@ export default function OwnerCreateSchoolPage() {
                   required
                   value={form.schoolName}
                   onChange={(event) => set("schoolName", event.target.value)}
+                />
+                <TextField
+                  label="School telephone"
+                  name="primaryPhone"
+                  type="tel"
+                  required
+                  value={form.primaryPhone}
+                  onChange={(event) => set("primaryPhone", event.target.value)}
+                />
+                <TextField
+                  label="School location / address"
+                  name="physicalAddress"
+                  required
+                  value={form.physicalAddress}
+                  onChange={(event) => set("physicalAddress", event.target.value)}
                 />
                 <TextField
                   label="Owner email"

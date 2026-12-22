@@ -42,9 +42,8 @@ export default function PrivacyPage() {
         </PolicySection>
 
         {/* ------------------------------- Terms ------------------------------- */}
-        <PolicySection title="Terms of use">
-          <p>Plain-language terms for schools using this platform. These are operational terms, not legal advice.</p>
-        </PolicySection>
+        <h2 className="policy__heading">Terms of use</h2>
+        <p className="policy__intro">Plain-language terms for schools using this platform. These are operational terms, not legal advice.</p>
 
         <PolicySection title="Terms - about the service">
           <p>The platform is a school administration tool provided to schools by the platform operator. It helps a school manage enrolment, classes, attendance, assessments, report cards and school communication. The service is provided for authorised school use only.</p>
