@@ -134,3 +134,32 @@ export interface AttendanceClassReport {
   readonly totals: readonly AttendanceStatusCount[];
   readonly learners: readonly AttendanceLearnerRow[];
 }
+
+/** One weekday column of the administrator's read-only attendance matrix. */
+export interface AttendanceMatrixDay {
+  readonly date: string;
+  readonly weekdayLabel: string;
+  readonly isNonSchool: boolean;
+  readonly nonSchoolLabel: string | null;
+}
+
+export interface AttendanceMatrixLearner {
+  readonly learnerId: string;
+  readonly registrationNumber: string;
+  readonly fullName: string;
+  /** Keyed by YYYY-MM-DD. Null means no register or no record for that day. */
+  readonly statusByDate: Readonly<Record<string, AttendanceStatus | null>>;
+}
+
+/**
+ * Read-only weekly attendance sheet for school owners and administrators:
+ * learners as rows, Monday–Friday as columns.
+ */
+export interface AttendanceMatrix {
+  readonly classId: string;
+  readonly className: string;
+  readonly weekStart: string;
+  readonly weekEnd: string;
+  readonly days: readonly AttendanceMatrixDay[];
+  readonly learners: readonly AttendanceMatrixLearner[];
+}

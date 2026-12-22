@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { loadStaffContext } from "@/lib/server/staff-context";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+import { AttendanceAdminView } from "./attendance-admin-view";
 import { AttendanceClient } from "./attendance-client";
 
 /**
@@ -40,6 +41,15 @@ export async function AttendanceGate() {
     // Nobody with these permissions lands here, so this is the same refusal the
     // API would give, rendered as a redirect rather than an empty page.
     redirect("/dashboard");
+  }
+
+  // School owners and administrators get the read-only weekly overview, not
+  // the teacher's register.
+  if (
+    canViewReport &&
+    (context.role === "school_owner" || context.role === "school_administrator")
+  ) {
+    return <AttendanceAdminView />;
   }
 
   return (

@@ -3,6 +3,9 @@ import "server-only";
 import type {
   AttendanceClassOption,
   AttendanceClassReport,
+  AttendanceMatrix,
+  AttendanceMatrixDay,
+  AttendanceMatrixLearner,
   AttendanceRosterEntry,
   AttendanceSessionDetail,
   AttendanceSessionSummary,
@@ -1021,5 +1024,150 @@ export async function getClassWeek(input: {
     today,
     days,
     timesOpen,
+  };
+}
+
+/**
+ * Read-only weekly attendance matrix for school owners and administrators
+ * (learners as rows, Monday–Friday as columns).
+ *
+ * Reuses the same scope helpers as the teacher's week book: `accessible_classes`
+ * decides which class the caller may see, `class_roster` returns only id,
+ * registration number and name, and `attendance_non_school_days` supplies the
+ * calendar. Nothing here writes attendance.
+ */
+export async function getClassAttendanceMatrix(input: {
+  readonly supabase: ServerClient;
+  readonly schoolId: string;
+  readonly classId: string;
+  readonly weekStart: string;
+}): Promise<AttendanceMatrix | null> {
+  const { supabase, schoolId, classId } = input;
+  const weekStart = startOfIsoWeek(input.weekStart);
+  const weekEnd = shiftIsoDate(weekStart, 4);
+
+  const [classResult, closedDays, sessionResult, rosterResult] =
+    await Promise.all([
+      supabase.rpc("accessible_classes", { target_school_id: schoolId }),
+      listNonSchoolDays(supabase, schoolId, weekStart, weekEnd),
+      supabase
+        .from("attendance_sessions")
+        .select("id, session_date, subject_id")
+        .eq("school_id", schoolId)
+        .eq("class_id", classId)
+        .gte("session_date", weekStart)
+        .lte("session_date", weekEnd),
+      supabase.rpc("class_roster", {
+        target_school_id: schoolId,
+        target_class_id: classId,
+      }),
+    ]);
+
+  const classRow = ((classResult.data ?? []) as {
+    class_id: string;
+    class_name: string;
+  }[]).find((row) => row.class_id === classId);
+  if (classResult.error || !classRow || sessionResult.error) {
+    return null;
+  }
+
+  const closedByDate = new Map<string, NonSchoolRow>();
+  for (const row of closedDays) {
+    if (!closedByDate.has(row.day)) closedByDate.set(row.day, row);
+  }
+
+  const sessionsByDate = new Map<string, WeekSessionRow[]>();
+  for (const row of (sessionResult.data ?? []) as WeekSessionRow[]) {
+    const list = sessionsByDate.get(row.session_date) ?? [];
+    list.push(row);
+    sessionsByDate.set(row.session_date, list);
+  }
+
+  // Same rule as the week book: the whole-class register wins; otherwise a
+  // single subject session for that day.
+  const displaySessionByDate = new Map<string, string>();
+  for (const [date, list] of sessionsByDate) {
+    const wholeClass = list.find((session) => session.subject_id === null);
+    if (wholeClass) {
+      displaySessionByDate.set(date, wholeClass.id);
+    } else if (list.length === 1 && list[0]) {
+      displaySessionByDate.set(date, list[0].id);
+    }
+  }
+
+  const dateBySession = new Map<string, string>();
+  for (const [date, sessionId] of displaySessionByDate) {
+    dateBySession.set(sessionId, date);
+  }
+
+  const statusByLearner = new Map<string, Record<string, AttendanceStatus>>();
+  const sessionIds = [...displaySessionByDate.values()];
+  if (sessionIds.length > 0) {
+    const { data: recordData } = await supabase
+      .from("attendance_records")
+      .select("session_id, learner_id, status")
+      .eq("school_id", schoolId)
+      .in("session_id", sessionIds);
+
+    for (const row of (recordData ?? []) as {
+      session_id: string;
+      learner_id: string;
+      status: string;
+    }[]) {
+      const date = dateBySession.get(row.session_id);
+      if (!date) continue;
+      if (!(ATTENDANCE_STATUSES as readonly string[]).includes(row.status)) {
+        continue;
+      }
+      const byDate = statusByLearner.get(row.learner_id) ?? {};
+      byDate[date] = row.status as AttendanceStatus;
+      statusByLearner.set(row.learner_id, byDate);
+    }
+  }
+
+  const days: AttendanceMatrixDay[] = WEEKDAY_DAY_LABELS.map((label, index) => {
+    const date = shiftIsoDate(weekStart, index);
+    const closed = closedByDate.get(date);
+    return {
+      date,
+      weekdayLabel: label,
+      isNonSchool: closed !== undefined,
+      nonSchoolLabel: closed
+        ? closed.kind === "midterm"
+          ? "Midterm"
+          : closed.kind === "holiday"
+            ? "Holiday"
+            : closed.title
+        : null,
+    };
+  });
+
+  const learners: AttendanceMatrixLearner[] = (
+    (rosterResult.data ?? []) as {
+      learner_id: string;
+      registration_number: string;
+      full_name: string;
+    }[]
+  ).map((row) => {
+    const recorded = statusByLearner.get(row.learner_id) ?? {};
+    const statusByDate: Record<string, AttendanceStatus | null> = {};
+    for (const day of days) {
+      statusByDate[day.date] = recorded[day.date] ?? null;
+    }
+    return {
+      learnerId: row.learner_id,
+      registrationNumber: row.registration_number,
+      fullName: row.full_name,
+      statusByDate,
+    };
+  });
+
+  return {
+    classId,
+    className: classRow.class_name,
+    weekStart,
+    weekEnd,
+    days,
+    learners,
   };
 }

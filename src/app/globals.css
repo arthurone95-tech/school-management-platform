@@ -3790,3 +3790,46 @@ body.sidebar-collapsed .sidebar__account-caret {
   }
 }
 
+
+/* Administrator read-only attendance matrix. */
+.attendance-matrix th[scope="row"] {
+  font-weight: 600;
+}
+.attendance-matrix th:not(:first-child),
+.attendance-matrix td {
+  text-align: center;
+}
+.attendance-matrix__reg,
+.attendance-matrix__date,
+.attendance-matrix__closed {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.attendance-matrix__closed {
+  font-weight: 700;
+  color: var(--warning);
+}
+.attendance-mark {
+  font-weight: 700;
+}
+.attendance-mark--present {
+  color: var(--success);
+}
+.attendance-mark--absent {
+  color: var(--danger);
+}
+.attendance-mark--late {
+  color: var(--warning);
+}
+.attendance-mark--excused {
+  color: var(--info);
+}
+.attendance-matrix__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.85rem;
+  color: var(--muted-foreground);
+}
