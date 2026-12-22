@@ -21,6 +21,7 @@ export const metadata: Metadata = {
 export default function JoinPage() {
   return (
     <AuthShell
+      brand={null}
       title="Accept your invitation"
       description="Set a password to activate your staff account."
     >

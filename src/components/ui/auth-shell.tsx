@@ -31,7 +31,7 @@ export function AuthShell({
     <main className="auth-shell" id="main">
       <div className="auth-shell__center">
         <div className={nav ? "auth-card auth-card--switch" : "auth-card"}>
-          <p className="auth-shell__brand-name">{brand}</p>
+          {brand ? <p className="auth-shell__brand-name">{brand}</p> : null}
 
           {nav}
 
