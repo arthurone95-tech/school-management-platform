@@ -34,9 +34,22 @@ export default function OwnerCreateSchoolPage() {
     schoolCode: string;
     activationLink: string | null;
   } | null>(null);
+  const [copied, setCopied] = useState(false);
 
   function set<K extends keyof typeof EMPTY>(key: K, value: (typeof EMPTY)[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function copyActivationLink() {
+    const link = created?.activationLink;
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("The link could not be copied automatically. Select it and copy it.");
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -44,6 +57,7 @@ export default function OwnerCreateSchoolPage() {
     setBusy(true);
     setError(null);
     setCreated(null);
+    setCopied(false);
     try {
       const response = await fetch("/api/owner/schools/create", {
         method: "POST",
@@ -95,7 +109,17 @@ export default function OwnerCreateSchoolPage() {
               <>
                 Share this owner activation link securely. It is shown once:
                 <br />
-                <code className="owner-activation">{created.activationLink}</code>
+                <div className="cluster">
+                  <code className="owner-activation">{created.activationLink}</code>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void copyActivationLink()}
+                  >
+                    {copied ? "Copied" : "Copy link"}
+                  </Button>
+                </div>
               </>
             ) : (
               "The owner already has a pending or active account, so no new activation link was generated."
