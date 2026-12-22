@@ -13,6 +13,10 @@ export const metadata: Metadata = {
   title: "Overview | Platform owner",
 };
 
+// The overview streams behind its own Suspense boundary. Opt this segment out
+// of instant-navigation validation, which cannot observe a dropped segment.
+export const instant = false;
+
 export default function OwnerOverviewPage() {
   return (
     <main className="page" id="main">
