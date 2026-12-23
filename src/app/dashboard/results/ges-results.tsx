@@ -28,6 +28,7 @@ import {
 import type { GesRubric } from "@/lib/academics/ges-types";
 import type { ReportCardSignOffSnapshot } from "@/lib/administration/types";
 import { readSignOffSnapshot } from "@/lib/reports/sign-off";
+import { PromotionPreviewModal } from "./promotion-preview-modal";
 
 const NETWORK_MESSAGE =
   "We could not reach the server. Check your connection and try again.";
@@ -181,12 +182,14 @@ export function GesResults({
   canReadAssessments,
   canReadReport = false,
   canExportReport = false,
+  canApplyPromotions = false,
 }: {
   readonly assessmentMode: "ges_standard" | "custom";
   readonly schoolName: string | null;
   readonly canReadAssessments: boolean;
   readonly canReadReport?: boolean;
   readonly canExportReport?: boolean;
+  readonly canApplyPromotions?: boolean;
 }) {
   const isCustom = assessmentMode === "custom";
   const [classes, setClasses] = useState<readonly GesClassOption[]>([]);
@@ -223,6 +226,7 @@ export function GesResults({
   const [reportDetailsNotice, setReportDetailsNotice] = useState<string | null>(null);
   const [reportCards, setReportCards] = useState<Array<Record<string, unknown>>>([]);
   const [rcLoading, setRcLoading] = useState(false);
+  const [promotionOpen, setPromotionOpen] = useState(false);
   const [rcClassId, setRcClassId] = useState("");
   const [rcTermId, setRcTermId] = useState("");
   const [rcStatus, setRcStatus] = useState("");
@@ -1166,11 +1170,9 @@ export function GesResults({
             <SelectField label="Status" value={rcStatus} onChange={(e) => setRcStatus(e.target.value)} options={[{ value: "", label: "All" }, { value: "draft", label: "Draft" }, { value: "confirmed", label: "Confirmed" }]} />
             <TextField label="Search learner" value={rcSearch} onChange={(e) => setRcSearch(e.target.value)} />
             <Button size="sm" onClick={() => void loadReportCards()} loading={rcLoading}>Refresh</Button>
-            <Button size="sm" variant="secondary" onClick={async () => {
-              if (!rcTermId) return;
-              await fetch("/api/staff/promotions/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ termId: rcTermId }) });
-              await loadReportCards();
-            }}>Apply promotions</Button>
+            {canApplyPromotions ? (
+              <Button size="sm" variant="secondary" disabled={!rcTermId} onClick={() => setPromotionOpen(true)}>Apply promotions</Button>
+            ) : null}
           </div>
           {rcLoading ? <p className="muted">Loading…</p> : null}
           <div className="table-wrap">
@@ -1226,6 +1228,14 @@ export function GesResults({
           ) : null}
         </CardBody>
       </Card>
+    ) : null}
+    {promotionOpen && rcTermId ? (
+      <PromotionPreviewModal
+        open={promotionOpen}
+        termId={rcTermId}
+        onClose={() => setPromotionOpen(false)}
+        onApplied={() => void loadReportCards()}
+      />
     ) : null}
     </div>
   );
