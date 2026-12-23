@@ -65,7 +65,9 @@ async function getJson<T>(
 async function postJson(
   url: string,
   body: unknown,
-): Promise<{ ok: true } | ApiFailure> {
+): Promise<
+  { ok: true; payload: Record<string, unknown> } | ApiFailure
+> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -79,7 +81,7 @@ async function postJson(
   const payload = (await response.json().catch(() => ({}))) as {
     readonly ok?: boolean;
     readonly error?: string;
-  };
+  } & Record<string, unknown>;
   if (!response.ok || payload.ok !== true) {
     return {
       ok: false,
@@ -89,7 +91,7 @@ async function postJson(
           : "The change could not be saved.",
     };
   }
-  return { ok: true };
+  return { ok: true, payload };
 }
 
 type Marks = Record<string, { status: AttendanceStatus; note: string }>;
@@ -117,13 +119,13 @@ function startOfIsoMonth(value: string): string {
   return `${value.slice(0, 7)}-01`;
 }
 
-/** Formats full name as "SURNAME, Given Names". */
+/** Formats full name as "Surname Firstname" (surname first, no comma). */
 function formatSurnameFirst(fullName: string): string {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length <= 1) return fullName.trim().toUpperCase();
-  const surname = parts[parts.length - 1]!.toUpperCase();
+  if (parts.length <= 1) return fullName.trim();
+  const surname = parts[parts.length - 1]!;
   const given = parts.slice(0, -1).join(" ");
-  return `${surname}, ${given}`;
+  return `${surname} ${given}`;
 }
 
 function compareSurnameFirst(
@@ -141,7 +143,8 @@ function seedMarks(roster: readonly AttendanceRosterEntry[]): Marks {
   const next: Marks = {};
   for (const learner of roster) {
     next[learner.learnerId] = {
-      status: learner.status ?? "present",
+      // A fresh register starts unchecked: the teacher ticks who is present.
+      status: learner.status ?? "absent",
       note: learner.note ?? "",
     };
   }
@@ -166,6 +169,7 @@ export function AttendanceClient({
   const termStorageKey = `attendance.selectedTerm:${schoolName ?? "default"}:${email}`;
 
   const [classes, setClasses] = useState<AttendanceClassOption[]>([]);
+  const [optionsLoading, setOptionsLoading] = useState(true);
   const [terms, setTerms] = useState<AttendanceTermOption[]>([]);
   const [termId, setTermId] = useState("");
 
@@ -211,9 +215,11 @@ export function AttendanceClient({
           { headers: { Accept: "application/json" } },
         );
       } catch {
+        setOptionsLoading(false);
         setError(NETWORK_MESSAGE);
         return;
       }
+      setOptionsLoading(false);
       const payload = (await response.json().catch(() => ({}))) as {
         readonly ok?: boolean;
         readonly error?: string;
@@ -397,19 +403,29 @@ export function AttendanceClient({
           return;
         }
 
-        const list = await getJson<AttendanceSessionSummary[]>(
-          `/api/staff/attendance/sessions?date=${encodeURIComponent(date)}${
-            termId ? `&termId=${encodeURIComponent(termId)}` : ""
-          }`,
-          "sessions",
-        );
-        if (list.ok) {
-          const match =
-            list.value.find(
-              (session) =>
-                session.classId === classId && session.subjectId === null,
-            ) ?? list.value.find((session) => session.classId === classId);
-          sessionId = match?.id ?? null;
+        // The POST returns the opened session, so the register can be read
+        // straight away instead of listing the day's sessions first.
+        const createdSession = created.payload["session"] as
+          | { id?: unknown }
+          | undefined;
+        sessionId =
+          typeof createdSession?.id === "string" ? createdSession.id : null;
+
+        if (!sessionId) {
+          const list = await getJson<AttendanceSessionSummary[]>(
+            `/api/staff/attendance/sessions?date=${encodeURIComponent(date)}${
+              termId ? `&termId=${encodeURIComponent(termId)}` : ""
+            }`,
+            "sessions",
+          );
+          if (list.ok) {
+            const match =
+              list.value.find(
+                (session) =>
+                  session.classId === classId && session.subjectId === null,
+              ) ?? list.value.find((session) => session.classId === classId);
+            sessionId = match?.id ?? null;
+          }
         }
         void loadWeek(classId, termId, weekStart);
       }
@@ -479,7 +495,7 @@ export function AttendanceClient({
       sessionId: register.session.id,
       entries: register.roster.map((learner) => ({
         learnerId: learner.learnerId,
-        status: marks[learner.learnerId]?.status ?? "present",
+        status: marks[learner.learnerId]?.status ?? "absent",
         note: marks[learner.learnerId]?.note.trim() || null,
       })),
     });
@@ -507,6 +523,24 @@ export function AttendanceClient({
     if (register && register.roster.length > 0) return register.roster;
     return cachedRoster;
   }, [register, cachedRoster]);
+
+  // Today's register is opened automatically; until it arrives, say so rather
+  // than claiming the class has no learners.
+  const registerPending =
+    activeDate !== null && register === null && error === null;
+
+  // "Save corrections" only when the saved register has actually been edited.
+  const hasUnsavedChanges = useMemo(() => {
+    if (!register) return false;
+    return register.roster.some((learner) => {
+      const current = marks[learner.learnerId];
+      const savedStatus = learner.status ?? "absent";
+      const status = current?.status ?? savedStatus;
+      const savedNote = (learner.note ?? "").trim();
+      const note = (current?.note ?? savedNote).trim();
+      return status !== savedStatus || note !== savedNote;
+    });
+  }, [register, marks]);
 
   const { boysList, girlsList, unspecifiedList } = useMemo(() => {
     const boys: AttendanceRosterEntry[] = [];
@@ -604,7 +638,7 @@ export function AttendanceClient({
     rowNumber: number,
   ) {
     const isPresent =
-      (marks[learner.learnerId]?.status ?? learner.status ?? "present") ===
+      (marks[learner.learnerId]?.status ?? learner.status ?? "absent") ===
       "present";
     return (
       <tr
@@ -793,7 +827,11 @@ export function AttendanceClient({
               ) : null}
             </div>
 
-            {!classId ? (
+            {optionsLoading ? (
+              <p className="muted" role="status">
+                Loading your classes…
+              </p>
+            ) : !classId ? (
               <Alert variant="info">No assigned class found yet.</Alert>
             ) : weekLoading && !week ? (
               <p className="muted" role="status">
@@ -841,11 +879,11 @@ export function AttendanceClient({
                           style={{
                             width: "38%",
                             padding: "12px 14px",
-                            textAlign: "left",
+                            textAlign: "center",
                             borderRight: "2px solid var(--border-strong)",
                           }}
                         >
-                          Name (Surname first)
+                          Name
                         </th>
                         {days.map((day) => {
                           const isSelected = activeDate === day.date;
@@ -998,7 +1036,11 @@ export function AttendanceClient({
                               color: "var(--muted-foreground)",
                             }}
                           >
-                            No learners are currently in this class.
+                            {activeDate === null
+                              ? "Select a day to open the register."
+                              : registerPending
+                                ? "Loading learners…"
+                                : "No learners are currently in this class."}
                           </td>
                         </tr>
                       ) : null}
@@ -1152,7 +1194,9 @@ export function AttendanceClient({
                       register.roster.length === 0
                     }
                   >
-                    {register && register.session.recordedCount > 0
+                    {register &&
+                    register.session.recordedCount > 0 &&
+                    hasUnsavedChanges
                       ? "Save corrections"
                       : "Save register"}
                   </Button>

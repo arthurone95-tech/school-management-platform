@@ -89,12 +89,59 @@ export type ImportParseResult =
  * school has no such active class — reported as an issue rather than creating a
  * learner in no class.
  */
+function normaliseHeaderCell(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, "_");
+}
+
+/**
+ * Finds the real column-names row. The template puts short instructions above
+ * it, and a user may add a title row in Excel; both are skipped. Returns the
+ * header, the data rows after it, and how many lines were skipped (for the
+ * line numbers shown in errors).
+ */
+function locateHeader(table: CsvTable): {
+  header: readonly string[];
+  rows: readonly (readonly string[])[];
+  lineOffset: number;
+} | null {
+  const hasAllRequired = (row: readonly string[]) => {
+    const cells = new Set(row.map(normaliseHeaderCell));
+    return REQUIRED_COLUMNS.every((column) => cells.has(column));
+  };
+
+  if (hasAllRequired(table.header)) {
+    return { header: table.header, rows: table.rows, lineOffset: 0 };
+  }
+
+  for (let index = 0; index < table.rows.length; index += 1) {
+    const row = table.rows[index] ?? [];
+    if (hasAllRequired(row)) {
+      return {
+        header: row,
+        rows: table.rows.slice(index + 1),
+        lineOffset: index + 1,
+      };
+    }
+  }
+  return null;
+}
+
 export function parseLearnerImport(input: {
   readonly table: CsvTable;
   readonly classNameToId: (name: string) => string | null;
 }): ImportParseResult {
+  const located = locateHeader(input.table);
+  if (!located) {
+    // Report the usual missing-column message against the first row.
+    return mapColumns(
+      input.table.header,
+      REQUIRED_COLUMNS,
+      OPTIONAL_COLUMNS,
+    ) as ImportParseResult;
+  }
+
   const mapping: MapResult<ColumnMapping> = mapColumns(
-    input.table.header,
+    located.header,
     REQUIRED_COLUMNS,
     OPTIONAL_COLUMNS,
   );
@@ -108,10 +155,12 @@ export function parseLearnerImport(input: {
   const rows: ParsedImportRow[] = [];
   const issues: ImportRowIssue[] = [];
 
-  input.table.rows.forEach((row, offset) => {
-    // +2 because the header is line 1 and the array is zero-based, so the first
-    // data row is line 2 — the number the user sees in their spreadsheet.
-    const lineNumber = offset + 2;
+  located.rows.forEach((row, offset) => {
+    // +2 because the header is line 1 and the array is zero-based, plus any
+    // instruction lines above the header, so the number is the one the user
+    // sees in their spreadsheet.
+    const lineNumber =
+      offset + 2 + located.lineOffset + (input.table.lineOffset ?? 0);
     const registrationNumber = readCell(row, columns, "registration_number");
 
     const className = readCell(row, columns, "class_name");
@@ -183,6 +232,22 @@ export const IMPORT_TEMPLATE_HEADER = [
   "guardian_email",
   "class_name",
 ] as const;
+
+/** Short instructions shown above the column names in the template. */
+export const IMPORT_TEMPLATE_INSTRUCTIONS = [
+  "# Instructions: one student per row below the column names.",
+  "# Date of birth: YYYY-MM-DD (for example 2016-05-04). Gender: male, female or other.",
+  "# Class name must match one of your classes exactly. Do not change the column names.",
+] as const;
+
+/** The downloadable template: instructions, then the column names only. */
+export function buildImportTemplate(): string {
+  return [
+    ...IMPORT_TEMPLATE_INSTRUCTIONS,
+    IMPORT_TEMPLATE_HEADER.join(","),
+    "",
+  ].join("\n");
+}
 
 /**
  * One illustrative example row, shown in the interface beside the template.

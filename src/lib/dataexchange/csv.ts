@@ -31,6 +31,8 @@ export const CSV_MAX_ROWS = 5000;
 export interface CsvTable {
   readonly header: readonly string[];
   readonly rows: readonly (readonly string[])[];
+  /** Leading comment lines removed before the header (for line numbers). */
+  readonly lineOffset?: number;
 }
 
 export type ParseResult<T> =
@@ -148,6 +150,21 @@ export function parseCsv(text: string): ParseResult<CsvTable> {
     };
   }
 
+  // Leading comment lines (a template may explain itself above the columns)
+  // are removed before the header. Data rows starting with # are untouched.
+  let lineOffset = 0;
+  while (
+    records.length > 0 &&
+    (records[0]?.[0] ?? "").trim().startsWith("#")
+  ) {
+    records.shift();
+    lineOffset += 1;
+  }
+
+  if (records.length === 0) {
+    return { ok: false, message: "The file is empty." };
+  }
+
   const header = records[0].map((name) => name.trim());
   if (header.length > CSV_MAX_COLUMNS) {
     return {
@@ -168,7 +185,7 @@ export function parseCsv(text: string): ParseResult<CsvTable> {
     };
   }
 
-  return { ok: true, value: { header, rows } };
+  return { ok: true, value: { header, rows, lineOffset } };
 }
 
 /** Escapes one value for writing into CSV. */

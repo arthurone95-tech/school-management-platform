@@ -37,11 +37,8 @@ import type {
   LearnerDetail,
   LearnerSummary,
 } from "@/lib/enrolment/types";
-import {
-  IMPORT_TEMPLATE_EXAMPLE,
-  IMPORT_TEMPLATE_HEADER,
-} from "@/lib/dataexchange/learner-import";
-import { csvCell, downloadTextFile } from "@/lib/download";
+import { buildImportTemplate } from "@/lib/dataexchange/learner-import";
+import { downloadTextFile } from "@/lib/download";
 import { roleLabel } from "@/lib/staff/roles";
 
 type ClassesState =
@@ -801,11 +798,7 @@ export function LearnersClient({
   }
 
   function downloadTemplate() {
-    const lines = [
-      IMPORT_TEMPLATE_HEADER.join(","),
-      IMPORT_TEMPLATE_EXAMPLE.map(csvCell).join(","),
-    ];
-    downloadTextFile("student-import-template.csv", `${lines.join("\n")}\n`);
+    downloadTextFile("student-import-template.csv", buildImportTemplate());
   }
 
   async function handleImportFile(event: ChangeEvent<HTMLInputElement>) {

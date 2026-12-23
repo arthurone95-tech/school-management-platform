@@ -287,6 +287,19 @@ describe("parseLearnerImport", () => {
     }
   });
 
+  it("finds the header row below instruction lines", () => {
+    const result = parse(
+      `# Instructions: one student per row\n# Date of birth: YYYY-MM-DD\n${HEADER}\n${learnerRow()}`,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.rows).toHaveLength(1);
+      // The data row is line 4 in the spreadsheet.
+      expect(result.value.rows[0].row).toBe(4);
+      expect(result.value.issues).toHaveLength(0);
+    }
+  });
+
   it("runs the same validation as single enrolment", () => {
     const result = parse(csv(learnerRow({ gender: "unknown" })));
     expect(result.ok).toBe(true);
