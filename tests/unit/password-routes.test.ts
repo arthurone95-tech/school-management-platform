@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
     hasPermission: async () => true,
   })),
   signInWithPassword: vi.fn(async () => ({ error: null })),
+  signOut: vi.fn(async () => ({ error: null })),
   updateUserById: vi.fn(async () => ({ error: null })),
   getUser: vi.fn(async () => ({
     data: { user: { id: "u1", email: "staff@example.com" } },
@@ -65,6 +66,7 @@ vi.mock("@/lib/supabase/server", () => ({
     auth: {
       getUser: mocks.getUser,
       signInWithPassword: mocks.signInWithPassword,
+      signOut: mocks.signOut,
     },
   })),
 }));
@@ -196,6 +198,7 @@ describe("staff password change route", () => {
     expect(mocks.updateUserById).toHaveBeenCalledWith("u1", {
       password: "QuietRiver42",
     });
+    expect(mocks.signOut).toHaveBeenCalledWith({ scope: "others" });
   });
 });
 
@@ -224,5 +227,6 @@ describe("portal password change route", () => {
     expect(mocks.updateUserById).toHaveBeenCalledWith("u1", {
       password: "QuietRiver42",
     });
+    expect(mocks.signOut).toHaveBeenCalledWith({ scope: "others" });
   });
 });

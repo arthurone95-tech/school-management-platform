@@ -78,5 +78,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     console.error("[portal-account-password] update failed", updateError.message);
     return json({ ok: false, error: "We could not change your password. Please try again." }, 500);
   }
+  // Keep this session and revoke every other one, so a leaked password cannot
+  // leave someone else signed in.
+  const { error: revokeError } = await supabase.auth.signOut({ scope: "others" });
+  if (revokeError) {
+    console.error(
+      "[portal-account-password] could not revoke other sessions",
+      revokeError.message,
+    );
+  }
   return json({ ok: true });
 }

@@ -43,7 +43,8 @@ interface IssuedCredential {
   readonly expiresAt: string;
 }
 
-/** The student id lives in the URL fragment, which is never sent to a server. */
+type HistoryModal = "attendance" | "results" | "classes" | null;
+
 function subscribeToHash(onChange: () => void) {
   window.addEventListener("hashchange", onChange);
   return () => window.removeEventListener("hashchange", onChange);
@@ -95,6 +96,7 @@ export function ProfileClient({
     readonly result: DetailResult;
   } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [activeModal, setActiveModal] = useState<HistoryModal>(null);
 
   const [editOpen, setEditOpen] = useState(false);
   const [form, setForm] = useState({
@@ -156,7 +158,6 @@ export function ProfileClient({
     setEditOpen(true);
   }
 
-  /** Same rule as the list: only fields that changed are sent. */
   async function handleSave(record: LearnerDetail) {
     setSaveError(null);
     const payload: Record<string, unknown> = { learnerId: record.id };
@@ -320,8 +321,6 @@ export function ProfileClient({
   }
 
   const active = detail.status === "active";
-  // "Enrolled" only once the learner's portal account is actually active;
-  // before that the account is still pending activation.
   const heroBadge = !active
     ? { className: "badge badge--inactive", label: "Inactive" }
     : detail.portalAccessState === "active"
@@ -329,179 +328,361 @@ export function ProfileClient({
       : { className: "badge badge--pending", label: "Pending" };
 
   return (
-    <div className="dashboard-shell stack">
-      {backLink}
+    <div className="dashboard-shell stack stack--md">
+      <div className="cluster" style={{ justifyContent: "space-between" }}>
+        {backLink}
+        {canCorrect ? (
+          <Button variant="primary" size="sm" onClick={() => openEdit(detail)}>
+            Edit profile
+          </Button>
+        ) : null}
+      </div>
 
+      {/* Compact hero + quick KPI strip */}
       <Card>
         <div className="profile-hero">
           <div className="profile-hero__avatar" aria-hidden="true">
             {initials(detail)}
           </div>
           <div className="profile-hero__main">
-            <h1 className="profile-hero__name">{fullName(detail)}</h1>
-            <p className="profile-hero__meta">
+            <div className="cluster" style={{ gap: "0.5rem" }}>
+              <h1 className="profile-hero__name">{fullName(detail)}</h1>
               <span className={heroBadge.className}>{heroBadge.label}</span>
+            </div>
+            <p className="profile-hero__meta">
               <span>{detail.className ?? "No class yet"}</span>
               <span>Reg. no. {detail.registrationNumber}</span>
+              <span>{detail.attendanceHistory.length} attendance logs</span>
+              <span>{detail.results.length} assessments</span>
             </p>
-          </div>
-          <div className="cluster">
-            {canCorrect ? (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => openEdit(detail)}
-              >
-                Edit
-              </Button>
-            ) : null}
           </div>
         </div>
       </Card>
 
       {notice ? <Alert variant="success">{notice}</Alert> : null}
 
-      <div className="profile-grid">
-        <Card>
-          <CardHeader title="Personal details" />
-          <CardBody>
-            <dl className="profile-fields">
-              <ProfileField label="Gender">{detail.gender}</ProfileField>
-              <ProfileField label="Date of birth">
-                {formatCalendarDate(detail.dateOfBirth)}
-              </ProfileField>
-              <ProfileField label="Residential address">
-                {detail.residentialAddress}
-              </ProfileField>
-              <ProfileField label="Health / medical status">
-                {detail.healthStatus ?? "Not recorded"}
-              </ProfileField>
-            </dl>
-          </CardBody>
-        </Card>
+      {/* Main 2-column workspace: balanced records left, side rail right */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 2fr) minmax(300px, 1fr)",
+          gap: "1rem",
+          alignItems: "start",
+        }}
+      >
+        <div className="stack stack--md">
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+              gap: "1rem",
+              alignItems: "stretch",
+            }}
+          >
+            <Card>
+              <CardHeader title="Personal details" />
+              <CardBody>
+                <dl className="profile-fields profile-fields--compact">
+                  <ProfileField label="Gender">{detail.gender}</ProfileField>
+                  <ProfileField label="Date of birth">
+                    {formatCalendarDate(detail.dateOfBirth)}
+                  </ProfileField>
+                  <ProfileField label="Address">
+                    {detail.residentialAddress}
+                  </ProfileField>
+                  <ProfileField label="Health status">
+                    {detail.healthStatus ?? "Not recorded"}
+                  </ProfileField>
+                </dl>
+              </CardBody>
+            </Card>
 
-        <Card>
-          <CardHeader title="Guardian" />
-          <CardBody>
-            <dl className="profile-fields">
-              <ProfileField label="Guardian phone">
-                {detail.guardianPhone}
-              </ProfileField>
-              <ProfileField label="Guardian email">
-                {detail.guardianEmail ?? "Not recorded"}
-              </ProfileField>
-            </dl>
-          </CardBody>
-        </Card>
+            <Card>
+              <CardHeader title="Enrolment" />
+              <CardBody>
+                <dl className="profile-fields profile-fields--compact">
+                  <ProfileField label="Current class">
+                    {detail.className ?? "None"}
+                  </ProfileField>
+                  <ProfileField label="Reg. number">
+                    {detail.registrationNumber}
+                  </ProfileField>
+                  <ProfileField label="Registered">
+                    {formatDateTime(detail.createdAt)}
+                  </ProfileField>
+                  <ProfileField label="Student ID">
+                    <span className="mono">{detail.id}</span>
+                  </ProfileField>
+                </dl>
+              </CardBody>
+            </Card>
+          </div>
 
-        <Card>
-          <CardHeader title="Enrolment" />
-          <CardBody>
-            <dl className="profile-fields">
-              <ProfileField label="Current class">
-                {detail.className ?? "None"}
-              </ProfileField>
-              <ProfileField label="Registration number">
-                {detail.registrationNumber}
-              </ProfileField>
-              <ProfileField label="Registered">
-                {formatDateTime(detail.createdAt)}
-              </ProfileField>
-              <ProfileField label="Internal student ID">
-                <span className="mono">{detail.id}</span>
-              </ProfileField>
-            </dl>
-          </CardBody>
-        </Card>
-
-        <Card>
-          <CardHeader title="Portal access" />
-          <CardBody className="stack stack--sm">
-            <dl className="profile-fields">
-              <ProfileField label="Sign-in username">
-                {detail.username}
-              </ProfileField>
-              <ProfileField label="Portal access">
-                <span
-                  className={`badge badge--${
-                    detail.portalAccessState === "active" ? "active" : "pending"
-                  }`}
+          {/* Separate action buttons opening each record in its own modal */}
+          <Card>
+            <CardHeader title="Records & history" />
+            <CardBody>
+              <div
+                className="cluster"
+                style={{ gap: "0.75rem", flexWrap: "wrap" }}
+              >
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setActiveModal("attendance")}
                 >
-                  {portalStateLabel(detail.portalAccessState)}
-                </span>
-              </ProfileField>
-              <ProfileField label="Last sign-in">
-                {formatDateTime(detail.lastSignInAt)}
-              </ProfileField>
-            </dl>
-            {canPortalManage ? (
-              <>
-                <p className="muted">
-                  A code is shown once. Share it directly with the student.
-                </p>
-                <div className="cluster">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    loading={credentialBusy === "activation"}
-                    onClick={() => void issueCredential(detail, "activation")}
-                  >
-                    {detail.portalAccessState === "none"
-                      ? "Issue activation code"
-                      : "Reissue activation code"}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    loading={credentialBusy === "reset"}
-                    onClick={() => void issueCredential(detail, "reset")}
-                  >
-                    Issue reset code
-                  </Button>
-                </div>
-                {credential ? (
-                  <Alert variant="success">
-                    <div
-                      className="cluster"
-                      style={{
-                        alignItems: "center",
-                        flexWrap: "wrap",
-                        justifyContent: "space-between",
-                      }}
-                    >
-                      <span>
-                        {credential.purpose === "activation"
-                          ? "Activation"
-                          : "Reset"}{" "}
-                        code: <strong className="mono">{credential.code}</strong>.
-                        Expires {formatDateTime(credential.expiresAt)}.
-                      </span>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => void copyCredential(credential.code)}
-                      >
-                        {copied ? "Copied" : "Copy code"}
-                      </Button>
-                    </div>
-                  </Alert>
-                ) : null}
-                {credentialError ? (
-                  <Alert variant="error">{credentialError}</Alert>
-                ) : null}
-              </>
-            ) : null}
-          </CardBody>
-        </Card>
+                  View attendance ({detail.attendanceHistory.length})
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setActiveModal("results")}
+                >
+                  View results ({detail.results.length})
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setActiveModal("classes")}
+                >
+                  View class history ({detail.placementHistory.length})
+                </Button>
+              </div>
+            </CardBody>
+          </Card>
+        </div>
 
-        <Card className="profile-grid__wide">
-          <CardHeader title="Class history" />
-        <CardBody>
+        {/* Sticky right rail: Guardian + Portal access */}
+        <aside
+          className="stack stack--md"
+          style={{ position: "sticky", top: "1rem" }}
+        >
+          <Card>
+            <CardHeader title="Guardian" />
+            <CardBody>
+              <dl className="profile-fields profile-fields--compact">
+                <ProfileField label="Phone">
+                  {detail.guardianPhone}
+                </ProfileField>
+                <ProfileField label="Email">
+                  {detail.guardianEmail ?? "Not recorded"}
+                </ProfileField>
+              </dl>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Portal access" />
+            <CardBody className="stack stack--sm">
+              <dl className="profile-fields profile-fields--compact">
+                <ProfileField label="Username">
+                  {detail.username}
+                </ProfileField>
+                <ProfileField label="Status">
+                  <span
+                    className={`badge badge--${
+                      detail.portalAccessState === "active"
+                        ? "active"
+                        : "pending"
+                    }`}
+                  >
+                    {portalStateLabel(detail.portalAccessState)}
+                  </span>
+                </ProfileField>
+                <ProfileField label="Last sign-in">
+                  {formatDateTime(detail.lastSignInAt)}
+                </ProfileField>
+              </dl>
+              {canPortalManage ? (
+                <>
+                  <p className="muted" style={{ margin: 0 }}>
+                    Codes display once. Share directly with the student.
+                  </p>
+                  <div className="cluster" style={{ gap: "0.5rem" }}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      loading={credentialBusy === "activation"}
+                      onClick={() => void issueCredential(detail, "activation")}
+                    >
+                      {detail.portalAccessState === "none"
+                        ? "Issue activation"
+                        : "Reissue activation"}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      loading={credentialBusy === "reset"}
+                      onClick={() => void issueCredential(detail, "reset")}
+                    >
+                      Issue reset
+                    </Button>
+                  </div>
+                  {credential ? (
+                    <Alert variant="success">
+                      <div
+                        className="cluster"
+                        style={{
+                          alignItems: "center",
+                          flexWrap: "wrap",
+                          justifyContent: "space-between",
+                        }}
+                      >
+                        <span>
+                          {credential.purpose === "activation"
+                            ? "Activation"
+                            : "Reset"}{" "}
+                          code:{" "}
+                          <strong className="mono">{credential.code}</strong>.
+                          Expires {formatDateTime(credential.expiresAt)}.
+                        </span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => void copyCredential(credential.code)}
+                        >
+                          {copied ? "Copied" : "Copy code"}
+                        </Button>
+                      </div>
+                    </Alert>
+                  ) : null}
+                  {credentialError ? (
+                    <Alert variant="error">{credentialError}</Alert>
+                  ) : null}
+                </>
+              ) : null}
+            </CardBody>
+          </Card>
+        </aside>
+      </div>
+
+      {/* Attendance modal */}
+      <Modal
+        open={activeModal === "attendance"}
+        onClose={() => setActiveModal(null)}
+        title={`Attendance - ${fullName(detail)}`}
+        size="lg"
+      >
+        <div className="stack stack--sm">
+          {detail.attendanceHistory.length === 0 ? (
+            <p className="muted">No attendance records available.</p>
+          ) : (
+            <div
+              className="table-wrap"
+              style={{ maxHeight: "60vh", overflowY: "auto" }}
+            >
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Subject</th>
+                    <th>Status</th>
+                    <th>Note</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detail.attendanceHistory.map((entry, index) => (
+                    <tr key={`${entry.sessionDate}-${index}`}>
+                      <td>{formatCalendarDate(entry.sessionDate)}</td>
+                      <td>{entry.subjectName ?? "Class session"}</td>
+                      <td>{attendanceStatusLabel(entry.status)}</td>
+                      <td>{entry.note ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="cluster" style={{ justifyContent: "flex-end" }}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setActiveModal(null)}
+            >
+              Close
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Assessment results modal */}
+      <Modal
+        open={activeModal === "results"}
+        onClose={() => setActiveModal(null)}
+        title={`Assessment results - ${fullName(detail)}`}
+        size="lg"
+      >
+        <div className="stack stack--sm">
+          {detail.results.length === 0 ? (
+            <p className="muted">No recorded marks available.</p>
+          ) : (
+            <div
+              className="table-wrap"
+              style={{ maxHeight: "60vh", overflowY: "auto" }}
+            >
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Assessment</th>
+                    <th>Date</th>
+                    <th>Score</th>
+                    <th>%</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detail.results.map((result, index) => (
+                    <tr
+                      key={`${result.assessmentName}-${result.assessedOn}-${index}`}
+                    >
+                      <td>
+                        {result.assessmentName}
+                        {result.subjectName ? ` · ${result.subjectName}` : ""}
+                      </td>
+                      <td>{formatCalendarDate(result.assessedOn)}</td>
+                      <td>
+                        {formatMeasure(result.score)} /{" "}
+                        {formatMeasure(result.maxScore)}
+                      </td>
+                      <td>{formatMeasure(result.percentage)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="cluster" style={{ justifyContent: "flex-end" }}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setActiveModal(null)}
+            >
+              Close
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Class history modal */}
+      <Modal
+        open={activeModal === "classes"}
+        onClose={() => setActiveModal(null)}
+        title={`Class history - ${fullName(detail)}`}
+        size="lg"
+      >
+        <div className="stack stack--sm">
           {detail.placementHistory.length === 0 ? (
             <p className="muted">No class history recorded.</p>
           ) : (
-            <div className="table-wrap">
+            <div
+              className="table-wrap"
+              style={{ maxHeight: "60vh", overflowY: "auto" }}
+            >
               <table className="data-table">
                 <thead>
                   <tr>
@@ -526,83 +707,18 @@ export function ProfileClient({
               </table>
             </div>
           )}
-        </CardBody>
-        </Card>
-      </div>
-
-      <div className="profile-split">
-        <Card>
-          <CardHeader title="Attendance" />
-          <CardBody>
-            {detail.attendanceHistory.length === 0 ? (
-              <p className="muted">No attendance records available.</p>
-            ) : (
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Subject</th>
-                      <th>Status</th>
-                      <th>Note</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {detail.attendanceHistory.map((entry, index) => (
-                      <tr key={`${entry.sessionDate}-${index}`}>
-                        <td>{formatCalendarDate(entry.sessionDate)}</td>
-                        <td>{entry.subjectName ?? "Class session"}</td>
-                        <td>{attendanceStatusLabel(entry.status)}</td>
-                        <td>{entry.note ?? "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </CardBody>
-        </Card>
-
-        <Card>
-          <CardHeader title="Assessment results" />
-          <CardBody>
-            {detail.results.length === 0 ? (
-              <p className="muted">No recorded marks available.</p>
-            ) : (
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Assessment</th>
-                      <th>Date</th>
-                      <th>Score</th>
-                      <th>%</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {detail.results.map((result, index) => (
-                      <tr
-                        key={`${result.assessmentName}-${result.assessedOn}-${index}`}
-                      >
-                        <td>
-                          {result.assessmentName}
-                          {result.subjectName ? ` · ${result.subjectName}` : ""}
-                        </td>
-                        <td>{formatCalendarDate(result.assessedOn)}</td>
-                        <td>
-                          {formatMeasure(result.score)} /{" "}
-                          {formatMeasure(result.maxScore)}
-                        </td>
-                        <td>{formatMeasure(result.percentage)}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </CardBody>
-        </Card>
-      </div>
+          <div className="cluster" style={{ justifyContent: "flex-end" }}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setActiveModal(null)}
+            >
+              Close
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         open={editOpen}

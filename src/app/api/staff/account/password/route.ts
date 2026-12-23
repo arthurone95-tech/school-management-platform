@@ -142,5 +142,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  // Keep this session and revoke every other one, so a leaked password cannot
+  // leave someone else signed in.
+  const { error: revokeError } = await supabase.auth.signOut({ scope: "others" });
+  if (revokeError) {
+    console.error(
+      "[staff-account-password] could not revoke other sessions",
+      revokeError.message,
+    );
+  }
+
   return json({ ok: true });
 }
