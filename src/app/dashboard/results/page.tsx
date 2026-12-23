@@ -25,11 +25,15 @@ function ResultsLoading() {
   );
 }
 
-export default function ResultsPage() {
+export default function ResultsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   return (
     <main className="page" id="main">
       <Suspense fallback={<ResultsLoading />}>
-        <ResultsGate />
+        <ResultsGate searchParams={searchParams} />
       </Suspense>
     </main>
   );

@@ -59,9 +59,19 @@ export interface TeacherAssessmentSummary {
   readonly isActive: boolean;
 }
 
+export interface TeacherAssessmentProgress {
+  readonly learnerId: string;
+  readonly learnerName: string;
+  readonly markedSubjects: number;
+  readonly totalSubjects: number;
+  readonly href: string;
+}
+
 export interface TeacherDashboardData {
   readonly classes: readonly TeacherClassSummary[];
   readonly subjects: readonly TeacherSubjectSummary[];
+  readonly recentProgress: readonly TeacherAssessmentProgress[];
+  readonly resultsHref: string | null;
   readonly assessments: readonly TeacherAssessmentSummary[];
   readonly scheme: TeacherSchemeSummary;
   readonly attendance: TeacherAttendanceSummary;
@@ -234,64 +244,45 @@ export function TeacherDashboard({
       <Card>
         <CardHeader
           title="Recent assessments"
-          description="Marks you are responsible for in your assigned classes."
+          description="Learners you have started scoring but not finished."
         />
-        <CardBody>
-          {isGes ? (
+        <CardBody className="stack stack--sm">
+          {data.recentProgress.length === 0 ? (
             <EmptyState
               icon={<ClipboardList size={20} />}
-              title="Your school uses the GES framework"
-              description="Open the GES score sheet to enter and review marks for your classes."
-              actions={
-                <Link
-                  className="btn btn--secondary btn--sm"
-                  href="/dashboard/results"
-                >
-                  Open score sheet
-                </Link>
-              }
-            />
-          ) : data.assessments.length === 0 ? (
-            <EmptyState
-              icon={<ClipboardList size={20} />}
-              title="No recent assessments"
-              description="When assessments are created for your classes, they will appear here."
-              actions={
-                <Link
-                  className="btn btn--secondary btn--sm"
-                  href="/dashboard/results"
-                >
-                  View assessments
-                </Link>
-              }
+              title="Nothing in progress"
+              description="Learners appear here once you start entering marks for them."
             />
           ) : (
             <ul className="record-list">
-              {data.assessments.map((assessment) => (
-                <li key={assessment.id} className="record">
+              {data.recentProgress.map((entry) => (
+                <li
+                  key={entry.learnerId}
+                  className="record record--compact"
+                  style={{ padding: "0.4rem 1rem" }}
+                >
                   <div className="record__main">
-                    <span className="record__title">{assessment.name}</span>
-                    <div className="record__meta">
-                      <span>{assessment.className}</span>
-                      {assessment.subjectName ? (
-                        <span>· {assessment.subjectName}</span>
-                      ) : null}
-                      <span>· {assessment.assessedOn}</span>
-                    </div>
+                    <Link className="record__title link" href={entry.href}>
+                      {entry.learnerName}
+                    </Link>
                   </div>
-                  <div className="record__actions">
-                    <Badge
-                      variant={
-                        assessment.pendingCount === 0 ? "success" : "warning"
-                      }
-                    >
-                      {assessment.markedCount}/{assessment.learnerCount} marked
-                    </Badge>
-                  </div>
+                  <span
+                    className="record__meta"
+                    style={{ marginTop: 0, whiteSpace: "nowrap" }}
+                  >
+                    {entry.markedSubjects} of {entry.totalSubjects}
+                  </span>
                 </li>
               ))}
             </ul>
           )}
+          {data.recentProgress.length > 0 && data.resultsHref ? (
+            <div className="cluster cluster--end">
+              <Link className="btn btn--secondary btn--sm" href={data.resultsHref}>
+                View all
+              </Link>
+            </div>
+          ) : null}
         </CardBody>
       </Card>
     </div>

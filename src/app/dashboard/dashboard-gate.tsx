@@ -9,6 +9,7 @@ import { listAssessments } from "@/lib/server/academics";
 import { listAttendanceClasses } from "@/lib/server/attendance";
 import { getAssessmentMode } from "@/lib/server/assessment-mode";
 import { loadDashboardOverview } from "@/lib/server/dashboard-overview";
+import { getGesSheet } from "@/lib/server/ges-results";
 import { loadStaffContext } from "@/lib/server/staff-context";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -16,6 +17,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { DashboardClient, type DashboardMetrics } from "./dashboard-client";
 import {
   TeacherDashboard,
+  type TeacherAssessmentProgress,
   type TeacherAssessmentSummary,
   type TeacherDashboardData,
   type TeacherSubjectSummary,
@@ -174,6 +176,39 @@ async function loadTeacherData(
     }
   }
 
+  // Learners the teacher has started scoring but not finished, from the
+  // current class's score sheet. Capped at four for the dashboard card.
+  let recentProgress: TeacherAssessmentProgress[] = [];
+  let resultsHref: string | null = null;
+  const currentClassId = subjectEntries[0]?.classId;
+  if (currentClassId && currentClassId !== "school" && mode) {
+    const sheetResult = await getGesSheet({
+      supabase,
+      schoolId,
+      classId: currentClassId,
+      termId: null,
+      mayRecord: false,
+      today,
+    });
+    if (sheetResult.ok) {
+      const { sheet } = sheetResult;
+      const base = `/dashboard/results?class=${encodeURIComponent(
+        sheet.classId,
+      )}&term=${encodeURIComponent(sheet.termId)}`;
+      const partial = sheet.learners.filter(
+        (learner) => learner.markedSubjects > 0 && !learner.isComplete,
+      );
+      recentProgress = partial.slice(0, 4).map((learner) => ({
+        learnerId: learner.learnerId,
+        learnerName: learner.fullName,
+        markedSubjects: learner.markedSubjects,
+        totalSubjects: learner.subjects.length,
+        href: `${base}&learner=${encodeURIComponent(learner.learnerId)}`,
+      }));
+      resultsHref = base;
+    }
+  }
+
   const assessmentSummaries: TeacherAssessmentSummary[] = (assessments ?? [])
     .slice(0, 5)
     .map((assessment) => ({
@@ -272,6 +307,8 @@ async function loadTeacherData(
       isActive: klass.isActive,
     })),
     subjects: subjectEntries,
+    recentProgress,
+    resultsHref,
     assessments: assessmentSummaries,
     scheme: {
       completed: completedTopics,

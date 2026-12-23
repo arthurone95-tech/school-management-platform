@@ -97,9 +97,18 @@ interface StaffOption {
   readonly membershipId: string;
   readonly role: string;
   readonly status: string;
+  readonly firstName: string | null;
+  readonly lastName: string | null;
+  readonly email: string | null;
   readonly assignments: readonly {
     readonly subjectId: string | null;
   }[];
+}
+
+/** A person-facing label; roles alone are ambiguous (everyone is "teacher"). */
+function staffLabel(member: StaffOption): string {
+  const name = [member.firstName, member.lastName].filter(Boolean).join(" ").trim();
+  return name || member.email || member.role;
 }
 
 type PostResult =
@@ -1307,6 +1316,25 @@ function ExaminationsTab({
   const [staff, setStaff] = useState<StaffOption[]>([]);
   const [staffError, setStaffError] = useState<string | null>(null);
   const [slots, setSlots] = useState<ExamSlot[] | null>(null);
+  const [printingTimetable, setPrintingTimetable] = useState(false);
+
+  const printableSlots = [...(slots ?? [])].sort((a, b) =>
+    `${a.examDate} ${a.startTime}`.localeCompare(`${b.examDate} ${b.startTime}`),
+  );
+  function supervisorLabel(supervisorId: string | null): string {
+    if (!supervisorId) return "Not assigned";
+    const member = staff.find((entry) => entry.membershipId === supervisorId);
+    return member ? staffLabel(member) : "Not assigned";
+  }
+  function printTimetable() {
+    setPrintingTimetable(true);
+    // The print-only block is committed on the next render; defer the dialog
+    // so it is included, then remove it from the normal UI.
+    window.setTimeout(() => {
+      window.print();
+      setPrintingTimetable(false);
+    }, 0);
+  }
   const [selectedScheduleId, setSelectedScheduleId] = useState("");
   const [slotSubjectValue, setSlotSubjectValue] = useState("");
   const [slotClassId, setSlotClassId] = useState("");
@@ -1639,7 +1667,7 @@ function ExaminationsTab({
                     .filter((member) => member.status === "active")
                     .map((member) => ({
                       value: member.membershipId,
-                      label: member.role,
+                      label: staffLabel(member),
                     })),
                 ]}
               />
@@ -1697,7 +1725,7 @@ function ExaminationsTab({
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => window.print()}
+                onClick={printTimetable}
               >
                 Print timetable
               </Button>
@@ -1811,7 +1839,7 @@ function ExaminationsTab({
                               .filter((member) => member.status === "active")
                               .map((member) => ({
                                 value: member.membershipId,
-                                label: member.role,
+                                label: staffLabel(member),
                               })),
                           ]}
                           hint={
@@ -1838,6 +1866,44 @@ function ExaminationsTab({
           ) : null}
         </CardBody>
       </Card>
+
+      {printingTimetable ? (
+        <div className="exam-timetable-print">
+          <h2>Examination Timetable</h2>
+          <p>
+            {selectedTerm?.name ?? ""}
+            {selectedTerm?.examStart && selectedTerm?.examEnd
+              ? ` · ${selectedTerm.examStart} to ${selectedTerm.examEnd}`
+              : ""}
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Subject</th>
+                <th>Class</th>
+                <th>Room</th>
+                <th>Supervisor</th>
+              </tr>
+            </thead>
+            <tbody>
+              {printableSlots.map((slot) => (
+                <tr key={slot.id}>
+                  <td>{slot.examDate}</td>
+                  <td>
+                    {slot.startTime} - {slot.endTime}
+                  </td>
+                  <td>{slot.subjectName ?? "-"}</td>
+                  <td>{slot.className ?? "-"}</td>
+                  <td>{slot.roomName ?? "-"}</td>
+                  <td>{supervisorLabel(slot.supervisorId)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
     </div>
   );
 }

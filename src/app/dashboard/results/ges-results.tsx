@@ -197,6 +197,9 @@ export function GesResults({
   canReadReport = false,
   canExportReport = false,
   canApplyPromotions = false,
+  initialClassId,
+  initialTermId,
+  initialLearnerId,
 }: {
   readonly assessmentMode: "ges_standard" | "custom";
   readonly schoolName: string | null;
@@ -204,12 +207,16 @@ export function GesResults({
   readonly canReadReport?: boolean;
   readonly canExportReport?: boolean;
   readonly canApplyPromotions?: boolean;
+  /** Deep link from the dashboard's assessment card. */
+  readonly initialClassId?: string;
+  readonly initialTermId?: string;
+  readonly initialLearnerId?: string;
 }) {
   const isCustom = assessmentMode === "custom";
   const [classes, setClasses] = useState<readonly GesClassOption[]>([]);
   const [terms, setTerms] = useState<readonly GesTermOption[]>([]);
-  const [classId, setClassId] = useState("");
-  const [termId, setTermId] = useState("");
+  const [classId, setClassId] = useState(initialClassId ?? "");
+  const [termId, setTermId] = useState(initialTermId ?? "");
   const [sheet, setSheet] = useState<GesSheet | null>(null);
 
   const [loading, setLoading] = useState(canReadAssessments);
@@ -218,7 +225,9 @@ export function GesResults({
   const [notice, setNotice] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
-  const [selectedLearnerId, setSelectedLearnerId] = useState("");
+  const [selectedLearnerId, setSelectedLearnerId] = useState(
+    initialLearnerId ?? "",
+  );
   const [reportLearnerId, setReportLearnerId] = useState("");
   const [reportSignOff, setReportSignOff] =
     useState<ReportCardSignOffSnapshot | null>(null);
@@ -252,7 +261,7 @@ export function GesResults({
   const [rubricDraft, setRubricDraft] = useState<Record<string, GesRubric | null>>({});
   const [draftError, setDraftError] = useState<string | null>(null);
 
-  const initialisedTerm = useRef(false);
+  const initialisedTerm = useRef(Boolean(initialTermId));
 
   const loadReportCards = useCallback(async () => {
     if (!canReadReport) return;

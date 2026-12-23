@@ -24,7 +24,13 @@ import { ResultsShell } from "./results-shell";
  *   * `result.record` — record and correct marks.
  *   * `report.read` — the administrator-only whole-class summary.
  */
-export async function ResultsGate() {
+export async function ResultsGate({
+  searchParams,
+}: {
+  readonly searchParams: Promise<{
+    [key: string]: string | string[] | undefined;
+  }>;
+}) {
   await connection();
 
   const supabase = await createSupabaseServerClient();
@@ -32,6 +38,13 @@ export async function ResultsGate() {
   if (!context) {
     redirect("/sign-in");
   }
+
+  const params = await searchParams;
+  const first = (value: string | string[] | undefined): string | undefined =>
+    typeof value === "string" && value.length > 0 ? value : undefined;
+  const initialClassId = first(params.class);
+  const initialTermId = first(params.term);
+  const initialLearnerId = first(params.learner);
 
   const [
     canReadAssessments,
@@ -70,6 +83,9 @@ export async function ResultsGate() {
       canReadReport={canReadReport}
       canExportReport={canExportReport}
       canApplyPromotions={canApplyPromotions}
+      initialClassId={initialClassId}
+      initialTermId={initialTermId}
+      initialLearnerId={initialLearnerId}
     />
   );
 }

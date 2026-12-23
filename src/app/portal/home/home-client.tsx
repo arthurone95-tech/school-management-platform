@@ -44,6 +44,7 @@ interface SlotRow {
   readonly start_time: string;
   readonly end_time: string;
   readonly room_name: string | null;
+  readonly supervisor_name: string | null;
 }
 
 interface HomeData {
@@ -237,6 +238,7 @@ export function PortalHomeClient() {
                     <th>Subject</th>
                     <th>Date</th>
                     <th>Time</th>
+                    <th>Supervisor</th>
                     <th>Room</th>
                   </tr>
                 </thead>
@@ -248,6 +250,7 @@ export function PortalHomeClient() {
                       <td>
                         {slot.start_time} - {slot.end_time}
                       </td>
+                      <td>{slot.supervisor_name ?? "Not assigned"}</td>
                       <td>{slot.room_name ?? "—"}</td>
                     </tr>
                   ))}

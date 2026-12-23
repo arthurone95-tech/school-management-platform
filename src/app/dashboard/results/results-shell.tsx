@@ -24,6 +24,9 @@ export function ResultsShell({
   canReadReport,
   canExportReport,
   canApplyPromotions,
+  initialClassId,
+  initialTermId,
+  initialLearnerId,
 }: {
   readonly assessmentMode: AssessmentMode;
   readonly email: string;
@@ -35,6 +38,9 @@ export function ResultsShell({
   readonly canReadReport: boolean;
   readonly canExportReport: boolean;
   readonly canApplyPromotions: boolean;
+  readonly initialClassId?: string;
+  readonly initialTermId?: string;
+  readonly initialLearnerId?: string;
 }) {
   if (assessmentMode === "ges_standard" || assessmentMode === "custom") {
     return (
@@ -45,6 +51,9 @@ export function ResultsShell({
         canReadReport={canReadReport}
         canExportReport={canExportReport}
         canApplyPromotions={canApplyPromotions}
+        initialClassId={initialClassId}
+        initialTermId={initialTermId}
+        initialLearnerId={initialLearnerId}
       />
     );
   }

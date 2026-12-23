@@ -3854,3 +3854,48 @@ body.sidebar-collapsed .sidebar__account-caret {
   font-size: 0.85rem;
   color: var(--muted-foreground);
 }
+
+/* Print-only examination timetable. */
+.exam-timetable-print {
+  display: none;
+}
+
+@media print {
+  .exam-timetable-print,
+  .exam-timetable-print * {
+    visibility: visible;
+  }
+  .exam-timetable-print {
+    position: absolute;
+    inset: 0 auto auto 0;
+    display: block;
+    width: 100%;
+    color: #000;
+  }
+  .exam-timetable-print h2,
+  .exam-timetable-print h3,
+  .exam-timetable-print p {
+    margin: 0 0 6px;
+    text-align: center;
+  }
+  .exam-timetable-print table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11pt;
+  }
+  .exam-timetable-print th,
+  .exam-timetable-print td {
+    padding: 4px 6px;
+    text-align: left;
+    border: 1px solid #000;
+  }
+  .exam-timetable-print thead {
+    display: table-header-group;
+  }
+  .exam-timetable-print tr {
+    page-break-inside: avoid;
+  }
+  @page {
+    margin: 12mm;
+  }
+}
