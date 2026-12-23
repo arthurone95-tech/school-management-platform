@@ -2715,6 +2715,17 @@ body.sidebar-collapsed .modal-backdrop--right {
   align-items: start;
 }
 
+/* Class history takes twice the width of a normal card on wide screens. */
+.profile-grid__wide {
+  grid-column: span 2;
+}
+
+@media (max-width: 900px) {
+  .profile-grid__wide {
+    grid-column: auto;
+  }
+}
+
 /* Attendance and results share a row on wide screens. */
 .profile-split {
   display: grid;

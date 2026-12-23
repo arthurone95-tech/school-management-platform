@@ -21,6 +21,8 @@ export interface LearnerSummary {
   readonly gender: string;
   readonly dateOfBirth: string;
   readonly status: string;
+  /** Portal account state: active means the learner activated their account. */
+  readonly portalAccessState?: string;
   readonly classId: string | null;
   readonly className: string | null;
   /** GES level of the current class, for "Diamond · Basic 4" display. */

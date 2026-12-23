@@ -125,12 +125,6 @@ export function PortalAccountClient() {
                 </dd>
               </div>
               <div className="profile-field">
-                <dt className="profile-field__label">Student email</dt>
-                <dd className="profile-field__value">
-                  {learner.studentEmail ?? "Not recorded"}
-                </dd>
-              </div>
-              <div className="profile-field">
                 <dt className="profile-field__label">Health / medical status</dt>
                 <dd className="profile-field__value">
                   {learner.healthStatus ?? "Not recorded"}

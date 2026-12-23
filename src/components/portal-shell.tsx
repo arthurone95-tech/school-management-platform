@@ -38,7 +38,6 @@ export function PortalShell({ children }: { readonly children: ReactNode }) {
           learner?: {
             firstName?: string;
             lastName?: string;
-            studentEmail?: string | null;
             username?: string;
           };
         }) => {
@@ -49,7 +48,7 @@ export function PortalShell({ children }: { readonly children: ReactNode }) {
             .trim();
           setAccount({
             name,
-            email: data.learner.studentEmail ?? data.learner.username ?? "",
+            email: data.learner.username ?? "",
           });
         },
       )

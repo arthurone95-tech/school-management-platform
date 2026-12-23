@@ -61,7 +61,7 @@ export type EnrolResult =
 
 /** Column list shared by the single-learner and page queries. */
 const LEARNER_COLUMNS =
-  "id, username, registration_number, first_name, last_name, gender, date_of_birth, status";
+  "id, username, registration_number, first_name, last_name, gender, date_of_birth, status, portal_access_state";
 
 /**
  * The full record, fetched one learner at a time for the correction form. The
@@ -69,7 +69,7 @@ const LEARNER_COLUMNS =
  * list response carries only what the list needs (docs/SECURITY_AND_PRIVACY.md
  * 4, docs/AGENTS.md 7).
  */
-const LEARNER_DETAIL_COLUMNS = `${LEARNER_COLUMNS}, residential_address, guardian_phone, guardian_email, student_email, health_status, created_at, portal_access_state, auth_user_id, erased_at`;
+const LEARNER_DETAIL_COLUMNS = `${LEARNER_COLUMNS}, residential_address, guardian_phone, guardian_email, student_email, health_status, created_at, auth_user_id, erased_at`;
 
 interface RawLearner {
   id: string;
@@ -80,6 +80,7 @@ interface RawLearner {
   gender: string;
   date_of_birth: string;
   status: string;
+  portal_access_state: string;
 }
 
 function toSummary(
@@ -97,6 +98,7 @@ function toSummary(
     gender: row.gender,
     dateOfBirth: row.date_of_birth,
     status: row.status,
+    portalAccessState: row.portal_access_state,
     classId: placement?.class_id ?? null,
     className: placement?.class_name ?? null,
     classGesLevel: placement?.ges_level ?? null,

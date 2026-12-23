@@ -62,6 +62,7 @@ type RowEditor =
   | { readonly learnerId: string; readonly mode: "class" };
 
 interface EnrolSuccess {
+  readonly learnerId: string;
   readonly name: string;
   readonly username: string;
   readonly registrationNumber: string;
@@ -90,7 +91,6 @@ const EMPTY_FORM = {
   residentialAddress: "",
   guardianPhone: "",
   guardianEmail: "",
-  studentEmail: "",
   healthStatus: "",
   classId: "",
 };
@@ -531,6 +531,13 @@ export function LearnersClient({
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState<EnrolSuccess | null>(null);
+  const [activation, setActivation] = useState<{
+    code: string;
+    expiresAt: string;
+  } | null>(null);
+  const [activationBusy, setActivationBusy] = useState(false);
+  const [activationError, setActivationError] = useState<string | null>(null);
+  const [activationCopied, setActivationCopied] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   // One inline editor at a time, for one student.
@@ -698,12 +705,15 @@ export function LearnersClient({
       }
 
       setSuccess({
+        learnerId: payload.learner.id,
         name: fullName(payload.learner),
         username: payload.learner.username,
         registrationNumber: payload.learner.registrationNumber,
         className: payload.learner.className ?? "the class",
         completedExisting: payload.completedExisting === true,
       });
+      setActivation(null);
+      setActivationError(null);
       setForm({ ...EMPTY_FORM, classId: form.classId });
       setListState({ kind: "loading" });
       setPage(1);
@@ -712,6 +722,52 @@ export function LearnersClient({
       setFormError(NETWORK_MESSAGE);
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function issueActivation(learnerId: string) {
+    setActivationBusy(true);
+    setActivationError(null);
+    setActivation(null);
+    setActivationCopied(false);
+    try {
+      const response = await fetch("/api/admin/portal-credentials", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ learnerId, purpose: "activation" }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        readonly ok?: boolean;
+        readonly error?: string;
+        readonly code?: string;
+        readonly expiresAt?: string;
+      };
+      if (
+        !response.ok ||
+        payload.ok !== true ||
+        typeof payload.code !== "string" ||
+        typeof payload.expiresAt !== "string"
+      ) {
+        setActivationError(
+          payload.error ?? "The activation code could not be issued.",
+        );
+        return;
+      }
+      setActivation({ code: payload.code, expiresAt: payload.expiresAt });
+    } catch {
+      setActivationError(NETWORK_MESSAGE);
+    } finally {
+      setActivationBusy(false);
+    }
+  }
+
+  async function copyActivation(code: string) {
+    try {
+      await navigator.clipboard.writeText(code);
+      setActivationCopied(true);
+      window.setTimeout(() => setActivationCopied(false), 2000);
+    } catch {
+      setActivationError("The code could not be copied. Select it and copy it.");
     }
   }
 
@@ -739,7 +795,6 @@ export function LearnersClient({
       residentialAddress: detail.residentialAddress,
       guardianPhone: detail.guardianPhone,
       guardianEmail: detail.guardianEmail ?? "",
-      studentEmail: detail.studentEmail ?? "",
       healthStatus: detail.healthStatus ?? "",
       classId: detail.classId ?? "",
     });
@@ -787,9 +842,6 @@ export function LearnersClient({
     }
     if (detailForm.guardianEmail !== (detail.guardianEmail ?? "")) {
       payload.guardianEmail = detailForm.guardianEmail;
-    }
-    if (detailForm.studentEmail !== (detail.studentEmail ?? "")) {
-      payload.studentEmail = detailForm.studentEmail;
     }
     if (detailForm.healthStatus !== (detail.healthStatus ?? "")) {
       payload.healthStatus = detailForm.healthStatus.trim() === "" ? null : detailForm.healthStatus;
@@ -1008,7 +1060,11 @@ export function LearnersClient({
                   type="search"
                   placeholder="Name, username, registration no. or student ID"
                   value={searchInput}
-                  onChange={(event) => setSearchInput(event.target.value)}
+                  onChange={(event) => {
+                    setSearchInput(event.target.value);
+                    setAppliedSearch(event.target.value);
+                    setPage(1);
+                  }}
                 />
                 <SelectField
                   label="Status"
@@ -1019,9 +1075,12 @@ export function LearnersClient({
                     { value: "inactive", label: "Inactive" },
                   ]}
                   value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(event.target.value as LearnerStatus | "all")
-                  }
+                  onChange={(event) => {
+                    const value = event.target.value as LearnerStatus | "all";
+                    setStatusFilter(value);
+                    setAppliedStatus(value);
+                    setPage(1);
+                  }}
                 />
                 <SelectField
                   label="Gender"
@@ -1034,9 +1093,12 @@ export function LearnersClient({
                     })),
                   ]}
                   value={genderFilter}
-                  onChange={(event) =>
-                    setGenderFilter(event.target.value as Gender | "all")
-                  }
+                  onChange={(event) => {
+                    const value = event.target.value as Gender | "all";
+                    setGenderFilter(value);
+                    setAppliedGender(value);
+                    setPage(1);
+                  }}
                 />
                 <SelectField
                   label="Class"
@@ -1051,21 +1113,12 @@ export function LearnersClient({
                       : []),
                   ]}
                   value={classFilter}
-                  onChange={(event) => setClassFilter(event.target.value)}
-                />
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => {
-                    setAppliedSearch(searchInput);
-                    setAppliedClass(classFilter);
-                    setAppliedStatus(statusFilter);
-                    setAppliedGender(genderFilter);
+                  onChange={(event) => {
+                    setClassFilter(event.target.value);
+                    setAppliedClass(event.target.value);
                     setPage(1);
                   }}
-                >
-                  Apply Filters
-                </Button>
+                />
                 {(appliedSearch ||
                   appliedClass ||
                   appliedStatus !== "all" ||
@@ -1160,8 +1213,12 @@ export function LearnersClient({
                         <div className="record__main">
                           <p className="record__title">{fullName(learner)}</p>
                           <p className="record__meta">
-                            <span className={`badge badge--${active ? "active" : "inactive"}`}>
-                              {active ? "Enrolled" : "Inactive"}
+                            <span className={`badge badge--${!active ? "inactive" : learner.portalAccessState === "active" ? "active" : "pending"}`}>
+                              {!active
+                                ? "Inactive"
+                                : learner.portalAccessState === "active"
+                                  ? "Enrolled"
+                                  : "Pending"}
                             </span>
                             <span>{learner.className ?? "No class yet"}</span>
                           </p>
@@ -1300,7 +1357,6 @@ export function LearnersClient({
               <TextField label="Residential address" name="residentialAddress" required value={detailForm.residentialAddress} onChange={(event) => updateDetail("residentialAddress", event.target.value)} />
               <TextField label="Guardian phone" name="guardianPhone" type="tel" required value={detailForm.guardianPhone} onChange={(event) => updateDetail("guardianPhone", event.target.value)} />
               <TextField label="Guardian email (optional)" name="guardianEmail" type="email" value={detailForm.guardianEmail} onChange={(event) => updateDetail("guardianEmail", event.target.value)} />
-              <TextField label="Student email (optional)" name="studentEmail" type="email" value={detailForm.studentEmail} onChange={(event) => updateDetail("studentEmail", event.target.value)} />
               <TextField label="Health / medical status (optional)" name="healthStatus" value={detailForm.healthStatus} onChange={(event) => updateDetail("healthStatus", event.target.value)} />
               {rowError ? <Alert variant="error">{rowError}</Alert> : null}
               <div className="cluster">
@@ -1328,11 +1384,50 @@ export function LearnersClient({
         <Modal open={enrolOpen} onClose={() => setEnrolOpen(false)} title="Add student" description="All fields are required unless marked optional. A username and registration number are generated automatically." size="lg">
           {success ? (
             <Alert variant="success">
-              {success.completedExisting ? (
-                <>Completed the enrolment for <strong>{success.name}</strong>, placing them in {success.className}. Registration number: <strong>{success.registrationNumber}</strong>. Username: <strong>{success.username}</strong>.</>
-              ) : (
-                <><strong>{success.name}</strong> is enrolled in {success.className}. Registration number: <strong>{success.registrationNumber}</strong>. Username: <strong>{success.username}</strong>.</>
-              )}
+              <div className="stack stack--sm">
+                <div>
+                  {success.completedExisting ? (
+                    <>Completed the enrolment for <strong>{success.name}</strong>, placing them in {success.className}. Registration number: <strong>{success.registrationNumber}</strong>. Username: <strong>{success.username}</strong>.</>
+                  ) : (
+                    <><strong>{success.name}</strong> is enrolled in {success.className}. Registration number: <strong>{success.registrationNumber}</strong>. Username: <strong>{success.username}</strong>.</>
+                  )}
+                </div>
+                <div className="cluster">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    loading={activationBusy}
+                    onClick={() => void issueActivation(success.learnerId)}
+                  >
+                    {activation ? "Reissue activation code" : "Issue activation code"}
+                  </Button>
+                  {activation ? (
+                    <>
+                      <strong className="mono">{activation.code}</strong>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void copyActivation(activation.code)}
+                      >
+                        {activationCopied ? "Copied" : "Copy code"}
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
+                {activation ? (
+                  <p className="muted" style={{ margin: 0 }}>
+                    Expires {formatDateTime(activation.expiresAt)}. Share it with
+                    the parent or student.
+                  </p>
+                ) : null}
+                {activationError ? (
+                  <p className="field__error" role="alert">
+                    {activationError}
+                  </p>
+                ) : null}
+              </div>
             </Alert>
           ) : null}
           {formError ? <Alert variant="error">{formError}</Alert> : null}

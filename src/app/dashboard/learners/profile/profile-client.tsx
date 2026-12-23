@@ -26,10 +26,8 @@ import {
 } from "@/lib/enrolment/requests";
 import type { LearnerDetail } from "@/lib/enrolment/types";
 
-import { LearnerDataActions } from "./data-actions";
 import {
   GENDER_OPTIONS,
-  LearnerPrintableProfile,
   NETWORK_MESSAGE,
   fetchDetail,
   fullName,
@@ -79,12 +77,9 @@ function initials(detail: LearnerDetail): string {
 }
 
 export function ProfileClient({
-  schoolName,
   canRead,
   canCorrect,
   canPortalManage,
-  canExport,
-  canErase,
 }: {
   readonly schoolName: string | null;
   readonly canRead: boolean;
@@ -110,7 +105,6 @@ export function ProfileClient({
     residentialAddress: "",
     guardianPhone: "",
     guardianEmail: "",
-    studentEmail: "",
     healthStatus: "",
   });
   const [saving, setSaving] = useState(false);
@@ -119,9 +113,10 @@ export function ProfileClient({
 
   const [credential, setCredential] = useState<IssuedCredential | null>(null);
   const [credentialError, setCredentialError] = useState<string | null>(null);
-  const [credentialBusy, setCredentialBusy] = useState(false);
-
-  const [printing, setPrinting] = useState(false);
+  const [credentialBusy, setCredentialBusy] = useState<
+    "activation" | "reset" | null
+  >(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!canRead || !learnerId) return;
@@ -156,7 +151,6 @@ export function ProfileClient({
       residentialAddress: record.residentialAddress,
       guardianPhone: record.guardianPhone,
       guardianEmail: record.guardianEmail ?? "",
-      studentEmail: record.studentEmail ?? "",
       healthStatus: record.healthStatus ?? "",
     });
     setEditOpen(true);
@@ -177,8 +171,6 @@ export function ProfileClient({
       payload.guardianPhone = form.guardianPhone;
     if (form.guardianEmail !== (record.guardianEmail ?? ""))
       payload.guardianEmail = form.guardianEmail;
-    if (form.studentEmail !== (record.studentEmail ?? ""))
-      payload.studentEmail = form.studentEmail;
     if (form.healthStatus !== (record.healthStatus ?? ""))
       payload.healthStatus =
         form.healthStatus.trim() === "" ? null : form.healthStatus;
@@ -225,7 +217,8 @@ export function ProfileClient({
   ) {
     setCredential(null);
     setCredentialError(null);
-    setCredentialBusy(true);
+    setCopied(false);
+    setCredentialBusy(purpose);
     try {
       const response = await fetch("/api/admin/portal-credentials", {
         method: "POST",
@@ -259,18 +252,18 @@ export function ProfileClient({
     } catch {
       setCredentialError(NETWORK_MESSAGE);
     } finally {
-      setCredentialBusy(false);
+      setCredentialBusy(null);
     }
   }
 
-  function requestPrint() {
-    setPrinting(true);
-    // The print-only card is committed on the next render; defer the dialog so
-    // it is included, then remove the card from the normal UI.
-    window.setTimeout(() => {
-      window.print();
-      setPrinting(false);
-    }, 0);
+  async function copyCredential(code: string) {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCredentialError("The code could not be copied. Select it and copy it.");
+    }
   }
 
   const backLink = (
@@ -327,6 +320,13 @@ export function ProfileClient({
   }
 
   const active = detail.status === "active";
+  // "Enrolled" only once the learner's portal account is actually active;
+  // before that the account is still pending activation.
+  const heroBadge = !active
+    ? { className: "badge badge--inactive", label: "Inactive" }
+    : detail.portalAccessState === "active"
+      ? { className: "badge badge--active", label: "Enrolled" }
+      : { className: "badge badge--pending", label: "Pending" };
 
   return (
     <div className="dashboard-shell stack">
@@ -340,19 +340,12 @@ export function ProfileClient({
           <div className="profile-hero__main">
             <h1 className="profile-hero__name">{fullName(detail)}</h1>
             <p className="profile-hero__meta">
-              <span
-                className={`badge badge--${active ? "active" : "inactive"}`}
-              >
-                {active ? "Enrolled" : "Inactive"}
-              </span>
+              <span className={heroBadge.className}>{heroBadge.label}</span>
               <span>{detail.className ?? "No class yet"}</span>
               <span>Reg. no. {detail.registrationNumber}</span>
             </p>
           </div>
           <div className="cluster">
-            <Button variant="secondary" size="sm" onClick={requestPrint}>
-              Print profile
-            </Button>
             {canCorrect ? (
               <Button
                 variant="primary"
@@ -379,9 +372,6 @@ export function ProfileClient({
               </ProfileField>
               <ProfileField label="Residential address">
                 {detail.residentialAddress}
-              </ProfileField>
-              <ProfileField label="Student email">
-                {detail.studentEmail ?? "Not recorded"}
               </ProfileField>
               <ProfileField label="Health / medical status">
                 {detail.healthStatus ?? "Not recorded"}
@@ -432,7 +422,13 @@ export function ProfileClient({
                 {detail.username}
               </ProfileField>
               <ProfileField label="Portal access">
-                {portalStateLabel(detail.portalAccessState)}
+                <span
+                  className={`badge badge--${
+                    detail.portalAccessState === "active" ? "active" : "pending"
+                  }`}
+                >
+                  {portalStateLabel(detail.portalAccessState)}
+                </span>
               </ProfileField>
               <ProfileField label="Last sign-in">
                 {formatDateTime(detail.lastSignInAt)}
@@ -447,15 +443,17 @@ export function ProfileClient({
                   <Button
                     variant="secondary"
                     size="sm"
-                    loading={credentialBusy}
+                    loading={credentialBusy === "activation"}
                     onClick={() => void issueCredential(detail, "activation")}
                   >
-                    Issue activation code
+                    {detail.portalAccessState === "none"
+                      ? "Issue activation code"
+                      : "Reissue activation code"}
                   </Button>
                   <Button
                     variant="secondary"
                     size="sm"
-                    loading={credentialBusy}
+                    loading={credentialBusy === "reset"}
                     onClick={() => void issueCredential(detail, "reset")}
                   >
                     Issue reset code
@@ -463,11 +461,30 @@ export function ProfileClient({
                 </div>
                 {credential ? (
                   <Alert variant="success">
-                    {credential.purpose === "activation"
-                      ? "Activation"
-                      : "Reset"}{" "}
-                    code: <strong className="mono">{credential.code}</strong>.
-                    Expires {formatDateTime(credential.expiresAt)}.
+                    <div
+                      className="cluster"
+                      style={{
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        justifyContent: "space-between",
+                      }}
+                    >
+                      <span>
+                        {credential.purpose === "activation"
+                          ? "Activation"
+                          : "Reset"}{" "}
+                        code: <strong className="mono">{credential.code}</strong>.
+                        Expires {formatDateTime(credential.expiresAt)}.
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void copyCredential(credential.code)}
+                      >
+                        {copied ? "Copied" : "Copy code"}
+                      </Button>
+                    </div>
                   </Alert>
                 ) : null}
                 {credentialError ? (
@@ -477,10 +494,9 @@ export function ProfileClient({
             ) : null}
           </CardBody>
         </Card>
-      </div>
 
-      <Card>
-        <CardHeader title="Class history" />
+        <Card className="profile-grid__wide">
+          <CardHeader title="Class history" />
         <CardBody>
           {detail.placementHistory.length === 0 ? (
             <p className="muted">No class history recorded.</p>
@@ -511,16 +527,8 @@ export function ProfileClient({
             </div>
           )}
         </CardBody>
-      </Card>
-
-      <LearnerDataActions
-        learnerId={detail.id}
-        registrationNumber={detail.registrationNumber}
-        status={detail.status}
-        erased={detail.erasedAt !== null}
-        canExport={canExport}
-        canErase={canErase}
-      />
+        </Card>
+      </div>
 
       <div className="profile-split">
         <Card>
@@ -671,13 +679,6 @@ export function ProfileClient({
             }
           />
           <TextField
-            label="Student email (optional)"
-            name="studentEmail"
-            type="email"
-            value={form.studentEmail}
-            onChange={(event) => updateForm("studentEmail", event.target.value)}
-          />
-          <TextField
             label="Health / medical status (optional)"
             name="healthStatus"
             value={form.healthStatus}
@@ -698,10 +699,6 @@ export function ProfileClient({
           </div>
         </form>
       </Modal>
-
-      {printing ? (
-        <LearnerPrintableProfile detail={detail} schoolName={schoolName} />
-      ) : null}
     </div>
   );
 }
