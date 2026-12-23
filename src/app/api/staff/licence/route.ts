@@ -1,14 +1,15 @@
 import type { NextResponse } from "next/server";
 import { json } from "@/lib/server/http";
-import { resolveSchoolMembership } from "@/lib/server/school-access";
+import { resolveSchoolAccess } from "@/lib/server/school-access";
 import { getSchoolLicenceState, countActiveLearners, isReadOnlyLicence } from "@/lib/server/licensing";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function GET(): Promise<NextResponse> {
   const supabase = await createSupabaseServerClient();
-  // Any active member may see their own school's plan; reading it must work in
-  // read-only mode, so this deliberately does not require a write permission.
-  const access = await resolveSchoolMembership(supabase);
+  // Plan and usage is school administration. `report.read` is held by owners
+  // and administrators and, unlike a write permission, still works while the
+  // school is read-only.
+  const access = await resolveSchoolAccess(supabase, "report.read");
   if (!access.ok) return json({ ok: false, error: access.message }, access.status);
 
   const [state, activeCount] = await Promise.all([

@@ -44,6 +44,19 @@ export async function SchoolGate() {
     context.hasPermission("ownership.manage"),
   ]);
 
+  // A teacher holds none of these; the page is for school administration.
+  if (
+    !canManageSchool &&
+    !canReadAcademic &&
+    !canManageAcademic &&
+    !canManageSubjects &&
+    !canManageGrading &&
+    !canReadClasses &&
+    !canManageOwnership
+  ) {
+    redirect("/dashboard");
+  }
+
   return (
     <SchoolClient
       role={context.role}
