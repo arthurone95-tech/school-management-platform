@@ -72,6 +72,12 @@ function money(value: number | null | undefined): string {
   return typeof value === "number" ? `GHS ${value.toFixed(2)}` : "–";
 }
 
+/** Scores are whole numbers in normal use; drop the trailing ".0" if present. */
+function score(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "–";
+  return String(Math.round(value * 100) / 100);
+}
+
 export function TerminalReportCard(props: TerminalReportCardProps) {
   const {
     schoolName,
@@ -132,9 +138,9 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
       subjectRows.push(
         <tr key={subject.name}>
           <td>{subject.name}</td>
-          <td className="text-center">{cs ?? "–"}</td>
-          <td className="text-center">{es ?? "–"}</td>
-          <td className="text-center">{ts ?? "–"}</td>
+          <td className="text-center">{score(cs)}</td>
+          <td className="text-center">{score(es)}</td>
+          <td className="text-center">{score(ts)}</td>
           <td className="text-center">{positionLabel(subject.position)}</td>
           <td>{subject.remarks ?? "-"}</td>
         </tr>,
@@ -146,13 +152,13 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
           <strong>TOTAL</strong>
         </td>
         <td className="text-center">
-          <strong>{markedSubjects > 0 ? totalClass.toFixed(1) : "–"}</strong>
+          <strong>{markedSubjects > 0 ? score(totalClass) : "–"}</strong>
         </td>
         <td className="text-center">
-          <strong>{markedSubjects > 0 ? totalExam.toFixed(1) : "–"}</strong>
+          <strong>{markedSubjects > 0 ? score(totalExam) : "–"}</strong>
         </td>
         <td className="text-center">
-          <strong>{markedSubjects > 0 ? totalOverall.toFixed(1) : "–"}</strong>
+          <strong>{markedSubjects > 0 ? score(totalOverall) : "–"}</strong>
         </td>
         <td className="text-center">-</td>
         <td>-</td>
@@ -288,15 +294,19 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
           <table className="conduct-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "8pt" }}>
             <tbody>
               <tr>
-                <td style={{ padding: "3px 6px", border: "1px solid #000" }}><strong>ATTENDANCE:</strong> {attendance ?? "-"} / {totalDays ?? "-"}</td>
-                <td style={{ padding: "3px 6px", border: "1px solid #000" }}><strong>PROMOTED TO:</strong> {promotedTo ?? "Same Class"}</td>
+                <td style={{ padding: "3px 6px", border: "1px solid #000", textAlign: "left" }}><strong>ATTENDANCE:</strong> {attendance ?? "-"} / {totalDays ?? "-"}</td>
               </tr>
               <tr>
-                <td style={{ padding: "3px 6px", border: "1px solid #000" }}><strong>CONDUCT:</strong> {(conduct ?? "-").toUpperCase()}</td>
-                <td style={{ padding: "3px 6px", border: "1px solid #000" }}><strong>ATTITUDE:</strong> {(attitude ?? "-").toUpperCase()}</td>
+                <td style={{ padding: "3px 6px", border: "1px solid #000", textAlign: "left" }}><strong>PROMOTED TO:</strong> {promotedTo ?? "Same Class"}</td>
               </tr>
               <tr>
-                <td colSpan={2} style={{ padding: "3px 6px", border: "1px solid #000" }}><strong>INTEREST:</strong> {(interest ?? "-").toUpperCase()}</td>
+                <td style={{ padding: "3px 6px", border: "1px solid #000", textAlign: "left" }}><strong>CONDUCT:</strong> {(conduct ?? "-").toUpperCase()}</td>
+              </tr>
+              <tr>
+                <td style={{ padding: "3px 6px", border: "1px solid #000", textAlign: "left" }}><strong>ATTITUDE:</strong> {(attitude ?? "-").toUpperCase()}</td>
+              </tr>
+              <tr>
+                <td style={{ padding: "3px 6px", border: "1px solid #000", textAlign: "left" }}><strong>INTEREST:</strong> {(interest ?? "-").toUpperCase()}</td>
               </tr>
             </tbody>
           </table>
@@ -305,11 +315,13 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
         <div style={{ background: "#f9f9f9", padding: "6px 10px", border: "1px solid #ddd", margin: "6px 0", fontSize: "8pt" }}>
           <p style={{ margin: 0 }}><strong>CLASS TEACHER&apos;S REMARKS:</strong> {(teacherRemarks ?? "-").toUpperCase()}</p>
         </div>
+        {headTeacherRemarks ? (
+          <div style={{ background: "#f9f9f9", padding: "6px 10px", border: "1px solid #ddd", margin: "6px 0", fontSize: "8pt" }}>
+            <p style={{ margin: 0 }}><strong>HEADMASTER&apos;S REMARKS:</strong> {headTeacherRemarks.toUpperCase()}</p>
+          </div>
+        ) : null}
         {reportStatus === "confirmed" ? (
           <>
-            <div style={{ background: "#f9f9f9", padding: "6px 10px", border: "1px solid #ddd", margin: "6px 0", fontSize: "8pt" }}>
-              <p style={{ margin: 0 }}><strong>HEAD TEACHER&apos;S REMARKS:</strong> {(headTeacherRemarks ?? "-").toUpperCase()}</p>
-            </div>
             {signOffMode === "stamp" ? (
               <div
                 className="report-card-signoff report-card-signoff--stamp"
@@ -337,14 +349,44 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
         {bills ? (
           <div style={{ margin: "8px 0", padding: "8px 12px", border: "1px solid #000", fontSize: "8pt" }}>
             <h4 style={{ margin: "0 0 4px 0" }}>Next Term Bills</h4>
-            <p style={{ margin: "2px 0" }}><strong>School Fees:</strong> {money(bills.schoolFees)}</p>
-            <p style={{ margin: "2px 0" }}><strong>Arrears:</strong> {money(bills.arrears)}</p>
-            <p style={{ margin: "2px 0" }}><strong>Next Term Fees:</strong> {money(bills.nextTermFee)}</p>
-            <p style={{ margin: "2px 0" }}><strong>Motivational Fees:</strong> {money(bills.motivationalFees)}</p>
-            <p style={{ margin: "2px 0" }}><strong>Maintenance Fees:</strong> {money(bills.maintenanceFees)}</p>
-            <p style={{ margin: "2px 0" }}><strong>First Aid:</strong> {money(bills.firstAid)}</p>
-            <hr style={{ margin: "4px 0", border: "1px dashed #ccc" }} />
-            <p style={{ margin: "2px 0", fontWeight: "bold" }}><strong>Total Balance Due:</strong> {money(billTotal)}</p>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr>
+                  <th style={{ padding: "2px 6px", border: "1px solid #000", textAlign: "left" }}>Items</th>
+                  <th style={{ padding: "2px 6px", border: "1px solid #000", textAlign: "right" }}>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style={{ padding: "2px 6px", border: "1px solid #000" }}>School Fees</td>
+                  <td style={{ padding: "2px 6px", border: "1px solid #000", textAlign: "right" }}>{money(bills.schoolFees)}</td>
+                </tr>
+                <tr>
+                  <td style={{ padding: "2px 6px", border: "1px solid #000" }}>Arrears</td>
+                  <td style={{ padding: "2px 6px", border: "1px solid #000", textAlign: "right" }}>{money(bills.arrears)}</td>
+                </tr>
+                <tr>
+                  <td style={{ padding: "2px 6px", border: "1px solid #000" }}>Next Term Fees</td>
+                  <td style={{ padding: "2px 6px", border: "1px solid #000", textAlign: "right" }}>{money(bills.nextTermFee)}</td>
+                </tr>
+                <tr>
+                  <td style={{ padding: "2px 6px", border: "1px solid #000" }}>Motivational Fees</td>
+                  <td style={{ padding: "2px 6px", border: "1px solid #000", textAlign: "right" }}>{money(bills.motivationalFees)}</td>
+                </tr>
+                <tr>
+                  <td style={{ padding: "2px 6px", border: "1px solid #000" }}>Maintenance Fees</td>
+                  <td style={{ padding: "2px 6px", border: "1px solid #000", textAlign: "right" }}>{money(bills.maintenanceFees)}</td>
+                </tr>
+                <tr>
+                  <td style={{ padding: "2px 6px", border: "1px solid #000" }}>First Aid</td>
+                  <td style={{ padding: "2px 6px", border: "1px solid #000", textAlign: "right" }}>{money(bills.firstAid)}</td>
+                </tr>
+                <tr style={{ fontWeight: "bold" }}>
+                  <td style={{ padding: "2px 6px", border: "1px solid #000" }}>Total Balance Due</td>
+                  <td style={{ padding: "2px 6px", border: "1px solid #000", textAlign: "right" }}>{money(billTotal)}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         ) : null}
 

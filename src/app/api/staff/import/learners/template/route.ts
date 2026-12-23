@@ -110,16 +110,10 @@ export async function GET(): Promise<NextResponse> {
       };
     }
     const birthDate = sheet.getCell(`D${row}`);
+    // A number format only guides the display. A hard Excel date validation
+    // rejects a valid date typed as text (Excel keeps "2022-05-23" as text in a
+    // dd/mm/yyyy locale), so the server validates the real value instead.
     birthDate.numFmt = "yyyy-mm-dd";
-    birthDate.dataValidation = {
-      type: "date",
-      operator: "between",
-      allowBlank: false,
-      formulae: ["DATE(2000,1,1)", "TODAY()"],
-      showErrorMessage: true,
-      errorTitle: "Enter a date",
-      error: "Use a date like 2016-05-04 (YYYY-MM-DD), not in the future.",
-    };
   }
 
   const info = workbook.addWorksheet("Instructions");
