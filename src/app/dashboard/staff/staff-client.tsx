@@ -17,6 +17,7 @@ import {
   type MemberStatusAction,
 } from "@/lib/administration/requests";
 import type { StaffMemberSummary } from "@/lib/administration/types";
+import { csvCell, downloadTextFile } from "@/lib/download";
 import type { ClassSummary } from "@/lib/enrolment/types";
 import type { SubjectSummary } from "@/lib/administration/types";
 import { roleLabel } from "@/lib/staff/roles";
@@ -199,6 +200,36 @@ export function StaffClient({
     setReloadKey((k) => k + 1);
   }
 
+  function exportStaff() {
+    const rows = members ?? [];
+    const header = [
+      "First name",
+      "Last name",
+      "Email",
+      "Role",
+      "Status",
+      "Joined",
+      "Last sign-in",
+    ];
+    const lines = [
+      header.join(","),
+      ...rows.map((member) =>
+        [
+          member.firstName ?? "",
+          member.lastName ?? "",
+          member.email ?? "",
+          member.role,
+          member.status,
+          member.joinedAt ?? "",
+          member.lastSignInAt ?? "",
+        ]
+          .map(csvCell)
+          .join(","),
+      ),
+    ];
+    downloadTextFile("staff.csv", `${lines.join("\n")}\n`);
+  }
+
   async function applyStatus(
     member: StaffMemberSummary,
     action: MemberStatusAction,
@@ -280,26 +311,36 @@ export function StaffClient({
           title="Staff"
           description="The staff in your school. Suspending or revoking a member removes access immediately and is never a deletion."
           actions={
-            canManageMembers || canManageOwnership ? (
-              <>
-                {canManageMembers ? (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      setInviteOpen(true);
-                      setInviteLink(null);
-                      setInviteError(null);
-                    }}
-                  >
-                    Invite Staff
-                  </Button>
-                ) : null}
-                {canManageOwnership ? (
-                  <InviteAdministrator onInvited={reloadMembers} />
-                ) : null}
-              </>
-            ) : null
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={!members || members.length === 0}
+                onClick={exportStaff}
+              >
+                Export
+              </Button>
+              {canManageMembers || canManageOwnership ? (
+                <>
+                  {canManageMembers ? (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        setInviteOpen(true);
+                        setInviteLink(null);
+                        setInviteError(null);
+                      }}
+                    >
+                      Invite Staff
+                    </Button>
+                  ) : null}
+                  {canManageOwnership ? (
+                    <InviteAdministrator onInvited={reloadMembers} />
+                  ) : null}
+                </>
+              ) : null}
+            </>
           }
         />
 

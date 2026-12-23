@@ -367,6 +367,8 @@ async function recordExport(
 export interface ImportRowResult {
   readonly row: number;
   readonly registrationNumber: string | null;
+  readonly firstName: string;
+  readonly lastName: string;
   readonly learnerId: string | null;
   readonly created: boolean;
   readonly message: string | null;
@@ -464,7 +466,9 @@ export async function importLearners(input: {
       }
       results.push({
         row: row.row,
-        registrationNumber: row.registrationNumber,
+        registrationNumber: outcome.learner.registrationNumber ?? row.registrationNumber,
+        firstName: row.input.firstName,
+        lastName: row.input.lastName,
         learnerId: outcome.learner.id,
         created: true,
         message: outcome.completedExisting
@@ -477,6 +481,8 @@ export async function importLearners(input: {
     results.push({
       row: row.row,
       registrationNumber: row.registrationNumber,
+      firstName: row.input.firstName,
+      lastName: row.input.lastName,
       learnerId: null,
       created: false,
       message: outcome.message,

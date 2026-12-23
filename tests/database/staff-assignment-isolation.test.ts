@@ -169,6 +169,11 @@ describe("staff assignment isolation", () => {
       values ('${CLASS_A2}', '${SCHOOL_A}', 'Basic 5', 'basic5');
       insert into public.staff_assignments (school_id, membership_id, class_id)
       values ('${SCHOOL_A}', '${MEMBER_TEACHER_A}', '${CLASS_A2}');
+      -- Stale subject rows on the classes each teacher is about to leave.
+      insert into public.staff_assignments (school_id, membership_id, class_id, subject_name)
+      values
+        ('${SCHOOL_A}', '${MEMBER_OWNER_A}', '${CLASS_A}', 'Science'),
+        ('${SCHOOL_A}', '${MEMBER_TEACHER_A}', '${CLASS_A2}', 'ICT');
     `);
 
     await actAsUser(db, OWNER_A);

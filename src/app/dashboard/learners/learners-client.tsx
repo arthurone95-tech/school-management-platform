@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,11 @@ import type {
   LearnerDetail,
   LearnerSummary,
 } from "@/lib/enrolment/types";
+import {
+  IMPORT_TEMPLATE_EXAMPLE,
+  IMPORT_TEMPLATE_HEADER,
+} from "@/lib/dataexchange/learner-import";
+import { csvCell, downloadTextFile } from "@/lib/download";
 import { roleLabel } from "@/lib/staff/roles";
 
 type ClassesState =
@@ -538,6 +543,30 @@ export function LearnersClient({
   const [activationBusy, setActivationBusy] = useState(false);
   const [activationError, setActivationError] = useState<string | null>(null);
   const [activationCopied, setActivationCopied] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importCsv, setImportCsv] = useState<string | null>(null);
+  const [importFileName, setImportFileName] = useState("");
+  const [importBusy, setImportBusy] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importOutcome, setImportOutcome] = useState<{
+    readonly created: number;
+    readonly failed: number;
+    readonly results: readonly {
+      readonly row: number;
+      readonly registrationNumber: string | null;
+      readonly firstName: string;
+      readonly lastName: string;
+      readonly learnerId: string | null;
+      readonly created: boolean;
+      readonly message: string | null;
+    }[];
+    readonly issues: readonly { readonly row: number; readonly message: string }[];
+  } | null>(null);
+  const [activationCodes, setActivationCodes] = useState<
+    readonly { readonly name: string; readonly code: string }[]
+  >([]);
+  const [codesBusy, setCodesBusy] = useState(false);
+  const [codesCopied, setCodesCopied] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   // One inline editor at a time, for one student.
@@ -768,6 +797,132 @@ export function LearnersClient({
       window.setTimeout(() => setActivationCopied(false), 2000);
     } catch {
       setActivationError("The code could not be copied. Select it and copy it.");
+    }
+  }
+
+  function downloadTemplate() {
+    const lines = [
+      IMPORT_TEMPLATE_HEADER.join(","),
+      IMPORT_TEMPLATE_EXAMPLE.map(csvCell).join(","),
+    ];
+    downloadTextFile("student-import-template.csv", `${lines.join("\n")}\n`);
+  }
+
+  async function handleImportFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      setImportCsv(text);
+      setImportFileName(file.name);
+      setImportError(null);
+      setImportOutcome(null);
+      setActivationCodes([]);
+    } catch {
+      setImportError("The file could not be read.");
+    }
+  }
+
+  async function runImport() {
+    if (!importCsv) {
+      setImportError("Choose a CSV file first.");
+      return;
+    }
+    setImportBusy(true);
+    setImportError(null);
+    setImportOutcome(null);
+    setActivationCodes([]);
+    try {
+      const response = await fetch("/api/staff/import/learners", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ csv: importCsv }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        readonly ok?: boolean;
+        readonly error?: string;
+        readonly created?: number;
+        readonly failed?: number;
+        readonly results?: readonly {
+          readonly row: number;
+          readonly registrationNumber: string | null;
+          readonly firstName: string;
+          readonly lastName: string;
+          readonly learnerId: string | null;
+          readonly created: boolean;
+          readonly message: string | null;
+        }[];
+        readonly issues?: readonly {
+          readonly row: number;
+          readonly message: string;
+        }[];
+      };
+      if (!response.ok || payload.ok !== true) {
+        setImportError(payload.error ?? "The file could not be imported.");
+        return;
+      }
+      setImportOutcome({
+        created: payload.created ?? 0,
+        failed: payload.failed ?? 0,
+        results: payload.results ?? [],
+        issues: payload.issues ?? [],
+      });
+      setReloadKey((key) => key + 1);
+
+      // Issue one activation code per created learner and show them together.
+      const createdRows = (payload.results ?? []).filter(
+        (row) => row.created && row.learnerId,
+      );
+      if (createdRows.length > 0) {
+        setCodesBusy(true);
+        const codes: { name: string; code: string }[] = [];
+        for (const row of createdRows) {
+          try {
+            const codeResponse = await fetch("/api/admin/portal-credentials", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                learnerId: row.learnerId,
+                purpose: "activation",
+              }),
+            });
+            const codePayload = (await codeResponse.json().catch(() => ({}))) as {
+              readonly ok?: boolean;
+              readonly code?: string;
+            };
+            if (
+              codeResponse.ok &&
+              codePayload.ok === true &&
+              typeof codePayload.code === "string"
+            ) {
+              codes.push({
+                name: `${row.firstName} ${row.lastName}`.trim(),
+                code: codePayload.code,
+              });
+            }
+          } catch {
+            // One failed code does not stop the others.
+          }
+        }
+        setActivationCodes(codes);
+      }
+    } catch {
+      setImportError(NETWORK_MESSAGE);
+    } finally {
+      setCodesBusy(false);
+      setImportBusy(false);
+    }
+  }
+
+  async function copyAllCodes() {
+    try {
+      await navigator.clipboard.writeText(
+        activationCodes.map((entry) => `${entry.name}: ${entry.code}`).join("\n"),
+      );
+      setCodesCopied(true);
+      window.setTimeout(() => setCodesCopied(false), 2000);
+    } catch {
+      setImportError("The codes could not be copied. Use Download codes instead.");
     }
   }
 
@@ -1036,19 +1191,16 @@ export function LearnersClient({
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={reloadList}
-                    loading={listState.kind === "loading"}
+                    onClick={() => setImportOpen(true)}
                   >
-                    Refresh
+                    Import
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={listState.kind !== "ready" || listState.learners.length === 0}
-                    onClick={() => requestPrint("list")}
+                  <a
+                    className="btn btn--ghost btn--sm"
+                    href="/api/staff/export?kind=learners"
                   >
-                    Print list
-                  </Button>
+                    Export
+                  </a>
                 </div>
               }
             />
@@ -1454,6 +1606,154 @@ export function LearnersClient({
               </Button>
             </div>
           </form>
+        </Modal>
+
+        <Modal
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+          title="Import students"
+          description="Upload a class list. Registration numbers are generated by the system."
+          size="lg"
+        >
+          <div className="stack stack--sm">
+            <p className="muted">
+              Download the template, fill one row per student, save it as CSV,
+              then choose the file here.
+            </p>
+            <div className="cluster">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={downloadTemplate}
+              >
+                Download template
+              </Button>
+            </div>
+            <ul className="policy__list">
+              <li>Gender must be male, female or other.</li>
+              <li>Date of birth uses YYYY-MM-DD (for example 2016-05-04).</li>
+              <li>Class name must match one of your active classes exactly.</li>
+              <li>
+                Registration numbers are created automatically - do not type
+                them.
+              </li>
+              <li>Guardian email may be left blank.</li>
+            </ul>
+            <label className="field">
+              <span className="field__label">CSV file</span>
+              <input
+                className="field__input"
+                type="file"
+                accept=".csv,text/csv"
+                onChange={(event) => void handleImportFile(event)}
+              />
+              {importFileName ? (
+                <span className="field__hint">{importFileName}</span>
+              ) : null}
+            </label>
+            {importError ? <Alert variant="error">{importError}</Alert> : null}
+            <div className="cluster">
+              <Button
+                type="button"
+                loading={importBusy}
+                disabled={!importCsv}
+                onClick={() => void runImport()}
+              >
+                Import students
+              </Button>
+            </div>
+
+            {importOutcome ? (
+              <div className="stack stack--sm">
+                <Alert
+                  variant={importOutcome.failed > 0 ? "warning" : "success"}
+                >
+                  Imported {importOutcome.created} student(s).
+                  {importOutcome.failed > 0
+                    ? ` ${importOutcome.failed} failed.`
+                    : ""}
+                </Alert>
+                {importOutcome.issues.length > 0 ? (
+                  <ul className="policy__list">
+                    {importOutcome.issues.map((issue) => (
+                      <li key={`issue-${issue.row}`}>
+                        Line {issue.row}: {issue.message}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {importOutcome.results.filter((row) => !row.created).length >
+                0 ? (
+                  <ul className="policy__list">
+                    {importOutcome.results
+                      .filter((row) => !row.created)
+                      .map((row) => (
+                        <li key={`failed-${row.row}`}>
+                          Line {row.row} ({row.firstName} {row.lastName}):{" "}
+                          {row.message ?? "Could not be imported."}
+                        </li>
+                      ))}
+                  </ul>
+                ) : null}
+                {codesBusy ? (
+                  <p className="muted" role="status">
+                    Creating activation codes…
+                  </p>
+                ) : null}
+                {activationCodes.length > 0 ? (
+                  <div className="stack stack--sm">
+                    <p className="field__label" style={{ margin: 0 }}>
+                      Activation codes - shown once, save or copy them now
+                    </p>
+                    <div className="table-wrap">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Student</th>
+                            <th>Activation code</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {activationCodes.map((entry) => (
+                            <tr key={`${entry.name}-${entry.code}`}>
+                              <td>{entry.name}</td>
+                              <td className="mono">{entry.code}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="cluster">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          downloadTextFile(
+                            "activation-codes.txt",
+                            `${activationCodes
+                              .map((entry) => `${entry.name}: ${entry.code}`)
+                              .join("\n")}\n`,
+                          )
+                        }
+                      >
+                        Download codes
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void copyAllCodes()}
+                      >
+                        {codesCopied ? "Copied" : "Copy all"}
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         </Modal>
     </div>
   );

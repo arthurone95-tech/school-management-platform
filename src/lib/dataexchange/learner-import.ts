@@ -40,7 +40,6 @@ export const IMPORT_MAX_ROWS = 100;
 
 /** Columns a learner's class list must have. */
 export const REQUIRED_COLUMNS = [
-  "registration_number",
   "first_name",
   "last_name",
   "gender",
@@ -51,7 +50,7 @@ export const REQUIRED_COLUMNS = [
 ] as const;
 
 /** Columns that may be omitted; an absent column means "not supplied". */
-export const OPTIONAL_COLUMNS = ["guardian_email"] as const;
+export const OPTIONAL_COLUMNS = ["registration_number", "guardian_email"] as const;
 
 export interface ImportRowIssue {
   /** 1-based row number as it appears in the file, including the header. */
@@ -115,18 +114,6 @@ export function parseLearnerImport(input: {
     const lineNumber = offset + 2;
     const registrationNumber = readCell(row, columns, "registration_number");
 
-    // D-032 fixes the CSV contract: unlike the single-student form, an import
-    // row must carry its registration number. The server-generated fallback is
-    // only for rows typed into the form, not for a pre-existing class list.
-    if (registrationNumber === null || registrationNumber.trim() === "") {
-      issues.push({
-        row: lineNumber,
-        registrationNumber: null,
-        message: "The registration number is blank. Every learner needs one.",
-      });
-      return;
-    }
-
     const className = readCell(row, columns, "class_name");
     const classId = className === null ? null : input.classNameToId(className);
 
@@ -187,7 +174,6 @@ export function parseLearnerImport(input: {
 
 /** A template the interface offers for download, so the expected format is exact. */
 export const IMPORT_TEMPLATE_HEADER = [
-  "registration_number",
   "first_name",
   "last_name",
   "gender",
@@ -206,7 +192,6 @@ export const IMPORT_TEMPLATE_HEADER = [
  * the example a user copies should be usable verbatim without that extra step.
  */
 export const IMPORT_TEMPLATE_EXAMPLE = [
-  "A-001",
   "Ama",
   "Bello",
   "female",

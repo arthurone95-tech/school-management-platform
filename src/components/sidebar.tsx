@@ -20,7 +20,6 @@ import {
   PanelLeftOpen,
   Settings,
   ShieldCheck,
-  Upload,
   Users,
   X,
 } from "lucide-react";
@@ -107,13 +106,9 @@ export function Sidebar(props: SidebarProps) {
     });
   }
 
-  // Teachers do their attendance on /dashboard/attendance, so the tab is always
-  // visible for them, independent of the context flags. This only controls
-  // navigation; the attendance page, APIs and RLS still enforce who may read or
-  // record registers.
-  const showAttendance =
-    props.role === "teacher" ||
-    (props.canViewAttendance && props.role !== "school_administrator");
+  // Every role that holds attendance permissions sees the tab. Teachers get
+  // the register; owners and administrators get the read-only weekly overview.
+  const showAttendance = props.role === "teacher" || props.canViewAttendance;
 
   const items: NavItem[] = [
     {
@@ -169,12 +164,6 @@ export function Sidebar(props: SidebarProps) {
       label: "Notice Board",
       icon: CalendarRange,
       show: props.canViewNotices || props.canManageNotices,
-    },
-    {
-      href: "/dashboard/data",
-      label: "Import / export",
-      icon: Upload,
-      show: props.canViewData,
     },
     {
       href: "/dashboard/school",

@@ -50,7 +50,9 @@ describe("parseCsv", () => {
     if (result.ok) {
       expect(result.value.header).toEqual([...IMPORT_TEMPLATE_HEADER]);
       expect(result.value.rows).toHaveLength(1);
-      expect(result.value.rows[0][1]).toBe("Ama");
+      expect(
+        result.value.rows[0][IMPORT_TEMPLATE_HEADER.indexOf("first_name")],
+      ).toBe("Ama");
     }
   });
 
@@ -279,7 +281,7 @@ describe("parseLearnerImport", () => {
     if (result.ok) {
       expect(result.value.rows).toHaveLength(1);
       expect(result.value.rows[0].row).toBe(2);
-      expect(result.value.rows[0].input.registrationNumber).toBe("A-001");
+      expect(result.value.rows[0].input.registrationNumber).toBeUndefined();
       expect(result.value.rows[0].input.classId).toBe(classIds["Primary 1"]);
       expect(result.value.issues).toHaveLength(0);
     }
@@ -325,7 +327,7 @@ describe("parseLearnerImport", () => {
     const result = parse(
       csv(
         learnerRow({ registration_number: "A-001" }),
-        learnerRow({ registration_number: "" }),
+        learnerRow({ first_name: "" }),
         learnerRow({ registration_number: "A-003" }),
       ),
     );

@@ -138,11 +138,11 @@ async function loadTeacherData(
         string,
         { id: string; name: string; code: string | null }
       >();
-      let allSubjects = false;
       for (const row of currentRows) {
         const namedSubject = (row.subject_name ?? "").trim();
         if (!row.subject_id && !namedSubject) {
-          allSubjects = true;
+          // Class-teacher row: it grants access to the class, but the specific
+          // subjects saved beside it (if any) are what the teacher teaches.
           continue;
         }
         const id = row.subject_id ?? `name:${namedSubject}`;
@@ -155,6 +155,8 @@ async function loadTeacherData(
           code: details?.code ?? null,
         });
       }
+      // No subject rows at all means the class teacher covers every subject.
+      const allSubjects = assignedSubjects.size === 0;
 
       subjectEntries = [
         {
