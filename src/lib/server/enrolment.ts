@@ -694,8 +694,10 @@ export async function enrolLearner({
  * before the operation is called. Row Level Security is the real boundary.
  * ------------------------------------------------------------------------- */
 
-const CLASS_NAME_TAKEN_MESSAGE =
-  "A class with that name already exists in your school.";
+/** Clear duplicate-class message; other schools' classes are never mentioned. */
+export function classNameTakenMessage(name: string): string {
+  return `You already have a class called ${name.trim()}. Please choose a different name.`;
+}
 const CLASS_WRITE_FAILED_MESSAGE =
   "That change could not be saved. Please try again.";
 const LEARNER_NOT_FOUND_MESSAGE = "That student does not exist in your school.";
@@ -898,7 +900,7 @@ export async function createClass(params: {
     return {
       ok: false,
       reason: "duplicate",
-      message: CLASS_NAME_TAKEN_MESSAGE,
+      message: classNameTakenMessage(name),
     };
   }
 
@@ -926,7 +928,7 @@ export async function createClass(params: {
       return {
         ok: false,
         reason: "duplicate",
-        message: CLASS_NAME_TAKEN_MESSAGE,
+        message: classNameTakenMessage(name),
       };
     }
     return { ok: false, reason: "other", message: CLASS_WRITE_FAILED_MESSAGE };
@@ -1035,7 +1037,7 @@ export async function updateClass(params: {
       return {
         ok: false,
         reason: "duplicate",
-        message: CLASS_NAME_TAKEN_MESSAGE,
+        message: classNameTakenMessage(nextName),
       };
     }
   }
@@ -1077,7 +1079,7 @@ export async function updateClass(params: {
       return {
         ok: false,
         reason: "duplicate",
-        message: CLASS_NAME_TAKEN_MESSAGE,
+        message: classNameTakenMessage(nextName),
       };
     }
     return { ok: false, reason: "other", message: CLASS_WRITE_FAILED_MESSAGE };
