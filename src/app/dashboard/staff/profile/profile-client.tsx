@@ -7,8 +7,13 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { SelectField } from "@/components/ui/form";
+import { Modal } from "@/components/ui/modal";
 import { formatDateTime } from "@/lib/domain/display";
-import { getAssessableSubjectsForLevel } from "@/lib/school/subjects";
+import {
+  getAssessableSubjectsForLevel,
+  isEarlyYearsClass,
+  isEarlyYearsLevel,
+} from "@/lib/school/subjects";
 import type { StaffMemberSummary } from "@/lib/administration/types";
 import { roleLabel } from "@/lib/staff/roles";
 
@@ -125,7 +130,7 @@ export function ProfileClient({
 
   const backLink = (
     <Link href="/dashboard/staff" className="btn btn--ghost btn--sm profile-back">
-      ← Back to staff
+      â† Back to staff
     </Link>
   );
 
@@ -154,7 +159,7 @@ export function ProfileClient({
       <div className="dashboard-shell stack" aria-busy="true">
         {backLink}
         <p className="muted" role="status">
-          Loading staff member…
+          Loading staff memberâ€¦
         </p>
       </div>
     );
@@ -323,9 +328,12 @@ async function loadOptions(
 }
 
 /**
- * Lets an administrator give an existing staff member a class and, optionally,
- * a subject, and remove assignments again. Before this card existed an
- * assignment could only be set at the moment of the invitation.
+ * Class and subject assignments for one staff member.
+ *
+ * The class row is the source of truth for "class teacher": a teacher assigned
+ * to a class can enter every subject for it. Switching a class can add a second
+ * teacher or swap the two, never silently. Subjects taught are a checklist per
+ * class; early-years teachers cover every subject and have no checklist.
  */
 function AssignmentsCard({
   member,
@@ -337,12 +345,21 @@ function AssignmentsCard({
   readonly onChanged: () => void;
 }) {
   const [classes, setClasses] = useState<PickerOption[]>([]);
-  const [subjects, setSubjects] = useState<PickerOption[]>([]);
-  const [classId, setClassId] = useState("");
-  const [subjectId, setSubjectId] = useState("");
+  const [schoolSubjects, setSchoolSubjects] = useState<PickerOption[]>([]);
   const [busy, setBusy] = useState(false);
+  const [savingSubjects, setSavingSubjects] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const [switchFrom, setSwitchFrom] = useState<{
+    classId: string;
+    className: string;
+  } | null>(null);
+  const [switchTo, setSwitchTo] = useState("");
+  const [switchConflict, setSwitchConflict] = useState(false);
+
+  const [subjectClassId, setSubjectClassId] = useState<string | null>(null);
+  const [checkedSubjects, setCheckedSubjects] = useState<string[]>([]);
 
   useEffect(() => {
     if (!canManage) return;
@@ -354,17 +371,14 @@ function AssignmentsCard({
       ]);
       if (cancelled) return;
       setClasses(classList);
-      setSubjects(subjectList);
+      setSchoolSubjects(subjectList);
     })();
     return () => {
       cancelled = true;
     };
   }, [canManage]);
 
-  async function send(url: string, body: Record<string, unknown>) {
-    setBusy(true);
-    setError(null);
-    setNotice(null);
+  async function post(url: string, body: Record<string, unknown>) {
     try {
       const response = await fetch(url, {
         method: "POST",
@@ -374,167 +388,340 @@ function AssignmentsCard({
       const payload = (await response.json().catch(() => ({}))) as {
         readonly ok?: boolean;
         readonly error?: string;
+        readonly swapped?: number;
+        readonly saved?: number;
       };
-      if (!response.ok || payload.ok !== true) {
-        setError(payload.error ?? "The assignment could not be saved.");
-        return false;
-      }
-      return true;
+      return {
+        ok: response.ok && payload.ok === true,
+        error: payload.error,
+        saved: payload.saved,
+      };
     } catch {
-      setError(NETWORK_MESSAGE);
-      return false;
-    } finally {
-      setBusy(false);
+      return { ok: false, error: NETWORK_MESSAGE, saved: undefined };
     }
   }
 
-  // GES subjects are not rows in the school's subject list: when the class has
-  // a GES level, the subject choices are that level's official subjects and the
-  // assignment stores the subject by name. Otherwise the school's own subjects
-  // are used.
-  const selectedClass = classes.find((item) => item.id === classId) ?? null;
-  const gesSubjects = selectedClass?.gesLevel
-    ? Array.from(
-        new Set(
-          getAssessableSubjectsForLevel(selectedClass.gesLevel).map((name) =>
-            name.trim(),
-          ),
-        ),
-      )
-    : null;
+  const classRows = member.assignments.filter(
+    (assignment) =>
+      assignment.classId && !assignment.subjectId && !assignment.subjectName,
+  );
+  const subjectsFor = (classId: string) =>
+    member.assignments.filter(
+      (assignment) =>
+        assignment.classId === classId &&
+        (assignment.subjectId || assignment.subjectName),
+    );
+  const levelFor = (classId: string) =>
+    classes.find((item) => item.id === classId)?.gesLevel ?? null;
 
-  async function add() {
-    if (!classId && !subjectId) {
-      setError("Choose a class, a subject, or both.");
+  async function attemptSwitch(mode: "add" | "swap" | null) {
+    if (!switchFrom) return;
+    if (!switchTo) {
+      setError("Choose a class to move to.");
       return;
     }
-    const usesGesName = gesSubjects !== null && subjectId !== "";
-    const ok = await send("/api/staff/assignments", {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const result = await post("/api/staff/assignments/switch-class", {
       membershipId: member.membershipId,
-      classId: classId || null,
-      subjectId: usesGesName ? null : subjectId || null,
-      subjectName: usesGesName ? subjectId : null,
+      fromClassId: switchFrom.classId,
+      toClassId: switchTo,
+      ...(mode ? { mode } : {}),
     });
-    if (ok) {
-      setClassId("");
-      setSubjectId("");
-      setNotice("Assignment added.");
+    setBusy(false);
+    if (result.ok) {
+      setNotice(
+        mode === "swap"
+          ? "Teachers swapped."
+          : mode === "add"
+            ? "The teacher was added to the class."
+            : "The teacher was moved to the new class.",
+      );
+      setSwitchFrom(null);
+      setSwitchTo("");
+      setSwitchConflict(false);
       onChanged();
+      return;
     }
+    if ((result.error ?? "").includes("already has a class teacher")) {
+      setSwitchConflict(true);
+      return;
+    }
+    setError(result.error ?? "The teacher could not be moved.");
   }
 
-  async function remove(assignmentId: string) {
-    const ok = await send("/api/staff/assignments/delete", { assignmentId });
-    if (ok) {
-      setNotice("Assignment removed.");
-      onChanged();
+  function openSubjects(classId: string) {
+    if (subjectClassId === classId) {
+      setSubjectClassId(null);
+      return;
     }
+    setSubjectClassId(classId);
+    setCheckedSubjects(
+      subjectsFor(classId).map((assignment) =>
+        assignment.subjectName
+          ? `name:${assignment.subjectName}`
+          : `id:${assignment.subjectId}`,
+      ),
+    );
+    setError(null);
+    setNotice(null);
+  }
+
+  const subjectOptions =
+    subjectClassId === null
+      ? []
+      : levelFor(subjectClassId)
+        ? getAssessableSubjectsForLevel(levelFor(subjectClassId) as string).map(
+            (name) => ({
+              key: `name:${name}`,
+              label: name,
+              subjectId: null as string | null,
+              subjectName: name as string | null,
+            }),
+          )
+        : schoolSubjects.map((subject) => ({
+            key: `id:${subject.id}`,
+            label: subject.name,
+            subjectId: subject.id as string | null,
+            subjectName: null as string | null,
+          }));
+
+  const subjectClassEarly =
+    subjectClassId !== null &&
+    (levelFor(subjectClassId)
+      ? isEarlyYearsLevel(levelFor(subjectClassId) as string)
+      : isEarlyYearsClass(
+          classes.find((item) => item.id === subjectClassId)?.name ?? "",
+        ));
+
+  async function saveSubjects() {
+    if (!subjectClassId) return;
+    setSavingSubjects(true);
+    setError(null);
+    setNotice(null);
+    const chosen = subjectOptions
+      .filter((option) => checkedSubjects.includes(option.key))
+      .map((option) => ({
+        subjectId: option.subjectId,
+        subjectName: option.subjectName,
+      }));
+    const result = await post("/api/staff/assignments/subjects", {
+      membershipId: member.membershipId,
+      classId: subjectClassId,
+      subjects: chosen,
+    });
+    setSavingSubjects(false);
+    if (!result.ok) {
+      setError(result.error ?? "The subjects could not be saved.");
+      return;
+    }
+    setNotice(`Saved ${result.saved ?? 0} subject${result.saved === 1 ? "" : "s"}.`);
+    onChanged();
   }
 
   return (
-    <Card>
-      <CardHeader
-        title="Class and subject assignments"
-        description="A teacher can only see and work with the classes assigned here."
-      />
-      <CardBody className="stack stack--sm">
-        {member.assignments.length === 0 ? (
-          <p className="muted">No assignments recorded.</p>
-        ) : (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Class</th>
-                  <th>Subject</th>
-                  {canManage ? <th>Action</th> : null}
-                </tr>
-              </thead>
-              <tbody>
-                {member.assignments.map((assignment) => (
-                  <tr key={assignment.id}>
-                    <td>{assignment.className ?? "All classes"}</td>
-                    <td>{assignment.subjectName ?? "All subjects"}</td>
-                    {canManage ? (
-                      <td>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => void remove(assignment.id)}
-                        >
-                          Remove
-                        </Button>
-                      </td>
-                    ) : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+    <>
+      <Card>
+        <CardHeader
+          title="Class and subject assignments"
+          description="A teacher assigned to a class is its class teacher and can enter every subject for that class. Subjects taught only describe what they teach."
+        />
+        <CardBody className="stack stack--sm">
+          {member.assignments.length === 0 ? (
+            <p className="muted">No assignments recorded.</p>
+          ) : null}
+          {classRows.length === 0 && member.assignments.length > 0 ? (
+            <p className="muted">No class assignment yet.</p>
+          ) : null}
 
-        {canManage ? (
-          <div className="stack stack--sm">
-            <div className="form-grid">
-              <SelectField
-                label="Class"
-                name="assignClass"
-                value={classId}
-                onChange={(event) => {
-                  setClassId(event.target.value);
-                  setSubjectId("");
-                }}
-                options={[
-                  { value: "", label: "Choose a class" },
-                  ...classes.map((item) => ({
-                    value: item.id,
-                    label: item.name,
-                  })),
-                ]}
-              />
-              <SelectField
-                label="Subject taught (record only)"
-                name="assignSubject"
-                value={subjectId}
-                onChange={(event) => setSubjectId(event.target.value)}
-                hint={
-                  !classId
-                    ? "Choose a class first."
-                    : "Leave empty to make this teacher the class teacher for this class."
-                }
-                options={[
-                  {
-                    value: "",
-                    label: "Class teacher (no subject)",
-                  },
-                  ...(gesSubjects !== null
-                    ? gesSubjects.map((name) => ({ value: name, label: name }))
-                    : subjects.map((item) => ({
-                        value: item.id,
-                        label: item.name,
-                      }))),
-                ]}
-              />
+          <ul className="record-list list--spaced">
+            {classRows.map((row) => {
+              const classId = row.classId as string;
+              const taught = subjectsFor(classId);
+              const early = levelFor(classId)
+                ? isEarlyYearsLevel(levelFor(classId) as string)
+                : isEarlyYearsClass(row.className ?? "");
+              return (
+                <li className="record" key={row.id}>
+                  <div className="record__main">
+                    <p className="record__title">{row.className ?? "Class"}</p>
+                    <p className="record__meta">
+                      {early
+                        ? "Early years - all subjects"
+                        : taught.length === 0
+                          ? "No subjects recorded - enters all subjects as class teacher"
+                          : `Teaches: ${taught
+                              .map((assignment) => assignment.subjectName ?? "Subject")
+                              .join(", ")}`}
+                    </p>
+
+                    {subjectClassId === classId ? (
+                      <div className="stack stack--sm" style={{ marginTop: "0.5rem" }}>
+                        {subjectClassEarly ? (
+                          <Alert variant="info">
+                            Early-years class: this teacher covers all learning
+                            areas. There is nothing to choose.
+                          </Alert>
+                        ) : (
+                          <>
+                            <div className="cluster" style={{ flexWrap: "wrap" }}>
+                              {subjectOptions.map((option) => (
+                                <label
+                                  key={option.key}
+                                  className="cluster"
+                                  style={{ gap: 6 }}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checkedSubjects.includes(option.key)}
+                                    onChange={(event) =>
+                                      setCheckedSubjects((current) =>
+                                        event.target.checked
+                                          ? [...current, option.key]
+                                          : current.filter(
+                                              (key) => key !== option.key,
+                                            ),
+                                      )
+                                    }
+                                  />
+                                  {option.label}
+                                </label>
+                              ))}
+                            </div>
+                            <div className="cluster">
+                              <Button
+                                size="sm"
+                                loading={savingSubjects}
+                                onClick={() => void saveSubjects()}
+                              >
+                                Save subjects
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() =>
+                                  setCheckedSubjects(
+                                    subjectOptions.map((option) => option.key),
+                                  )
+                                }
+                              >
+                                Select all
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setCheckedSubjects([])}
+                              >
+                                Clear
+                              </Button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    ) : null}
+                  </div>
+                  {canManage ? (
+                    <div className="record__actions">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setSwitchFrom({
+                            classId,
+                            className: row.className ?? "Class",
+                          });
+                          setSwitchTo("");
+                          setSwitchConflict(false);
+                          setError(null);
+                          setNotice(null);
+                        }}
+                      >
+                        Switch class
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => openSubjects(classId)}
+                      >
+                        {subjectClassId === classId
+                          ? "Hide subjects"
+                          : "Subjects taught"}
+                      </Button>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+
+          {error ? <Alert variant="error">{error}</Alert> : null}
+          {notice ? <Alert variant="success">{notice}</Alert> : null}
+
+        </CardBody>
+      </Card>
+
+      <Modal
+        open={switchFrom !== null}
+        onClose={() => {
+          setSwitchFrom(null);
+          setSwitchConflict(false);
+        }}
+        title="Switch class"
+        description={
+          switchFrom
+            ? `Move this teacher from ${switchFrom.className} to another class.`
+            : undefined
+        }
+        size="sm"
+      >
+        <div className="stack stack--sm">
+          <SelectField
+            label="Move to class"
+            value={switchTo}
+            onChange={(event) => {
+              setSwitchTo(event.target.value);
+              setSwitchConflict(false);
+            }}
+            options={[
+              { value: "", label: "Choose a class" },
+              ...classes
+                .filter((item) => item.id !== switchFrom?.classId)
+                .map((item) => ({ value: item.id, label: item.name })),
+            ]}
+          />
+          {switchConflict ? (
+            <div className="stack stack--sm">
+              <Alert variant="warning">
+                That class already has a class teacher. Choose what should
+                happen.
+              </Alert>
+              <div className="cluster">
+                <Button size="sm" loading={busy} onClick={() => void attemptSwitch("add")}>
+                  Add both teachers
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={busy}
+                  onClick={() => void attemptSwitch("swap")}
+                >
+                  Swap teachers
+                </Button>
+              </div>
             </div>
-            <p className="muted">
-              <strong>Class teacher:</strong> choose a class and no subject.
-              They enter every subject for that class and compile its report
-              cards. <strong>Subject taught:</strong> records which subject this
-              teacher teaches in a class. It gives no access to that class; the
-              class&apos;s own class teacher enters the marks the subject
-              teacher hands over.
-            </p>
-            {error ? <Alert variant="error">{error}</Alert> : null}
-            {notice ? <Alert variant="success">{notice}</Alert> : null}
+          ) : (
             <div className="cluster">
-              <Button size="sm" loading={busy} onClick={() => void add()}>
-                Add assignment
+              <Button size="sm" loading={busy} onClick={() => void attemptSwitch(null)}>
+                Continue
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setSwitchFrom(null)}>
+                Cancel
               </Button>
             </div>
-          </div>
-        ) : null}
-      </CardBody>
-    </Card>
+          )}
+        </div>
+      </Modal>
+    </>
   );
 }

@@ -8,6 +8,7 @@ import type {
   SubjectSummary,
   TermSummary,
 } from "@/lib/administration/types";
+import { isEarlyYearsClass, isEarlyYearsLevel } from "@/lib/school/subjects";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -1235,3 +1236,277 @@ export async function deleteAssignment(input: {
 }
 
 export type { StaffAssignmentSummary };
+
+export type ClassSwitchResult =
+  | { readonly ok: true; readonly swapped: number }
+  | {
+      readonly ok: false;
+      readonly reason: "not_found" | "invalid" | "other";
+      readonly message: string;
+    };
+
+/**
+ * Moves a teacher's class-teacher assignment (and their subject rows for that
+ * class) to another class.
+ *
+ * If the target class already has a class teacher, the caller must say what to
+ * do: `add` keeps both teachers, `swap` moves the other teacher to the source
+ * class. Nothing is guessed.
+ */
+export async function switchTeacherClass(input: {
+  readonly supabase: ServerClient;
+  readonly schoolId: string;
+  readonly membershipId: string;
+  readonly fromClassId: string;
+  readonly toClassId: string;
+  readonly mode: "add" | "swap" | null;
+}): Promise<ClassSwitchResult> {
+  const { supabase, schoolId, membershipId, fromClassId, toClassId } = input;
+
+  if (fromClassId === toClassId) {
+    return { ok: false, reason: "invalid", message: "Choose a different class." };
+  }
+
+  const { data: member } = await supabase
+    .from("school_members")
+    .select("id")
+    .eq("id", membershipId)
+    .eq("school_id", schoolId)
+    .maybeSingle();
+  if (!member) {
+    return { ok: false, reason: "not_found", message: "That staff member does not exist in your school." };
+  }
+
+  const { data: classRows } = await supabase
+    .from("classes")
+    .select("id")
+    .eq("school_id", schoolId)
+    .in("id", [fromClassId, toClassId]);
+  if ((classRows ?? []).length !== 2) {
+    return { ok: false, reason: "not_found", message: "One of the classes does not exist in your school." };
+  }
+
+  const { data: mine } = await supabase
+    .from("staff_assignments")
+    .select("id")
+    .eq("school_id", schoolId)
+    .eq("membership_id", membershipId)
+    .eq("class_id", fromClassId)
+    .is("subject_id", null)
+    .is("subject_name", null)
+    .maybeSingle<{ id: string }>();
+  if (!mine) {
+    return {
+      ok: false,
+      reason: "invalid",
+      message: "This teacher is not the class teacher of the source class.",
+    };
+  }
+
+  const { data: targetTeachers } = await supabase
+    .from("staff_assignments")
+    .select("id, membership_id")
+    .eq("school_id", schoolId)
+    .eq("class_id", toClassId)
+    .is("subject_id", null)
+    .is("subject_name", null)
+    .neq("membership_id", membershipId);
+  const targets = (targetTeachers ?? []) as { id: string; membership_id: string }[];
+
+  if (targets.length > 0 && input.mode === null) {
+    return {
+      ok: false,
+      reason: "invalid",
+      message: "That class already has a class teacher. Choose Add or Swap.",
+    };
+  }
+
+  if (targets.length > 0 && input.mode === "swap") {
+    for (const target of targets) {
+      const { data: alreadyThere } = await supabase
+        .from("staff_assignments")
+        .select("id")
+        .eq("school_id", schoolId)
+        .eq("membership_id", target.membership_id)
+        .eq("class_id", fromClassId)
+        .is("subject_id", null)
+        .is("subject_name", null)
+        .maybeSingle();
+      if (alreadyThere) {
+        return {
+          ok: false,
+          reason: "invalid",
+          message: "One of the target teachers already teaches the source class. Choose Add instead.",
+        };
+      }
+    }
+  }
+
+  // Move this teacher's subject rows too, merging where the target already has
+  // the same subject.
+  const { data: subjectRows } = await supabase
+    .from("staff_assignments")
+    .select("id, subject_id, subject_name")
+    .eq("school_id", schoolId)
+    .eq("membership_id", membershipId)
+    .eq("class_id", fromClassId)
+    .or("subject_id.not.is.null,subject_name.not.is.null");
+
+  for (const row of (subjectRows ?? []) as {
+    id: string;
+    subject_id: string | null;
+    subject_name: string | null;
+  }[]) {
+    let existingQuery = supabase
+      .from("staff_assignments")
+      .select("id")
+      .eq("school_id", schoolId)
+      .eq("membership_id", membershipId)
+      .eq("class_id", toClassId);
+    existingQuery = row.subject_id
+      ? existingQuery.eq("subject_id", row.subject_id)
+      : existingQuery.eq("subject_name", row.subject_name);
+    const { data: existing } = await existingQuery.maybeSingle<{ id: string }>();
+    if (existing) {
+      await supabase.from("staff_assignments").delete().eq("id", row.id).eq("school_id", schoolId);
+    } else {
+      await supabase
+        .from("staff_assignments")
+        .update({ class_id: toClassId })
+        .eq("id", row.id)
+        .eq("school_id", schoolId);
+    }
+  }
+
+  const { error: moveError } = await supabase
+    .from("staff_assignments")
+    .update({ class_id: toClassId })
+    .eq("id", mine.id)
+    .eq("school_id", schoolId);
+  if (moveError) {
+    return { ok: false, reason: "other", message: "The teacher could not be moved." };
+  }
+
+  let swapped = 0;
+  if (input.mode === "swap") {
+    for (const target of targets) {
+      const { error } = await supabase
+        .from("staff_assignments")
+        .update({ class_id: fromClassId })
+        .eq("id", target.id)
+        .eq("school_id", schoolId);
+      if (!error) swapped += 1;
+    }
+  }
+
+  return { ok: true, swapped };
+}
+
+export interface SubjectAssignmentInput {
+  readonly subjectId: string | null;
+  readonly subjectName: string | null;
+}
+
+export type SubjectSetResult =
+  | { readonly ok: true; readonly saved: number }
+  | { readonly ok: false; readonly reason: "not_found" | "invalid" | "other"; readonly message: string };
+
+/**
+ * Replaces the subjects a teacher teaches in one class. Early-years classes
+ * are refused: their class teacher covers every learning area.
+ */
+export async function setTeacherSubjects(input: {
+  readonly supabase: ServerClient;
+  readonly schoolId: string;
+  readonly membershipId: string;
+  readonly classId: string;
+  readonly subjects: readonly SubjectAssignmentInput[];
+}): Promise<SubjectSetResult> {
+  const { supabase, schoolId, membershipId, classId, subjects } = input;
+
+  const { data: member } = await supabase
+    .from("school_members")
+    .select("id")
+    .eq("id", membershipId)
+    .eq("school_id", schoolId)
+    .maybeSingle();
+  if (!member) {
+    return { ok: false, reason: "not_found", message: "That staff member does not exist in your school." };
+  }
+
+  const { data: klass } = await supabase
+    .from("classes")
+    .select("id, name, ges_level")
+    .eq("id", classId)
+    .eq("school_id", schoolId)
+    .maybeSingle<{ id: string; name: string; ges_level: string | null }>();
+  if (!klass) {
+    return { ok: false, reason: "not_found", message: "That class does not exist in your school." };
+  }
+
+  const early =
+    klass.ges_level !== null
+      ? isEarlyYearsLevel(klass.ges_level)
+      : isEarlyYearsClass(klass.name);
+  if (early) {
+    return {
+      ok: false,
+      reason: "invalid",
+      message: "Early-years teachers cover all subjects; there is nothing to choose.",
+    };
+  }
+
+  const { data: hasClassTeacher } = await supabase
+    .from("staff_assignments")
+    .select("id")
+    .eq("school_id", schoolId)
+    .eq("membership_id", membershipId)
+    .eq("class_id", classId)
+    .is("subject_id", null)
+    .is("subject_name", null)
+    .maybeSingle();
+  if (!hasClassTeacher) {
+    return {
+      ok: false,
+      reason: "invalid",
+      message: "Assign the teacher to this class first.",
+    };
+  }
+
+  const { error: deleteError } = await supabase
+    .from("staff_assignments")
+    .delete()
+    .eq("school_id", schoolId)
+    .eq("membership_id", membershipId)
+    .eq("class_id", classId)
+    .or("subject_id.not.is.null,subject_name.not.is.null");
+  if (deleteError) {
+    return { ok: false, reason: "other", message: "The subjects could not be saved." };
+  }
+
+  const seen = new Set<string>();
+  const rows = subjects
+    .filter((subject) => subject.subjectId || subject.subjectName)
+    .filter((subject) => {
+      const key = subject.subjectId ?? `name:${(subject.subjectName ?? "").trim().toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((subject) => ({
+      school_id: schoolId,
+      membership_id: membershipId,
+      class_id: classId,
+      subject_id: subject.subjectId,
+      subject_name: subject.subjectName,
+    }));
+
+  if (rows.length > 0) {
+    const { error: insertError } = await supabase.from("staff_assignments").insert(rows);
+    if (insertError) {
+      return { ok: false, reason: "other", message: "The subjects could not be saved." };
+    }
+  }
+
+  return { ok: true, saved: rows.length };
+}
