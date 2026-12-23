@@ -84,7 +84,9 @@ interface RawLearner {
 
 function toSummary(
   row: RawLearner,
-  placement: { class_id: string; class_name: string | null } | undefined,
+  placement:
+    | { class_id: string; class_name: string | null; ges_level?: string | null }
+    | undefined,
 ): LearnerSummary {
   return {
     id: row.id,
@@ -97,6 +99,7 @@ function toSummary(
     status: row.status,
     classId: placement?.class_id ?? null,
     className: placement?.class_name ?? null,
+    classGesLevel: placement?.ges_level ?? null,
   };
 }
 
@@ -118,6 +121,18 @@ function embeddedName(value: unknown): string | null {
   }
   if (value && typeof value === "object" && "name" in value) {
     return (value as { name?: string }).name ?? null;
+  }
+  return null;
+}
+
+/** Reads `ges_level` from the same embedded class shape. */
+function embeddedLevel(value: unknown): string | null {
+  if (Array.isArray(value)) {
+    const first = value[0] as { ges_level?: string | null } | undefined;
+    return first?.ges_level ?? null;
+  }
+  if (value && typeof value === "object" && "ges_level" in value) {
+    return (value as { ges_level?: string | null }).ges_level ?? null;
   }
   return null;
 }
@@ -156,10 +171,12 @@ export async function listClasses(
 async function currentPlacements(
   supabase: ServerClient,
   learnerIds: string[],
-): Promise<Map<string, { class_id: string; class_name: string | null }>> {
+): Promise<
+  Map<string, { class_id: string; class_name: string | null; ges_level: string | null }>
+> {
   const map = new Map<
     string,
-    { class_id: string; class_name: string | null }
+    { class_id: string; class_name: string | null; ges_level: string | null }
   >();
   if (learnerIds.length === 0) {
     return map;
@@ -167,7 +184,7 @@ async function currentPlacements(
 
   const { data, error } = await supabase
     .from("learner_class_placements")
-    .select("learner_id, class_id, classes(name)")
+    .select("learner_id, class_id, classes(name, ges_level)")
     .in("learner_id", learnerIds)
     .is("ended_at", null);
 
@@ -179,6 +196,7 @@ async function currentPlacements(
     map.set(row.learner_id as string, {
       class_id: row.class_id as string,
       class_name: embeddedName(row.classes),
+      ges_level: embeddedLevel(row.classes),
     });
   }
 

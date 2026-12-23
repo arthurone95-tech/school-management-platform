@@ -175,7 +175,12 @@ async function loadTeacherData(
     attendanceLoadFailed;
 
   return {
-    classes: classes ?? [],
+    classes: (classes ?? []).map((klass) => ({
+      id: klass.id,
+      name: klass.name,
+      gesLevel: klass.gesLevel ?? null,
+      isActive: klass.isActive,
+    })),
     subjects: [...subjects.values()].sort((a, b) =>
       a.name.localeCompare(b.name),
     ),

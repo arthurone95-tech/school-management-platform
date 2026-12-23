@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  classDisplayName,
   gesLevelLabel,
   getSubjectsForClass,
   getSubjectsForLevel,
@@ -79,5 +80,12 @@ describe("class level resolution", () => {
     expect(gesLevelLabel("jhs2")).toBe("Basic 8");
     expect(gesLevelLabel("jhs3")).toBe("Basic 9");
     expect(getSubjectsForClass("Basic 9")).toEqual(getSubjectsForLevel("jhs3"));
+  });
+
+  it("keeps the level visible when a class has a custom name", () => {
+    expect(classDisplayName("Diamond", "basic4")).toBe("Diamond · Basic 4");
+    expect(classDisplayName("Basic 4", "basic4")).toBe("Basic 4");
+    expect(classDisplayName("Basic 4B", "basic4")).toBe("Basic 4B · Basic 4");
+    expect(classDisplayName("Diamond", null)).toBe("Diamond");
   });
 });

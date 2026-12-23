@@ -195,6 +195,20 @@ export function gesLevelLabel(level: string | null | undefined): string | null {
   return GES_LEVEL_LABELS[level] ?? level;
 }
 
+/**
+ * Class name for display: a custom name keeps its level visible, e.g.
+ * "Diamond · Basic 4". A standard name is shown once.
+ */
+export function classDisplayName(
+  name: string,
+  level: string | null | undefined,
+): string {
+  const label = gesLevelLabel(level);
+  if (!label) return name;
+  if (name.trim().toLowerCase() === label.toLowerCase()) return name;
+  return `${name} · ${label}`;
+}
+
 /** Levels that may be copied into a parallel stream class. */
 export function isStreamCopyLevel(level: string | null | undefined): boolean {
   if (!level) return false;

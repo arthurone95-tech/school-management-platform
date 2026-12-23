@@ -23,6 +23,8 @@ export interface LearnerSummary {
   readonly status: string;
   readonly classId: string | null;
   readonly className: string | null;
+  /** GES level of the current class, for "Diamond · Basic 4" display. */
+  readonly classGesLevel?: string | null;
 }
 
 /** One row of a student's class-placement history, newest first. */

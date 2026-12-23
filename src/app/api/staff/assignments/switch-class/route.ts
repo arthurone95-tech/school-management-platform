@@ -1,6 +1,6 @@
 import type { NextResponse } from "next/server";
 
-import { switchTeacherClass } from "@/lib/server/administration";
+import { switchTeacherClass, type SubjectAssignmentInput } from "@/lib/server/administration";
 import { json } from "@/lib/server/http";
 import { resolveSchoolAccess } from "@/lib/server/school-access";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -48,6 +48,32 @@ export async function POST(request: Request): Promise<NextResponse> {
     return json({ ok: false, error: "Invalid request." }, 400);
   }
 
+  // Optional subject selection for the target class. An empty array means
+  // "all subjects"; omitted keeps the old behaviour (move the old rows).
+  let subjects: SubjectAssignmentInput[] | undefined;
+  if (record.subjects !== undefined) {
+    if (!Array.isArray(record.subjects)) {
+      return json({ ok: false, error: "Invalid subjects." }, 400);
+    }
+    subjects = [];
+    for (const entry of record.subjects) {
+      if (typeof entry !== "object" || entry === null) {
+        return json({ ok: false, error: "Invalid subjects." }, 400);
+      }
+      const item = entry as Record<string, unknown>;
+      const subjectId = typeof item.subjectId === "string" ? item.subjectId : null;
+      const subjectName =
+        typeof item.subjectName === "string" ? item.subjectName.trim() : null;
+      if (subjectId !== null && !UUID_PATTERN.test(subjectId)) {
+        return json({ ok: false, error: "Invalid subjects." }, 400);
+      }
+      if (!subjectId && !subjectName) {
+        return json({ ok: false, error: "Invalid subjects." }, 400);
+      }
+      subjects.push({ subjectId, subjectName: subjectName || null });
+    }
+  }
+
   const result = await switchTeacherClass({
     supabase,
     schoolId: access.schoolId,
@@ -55,6 +81,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     fromClassId,
     toClassId,
     mode,
+    ...(subjects !== undefined ? { subjects } : {}),
   });
   if (!result.ok) {
     return json({ ok: false, error: result.message }, REASON_STATUS[result.reason]);

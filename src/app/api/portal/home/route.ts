@@ -29,6 +29,7 @@ export async function GET(): Promise<NextResponse> {
   }
 
   let className: string | null = null;
+  let classGesLevel: string | null = null;
   let classTeacherName: string | null = null;
 
   // Class placement is stored in learner_class_placements (one current row with
@@ -44,11 +45,12 @@ export async function GET(): Promise<NextResponse> {
   if (placement?.class_id) {
     const { data: klass } = await admin
       .from("classes")
-      .select("name")
+      .select("name, ges_level")
       .eq("id", placement.class_id)
       .eq("school_id", learner.school_id)
-      .maybeSingle<{ name: string }>();
+      .maybeSingle<{ name: string; ges_level: string | null }>();
     className = klass?.name ?? null;
+    classGesLevel = klass?.ges_level ?? null;
 
     const { data: assignment } = await admin
       .from("staff_assignments")
@@ -102,6 +104,7 @@ export async function GET(): Promise<NextResponse> {
     learner: {
       name: `${learner.first_name} ${learner.last_name}`.trim(),
       className,
+      classGesLevel,
       classTeacherName,
     },
     latestReport: latest

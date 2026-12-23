@@ -8,10 +8,12 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard, StatGrid } from "@/components/ui/stat";
+import { classDisplayName } from "@/lib/school/subjects";
 
 interface HomeLearner {
   readonly name: string;
   readonly className: string | null;
+  readonly classGesLevel?: string | null;
   readonly classTeacherName: string | null;
 }
 
@@ -141,7 +143,11 @@ export function PortalHomeClient() {
       <StatGrid>
         <StatCard
           label="Class"
-          value={home.learner.className ?? "Not assigned"}
+          value={
+            home.learner.className
+              ? classDisplayName(home.learner.className, home.learner.classGesLevel)
+              : "Not assigned"
+          }
           hint="Your current class"
           compactValue
         />

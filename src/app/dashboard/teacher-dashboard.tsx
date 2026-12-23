@@ -12,9 +12,12 @@ import {
   GraduationCap,
 } from "lucide-react";
 
+import { classDisplayName } from "@/lib/school/subjects";
+
 export interface TeacherClassSummary {
   readonly id: string;
   readonly name: string;
+  readonly gesLevel: string | null;
   readonly isActive: boolean;
 }
 
@@ -156,7 +159,7 @@ export function TeacherDashboard({
                 {data.classes.map((klass) => (
                   <li key={klass.id} className="record">
                     <div className="record__main">
-                      <span className="record__title">{klass.name}</span>
+                      <span className="record__title">{classDisplayName(klass.name, klass.gesLevel)}</span>
                       <div className="record__meta">
                         <Badge variant={klass.isActive ? "active" : "inactive"}>
                           {klass.isActive ? "Active" : "Inactive"}

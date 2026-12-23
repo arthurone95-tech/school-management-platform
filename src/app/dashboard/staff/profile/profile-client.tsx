@@ -13,6 +13,7 @@ import {
   getAssessableSubjectsForLevel,
   isEarlyYearsClass,
   isEarlyYearsLevel,
+  classDisplayName,
 } from "@/lib/school/subjects";
 import type { StaffMemberSummary } from "@/lib/administration/types";
 import { roleLabel } from "@/lib/staff/roles";
@@ -130,7 +131,7 @@ export function ProfileClient({
 
   const backLink = (
     <Link href="/dashboard/staff" className="btn btn--ghost btn--sm profile-back">
-      â† Back to staff
+      ← Back to staff
     </Link>
   );
 
@@ -159,7 +160,7 @@ export function ProfileClient({
       <div className="dashboard-shell stack" aria-busy="true">
         {backLink}
         <p className="muted" role="status">
-          Loading staff memberâ€¦
+          Loading staff member…
         </p>
       </div>
     );
@@ -357,6 +358,10 @@ function AssignmentsCard({
   } | null>(null);
   const [switchTo, setSwitchTo] = useState("");
   const [switchConflict, setSwitchConflict] = useState(false);
+  const [switchSubjectMode, setSwitchSubjectMode] = useState<"all" | "some">(
+    "all",
+  );
+  const [switchSubjectKeys, setSwitchSubjectKeys] = useState<string[]>([]);
 
   const [subjectClassId, setSubjectClassId] = useState<string | null>(null);
   const [checkedSubjects, setCheckedSubjects] = useState<string[]>([]);
@@ -423,11 +428,21 @@ function AssignmentsCard({
     setBusy(true);
     setError(null);
     setNotice(null);
+    const subjectsForSwitch =
+      switchEarly || switchSubjectMode === "all"
+        ? []
+        : switchSubjectOptions
+            .filter((option) => switchSubjectKeys.includes(option.key))
+            .map((option) => ({
+              subjectId: option.subjectId,
+              subjectName: option.subjectName,
+            }));
     const result = await post("/api/staff/assignments/switch-class", {
       membershipId: member.membershipId,
       fromClassId: switchFrom.classId,
       toClassId: switchTo,
       ...(mode ? { mode } : {}),
+      subjects: subjectsForSwitch,
     });
     setBusy(false);
     if (result.ok) {
@@ -495,6 +510,28 @@ function AssignmentsCard({
           classes.find((item) => item.id === subjectClassId)?.name ?? "",
         ));
 
+  const switchLevel = switchTo ? levelFor(switchTo) : null;
+  const switchEarly = switchTo
+    ? switchLevel
+      ? isEarlyYearsLevel(switchLevel)
+      : isEarlyYearsClass(classes.find((item) => item.id === switchTo)?.name ?? "")
+    : false;
+  const switchSubjectOptions = switchTo
+    ? switchLevel
+      ? getAssessableSubjectsForLevel(switchLevel).map((name) => ({
+          key: `name:${name}`,
+          label: name,
+          subjectId: null as string | null,
+          subjectName: name as string | null,
+        }))
+      : schoolSubjects.map((subject) => ({
+          key: `id:${subject.id}`,
+          label: subject.name,
+          subjectId: subject.id as string | null,
+          subjectName: null as string | null,
+        }))
+    : [];
+
   async function saveSubjects() {
     if (!subjectClassId) return;
     setSavingSubjects(true);
@@ -545,7 +582,9 @@ function AssignmentsCard({
               return (
                 <li className="record" key={row.id}>
                   <div className="record__main">
-                    <p className="record__title">{row.className ?? "Class"}</p>
+                    <p className="record__title">
+                      {classDisplayName(row.className ?? "Class", levelFor(classId))}
+                    </p>
                     <p className="record__meta">
                       {early
                         ? "Early years - all subjects"
@@ -682,6 +721,8 @@ function AssignmentsCard({
             onChange={(event) => {
               setSwitchTo(event.target.value);
               setSwitchConflict(false);
+              setSwitchSubjectMode("all");
+              setSwitchSubjectKeys([]);
             }}
             options={[
               { value: "", label: "Choose a class" },
@@ -690,6 +731,59 @@ function AssignmentsCard({
                 .map((item) => ({ value: item.id, label: item.name })),
             ]}
           />
+
+          {switchTo ? (
+            switchEarly ? (
+              <p className="muted" style={{ margin: 0 }}>
+                Early years: this teacher covers all subjects.
+              </p>
+            ) : (
+              <div className="stack stack--sm">
+                <p className="field__label" style={{ margin: 0 }}>
+                  Subjects for this class
+                </p>
+                <label className="cluster" style={{ gap: 6 }}>
+                  <input
+                    type="radio"
+                    name="switchSubjectsMode"
+                    checked={switchSubjectMode === "all"}
+                    onChange={() => setSwitchSubjectMode("all")}
+                  />
+                  All subjects
+                </label>
+                <label className="cluster" style={{ gap: 6 }}>
+                  <input
+                    type="radio"
+                    name="switchSubjectsMode"
+                    checked={switchSubjectMode === "some"}
+                    onChange={() => setSwitchSubjectMode("some")}
+                  />
+                  Choose subjects
+                </label>
+                {switchSubjectMode === "some" ? (
+                  <div className="cluster" style={{ flexWrap: "wrap" }}>
+                    {switchSubjectOptions.map((option) => (
+                      <label key={option.key} className="cluster" style={{ gap: 6 }}>
+                        <input
+                          type="checkbox"
+                          checked={switchSubjectKeys.includes(option.key)}
+                          onChange={(event) =>
+                            setSwitchSubjectKeys((current) =>
+                              event.target.checked
+                                ? [...current, option.key]
+                                : current.filter((key) => key !== option.key),
+                            )
+                          }
+                        />
+                        {option.label}
+                      </label>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            )
+          ) : null}
+
           {switchConflict ? (
             <div className="stack stack--sm">
               <Alert variant="warning">

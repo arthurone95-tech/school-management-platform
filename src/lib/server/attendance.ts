@@ -71,12 +71,18 @@ export async function listAttendanceClasses(
     return null;
   }
   return (
-    data as { class_id: string; class_name: string; is_active: boolean }[]
+    data as {
+      class_id: string;
+      class_name: string;
+      is_active: boolean;
+      ges_level?: string | null;
+    }[]
   )
     .map((row) => ({
       id: row.class_id,
       name: row.class_name,
       isActive: row.is_active,
+      gesLevel: row.ges_level ?? null,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

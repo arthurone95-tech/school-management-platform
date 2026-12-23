@@ -1237,6 +1237,93 @@ export async function deleteAssignment(input: {
 
 export type { StaffAssignmentSummary };
 
+export interface SubjectAssignmentInput {
+  readonly subjectId: string | null;
+  readonly subjectName: string | null;
+}
+
+/** Moves a teacher's subject rows to another class, merging duplicates. */
+async function moveSubjectRows(
+  supabase: ServerClient,
+  schoolId: string,
+  membershipId: string,
+  fromClassId: string,
+  toClassId: string,
+): Promise<void> {
+  const { data: subjectRows } = await supabase
+    .from("staff_assignments")
+    .select("id, subject_id, subject_name")
+    .eq("school_id", schoolId)
+    .eq("membership_id", membershipId)
+    .eq("class_id", fromClassId)
+    .or("subject_id.not.is.null,subject_name.not.is.null");
+
+  for (const row of (subjectRows ?? []) as {
+    id: string;
+    subject_id: string | null;
+    subject_name: string | null;
+  }[]) {
+    let existingQuery = supabase
+      .from("staff_assignments")
+      .select("id")
+      .eq("school_id", schoolId)
+      .eq("membership_id", membershipId)
+      .eq("class_id", toClassId);
+    existingQuery = row.subject_id
+      ? existingQuery.eq("subject_id", row.subject_id)
+      : existingQuery.eq("subject_name", row.subject_name);
+    const { data: existing } = await existingQuery.maybeSingle<{ id: string }>();
+    if (existing) {
+      await supabase.from("staff_assignments").delete().eq("id", row.id).eq("school_id", schoolId);
+    } else {
+      await supabase
+        .from("staff_assignments")
+        .update({ class_id: toClassId })
+        .eq("id", row.id)
+        .eq("school_id", schoolId);
+    }
+  }
+}
+
+/** Replaces a teacher's subject rows in one class with exactly `subjects`. */
+async function replaceSubjectRows(
+  supabase: ServerClient,
+  schoolId: string,
+  membershipId: string,
+  classId: string,
+  subjects: readonly SubjectAssignmentInput[],
+): Promise<void> {
+  await supabase
+    .from("staff_assignments")
+    .delete()
+    .eq("school_id", schoolId)
+    .eq("membership_id", membershipId)
+    .eq("class_id", classId)
+    .or("subject_id.not.is.null,subject_name.not.is.null");
+
+  const seen = new Set<string>();
+  const rows = subjects
+    .filter((subject) => subject.subjectId || subject.subjectName)
+    .filter((subject) => {
+      const key =
+        subject.subjectId ??
+        `name:${(subject.subjectName ?? "").trim().toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((subject) => ({
+      school_id: schoolId,
+      membership_id: membershipId,
+      class_id: classId,
+      subject_id: subject.subjectId,
+      subject_name: subject.subjectName,
+    }));
+  if (rows.length > 0) {
+    await supabase.from("staff_assignments").insert(rows);
+  }
+}
+
 export type ClassSwitchResult =
   | { readonly ok: true; readonly swapped: number }
   | {
@@ -1260,8 +1347,10 @@ export async function switchTeacherClass(input: {
   readonly fromClassId: string;
   readonly toClassId: string;
   readonly mode: "add" | "swap" | null;
+  /** Subjects for the new class. An empty list means "all subjects". */
+  readonly subjects?: readonly SubjectAssignmentInput[];
 }): Promise<ClassSwitchResult> {
-  const { supabase, schoolId, membershipId, fromClassId, toClassId } = input;
+  const { supabase, schoolId, membershipId, fromClassId, toClassId, subjects } = input;
 
   if (fromClassId === toClassId) {
     return { ok: false, reason: "invalid", message: "Choose a different class." };
@@ -1342,40 +1431,10 @@ export async function switchTeacherClass(input: {
     }
   }
 
-  // Move this teacher's subject rows too, merging where the target already has
-  // the same subject.
-  const { data: subjectRows } = await supabase
-    .from("staff_assignments")
-    .select("id, subject_id, subject_name")
-    .eq("school_id", schoolId)
-    .eq("membership_id", membershipId)
-    .eq("class_id", fromClassId)
-    .or("subject_id.not.is.null,subject_name.not.is.null");
-
-  for (const row of (subjectRows ?? []) as {
-    id: string;
-    subject_id: string | null;
-    subject_name: string | null;
-  }[]) {
-    let existingQuery = supabase
-      .from("staff_assignments")
-      .select("id")
-      .eq("school_id", schoolId)
-      .eq("membership_id", membershipId)
-      .eq("class_id", toClassId);
-    existingQuery = row.subject_id
-      ? existingQuery.eq("subject_id", row.subject_id)
-      : existingQuery.eq("subject_name", row.subject_name);
-    const { data: existing } = await existingQuery.maybeSingle<{ id: string }>();
-    if (existing) {
-      await supabase.from("staff_assignments").delete().eq("id", row.id).eq("school_id", schoolId);
-    } else {
-      await supabase
-        .from("staff_assignments")
-        .update({ class_id: toClassId })
-        .eq("id", row.id)
-        .eq("school_id", schoolId);
-    }
+  // Subjects of the source class: moved when no new selection was sent,
+  // otherwise the administrator's selection for the target replaces them.
+  if (subjects === undefined) {
+    await moveSubjectRows(supabase, schoolId, membershipId, fromClassId, toClassId);
   }
 
   const { error: moveError } = await supabase
@@ -1387,6 +1446,10 @@ export async function switchTeacherClass(input: {
     return { ok: false, reason: "other", message: "The teacher could not be moved." };
   }
 
+  if (subjects !== undefined) {
+    await replaceSubjectRows(supabase, schoolId, membershipId, toClassId, subjects);
+  }
+
   let swapped = 0;
   if (input.mode === "swap") {
     for (const target of targets) {
@@ -1395,16 +1458,20 @@ export async function switchTeacherClass(input: {
         .update({ class_id: fromClassId })
         .eq("id", target.id)
         .eq("school_id", schoolId);
-      if (!error) swapped += 1;
+      if (!error) {
+        swapped += 1;
+        await moveSubjectRows(
+          supabase,
+          schoolId,
+          target.membership_id,
+          toClassId,
+          fromClassId,
+        );
+      }
     }
   }
 
   return { ok: true, swapped };
-}
-
-export interface SubjectAssignmentInput {
-  readonly subjectId: string | null;
-  readonly subjectName: string | null;
 }
 
 export type SubjectSetResult =

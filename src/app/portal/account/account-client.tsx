@@ -10,6 +10,7 @@ import {
   formatCalendarDate,
   formatDateTime,
 } from "@/lib/domain/display";
+import { classDisplayName } from "@/lib/school/subjects";
 import type { LearnerDetail } from "@/lib/enrolment/types";
 
 const NETWORK_MESSAGE =
@@ -91,7 +92,11 @@ export function PortalAccountClient() {
               <span className={`badge badge--${active ? "active" : "inactive"}`}>
                 {active ? "Enrolled" : "Inactive"}
               </span>
-              <span>{learner.className ?? "No class yet"}</span>
+              <span>
+                {learner.className
+                  ? classDisplayName(learner.className, learner.classGesLevel)
+                  : "No class yet"}
+              </span>
               <span>Reg. no. {learner.registrationNumber}</span>
             </p>
           </div>
@@ -160,7 +165,9 @@ export function PortalAccountClient() {
               <div className="profile-field">
                 <dt className="profile-field__label">Current class</dt>
                 <dd className="profile-field__value">
-                  {learner.className ?? "None"}
+                  {learner.className
+                    ? classDisplayName(learner.className, learner.classGesLevel)
+                    : "None"}
                 </dd>
               </div>
               <div className="profile-field">
