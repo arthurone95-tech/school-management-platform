@@ -3196,6 +3196,7 @@ body.sidebar-collapsed .sidebar__account-caret {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
+  color: var(--foreground);
   font-size: 0.9375rem;
 }
 
@@ -3551,7 +3552,16 @@ body.sidebar-collapsed .sidebar__account-caret {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
+  color: var(--foreground);
   font-size: 0.9375rem;
+}
+
+/* The dropdown list is painted by the browser, so give its options the same
+   theme colours instead of the platform default. */
+.scheme__select option,
+.scheme__field-select option {
+  background: var(--surface);
+  color: var(--foreground);
 }
 
 .scheme__field-select:disabled,

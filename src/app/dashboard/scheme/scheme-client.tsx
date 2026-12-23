@@ -95,6 +95,9 @@ export function SchemeClient(props: SchemeClientProps) {
   } | null>(null);
   const [drawerWeekRange, setDrawerWeekRange] = useState("");
   const [drawerNote, setDrawerNote] = useState("");
+  // Free-text entries for classes with no built-in strands (e.g. Crèche).
+  const [drawerCustomStrand, setDrawerCustomStrand] = useState("");
+  const [drawerCustomSubStrand, setDrawerCustomSubStrand] = useState("");
   const [saveAndAddAnother, setSaveAndAddAnother] = useState(false);
 
   const [loading, setLoading] = useState(false);
@@ -249,9 +252,41 @@ export function SchemeClient(props: SchemeClientProps) {
     [],
   );
 
+  const isCustomSubject = subject === "Others";
+
   const handleAddStrand = useCallback(async () => {
-    if (!drawerStrand || !drawerSubStrand) return;
     if (!classId || !subject) return;
+
+    let strandNumber: number;
+    let strandName: string;
+    let subStrandNumber: number;
+    let subStrandName: string;
+
+    if (isCustomSubject) {
+      strandName = drawerCustomStrand.trim();
+      subStrandName = drawerCustomSubStrand.trim();
+      if (!strandName || !subStrandName) return;
+
+      // Keep topics with the same strand name together; otherwise take the
+      // next free number. The database is unique on (strand, sub-strand).
+      const matching = schemeStrands.filter(
+        (s) => s.strand_name.trim().toLowerCase() === strandName.toLowerCase(),
+      );
+      strandNumber =
+        matching[0]?.strand_number ??
+        schemeStrands.reduce((max, s) => Math.max(max, s.strand_number), 0) + 1;
+      const siblings = schemeStrands.filter(
+        (s) => s.strand_number === strandNumber,
+      );
+      subStrandNumber =
+        siblings.reduce((max, s) => Math.max(max, s.sub_strand_number), 0) + 1;
+    } else {
+      if (!drawerStrand || !drawerSubStrand) return;
+      strandNumber = drawerStrand.strand_number;
+      strandName = drawerStrand.strand_name;
+      subStrandNumber = drawerSubStrand.sub_strand_number;
+      subStrandName = drawerSubStrand.sub_strand_name;
+    }
 
     setLoading(true);
     try {
@@ -266,10 +301,10 @@ export function SchemeClient(props: SchemeClientProps) {
           termId: termId || null,
           classId,
           subjectName: subject,
-          strandNumber: drawerStrand.strand_number,
-          strandName: drawerStrand.strand_name,
-          subStrandNumber: drawerSubStrand.sub_strand_number,
-          subStrandName: drawerSubStrand.sub_strand_name,
+          strandNumber,
+          strandName,
+          subStrandNumber,
+          subStrandName,
           weekRange: drawerWeekRange.trim() || null,
           note: drawerNote.trim() || null,
         }),
@@ -281,6 +316,8 @@ export function SchemeClient(props: SchemeClientProps) {
       setDrawerOpen(false);
       setDrawerStrand(null);
       setDrawerSubStrand(null);
+      setDrawerCustomStrand("");
+      setDrawerCustomSubStrand("");
       setDrawerWeekRange("");
       setDrawerNote("");
 
@@ -297,6 +334,10 @@ export function SchemeClient(props: SchemeClientProps) {
   }, [
     drawerStrand,
     drawerSubStrand,
+    drawerCustomStrand,
+    drawerCustomSubStrand,
+    isCustomSubject,
+    schemeStrands,
     drawerWeekRange,
     drawerNote,
     classId,
@@ -413,6 +454,12 @@ export function SchemeClient(props: SchemeClientProps) {
 
   return (
     <div className="scheme-page">
+      <p className="muted">
+        This page is for keeping a copy of the scheme of work your school
+        already uses. Add it here for a class, subject and term so you can find
+        it quickly instead of searching for the paper copy.
+      </p>
+
       {error && (
         <div className="scheme__banner scheme__banner--error">{error}</div>
       )}
@@ -692,69 +739,111 @@ export function SchemeClient(props: SchemeClientProps) {
           </div>
           <form onSubmit={(e) => { e.preventDefault(); handleAddStrand(); }}>
             <div className="scheme__drawer-body">
-              <div className="scheme__field">
-                <label className="scheme__field-label">Strand</label>
-                <select
-                  value={
-                    drawerStrand?.strand_number.toString() ?? ""
-                  }
-                  onChange={(e) => {
-                    const num = parseInt(e.target.value, 10);
-                    const found = strandOptions.find(
-                      (s) => s.strand_number === num,
-                    );
-                    setDrawerStrand(found ?? null);
-                    setDrawerSubStrand(null);
-                  }}
-                  disabled={loading || strandOptions.length === 0}
-                  className="scheme__field-select"
-                >
-                  <option value="">Select strand</option>
-                  {strandOptions.map((s) => (
-                    <option key={s.strand_number} value={s.strand_number}>
-                      {s.strand_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="scheme__field">
-                <label className="scheme__field-label">
-                  Sub-strand / Topic
-                </label>
-                <select
-                  value={
-                    drawerSubStrand?.sub_strand_number.toString() ?? ""
-                  }
-                  onChange={(e) => {
-                    const num = parseInt(e.target.value, 10);
-                    const found = subStrandOptions.find(
-                      (s) => s.sub_strand_number === num,
-                    );
-                    setDrawerSubStrand(found ?? null);
-                  }}
-                  disabled={
-                    loading ||
-                    !drawerStrand ||
-                    subStrandOptions.length === 0
-                  }
-                  className="scheme__field-select"
-                >
-                  <option value="">Select sub-strand</option>
-                  {subStrandOptions.map((s) => (
-                    <option
-                      key={s.sub_strand_number}
-                      value={s.sub_strand_number}
+              {isCustomSubject ? (
+                <>
+                  <p className="scheme__field-hint">
+                    This class has no built-in strands. Type your own strand and
+                    sub-strand.
+                  </p>
+                  <div className="scheme__field">
+                    <label
+                      className="scheme__field-label"
+                      htmlFor="custom-strand"
                     >
-                      {s.sub_strand_name}
-                    </option>
-                  ))}
-                  {!drawerStrand && (
-                    <option value="custom">
-                      Custom topic (enter below)
-                    </option>
-                  )}
-                </select>
-              </div>
+                      Strand
+                    </label>
+                    <input
+                      id="custom-strand"
+                      type="text"
+                      value={drawerCustomStrand}
+                      onChange={(e) => setDrawerCustomStrand(e.target.value)}
+                      placeholder="e.g. Language and Literacy"
+                      disabled={loading}
+                      className="scheme__field-input"
+                    />
+                  </div>
+                  <div className="scheme__field">
+                    <label
+                      className="scheme__field-label"
+                      htmlFor="custom-sub-strand"
+                    >
+                      Sub-strand / Topic
+                    </label>
+                    <input
+                      id="custom-sub-strand"
+                      type="text"
+                      value={drawerCustomSubStrand}
+                      onChange={(e) =>
+                        setDrawerCustomSubStrand(e.target.value)
+                      }
+                      placeholder="e.g. Listening and speaking"
+                      disabled={loading}
+                      className="scheme__field-input"
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="scheme__field">
+                    <label className="scheme__field-label">Strand</label>
+                    <select
+                      value={
+                        drawerStrand?.strand_number.toString() ?? ""
+                      }
+                      onChange={(e) => {
+                        const num = parseInt(e.target.value, 10);
+                        const found = strandOptions.find(
+                          (s) => s.strand_number === num,
+                        );
+                        setDrawerStrand(found ?? null);
+                        setDrawerSubStrand(null);
+                      }}
+                      disabled={loading || strandOptions.length === 0}
+                      className="scheme__field-select"
+                    >
+                      <option value="">Select strand</option>
+                      {strandOptions.map((s) => (
+                        <option key={s.strand_number} value={s.strand_number}>
+                          {s.strand_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="scheme__field">
+                    <label className="scheme__field-label">
+                      Sub-strand / Topic
+                    </label>
+                    <select
+                      value={
+                        drawerSubStrand?.sub_strand_number.toString() ?? ""
+                      }
+                      onChange={(e) => {
+                        const num = parseInt(e.target.value, 10);
+                        const found = subStrandOptions.find(
+                          (s) => s.sub_strand_number === num,
+                        );
+                        setDrawerSubStrand(found ?? null);
+                      }}
+                      disabled={
+                        loading ||
+                        !drawerStrand ||
+                        subStrandOptions.length === 0
+                      }
+                      className="scheme__field-select"
+                    >
+                      <option value="">Select sub-strand</option>
+                      {subStrandOptions.map((s) => (
+                        <option
+                          key={s.sub_strand_number}
+                          value={s.sub_strand_number}
+                        >
+                          {s.sub_strand_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </>
+              )}
               <div className="scheme__field">
                 <label className="scheme__field-label">
                   Custom Topic Name (optional)
@@ -795,9 +884,10 @@ export function SchemeClient(props: SchemeClientProps) {
                 type="submit"
                 disabled={
                   loading ||
-                  !drawerStrand ||
-                  !drawerSubStrand ||
-                  (!drawerSubStrand && !drawerNote.trim())
+                  (isCustomSubject
+                    ? !drawerCustomStrand.trim() ||
+                      !drawerCustomSubStrand.trim()
+                    : !drawerStrand || !drawerSubStrand)
                 }
                 className="scheme__btn scheme__btn--primary"
               >

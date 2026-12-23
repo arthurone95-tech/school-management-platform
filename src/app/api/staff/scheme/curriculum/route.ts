@@ -49,6 +49,37 @@ export async function GET(request: Request): Promise<NextResponse> {
     return json({ ok: false, error: "Class not found." }, 404);
   }
 
+  // Crèche, Nursery 1 and Nursery 2 have no GES scheme strands. Rather than
+  // borrowing the Kindergarten curriculum, offer a single "Others" subject so
+  // the teacher can type their own strand and sub-strand.
+  const levelKey = (klass.ges_level ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  const isEarlyYearsCustom =
+    levelKey === "creche" || levelKey === "nursery1" || levelKey === "nursery2";
+  if (isEarlyYearsCustom) {
+    const customSubject = "Others";
+    if (!subject) {
+      return json({
+        ok: true,
+        level: "Early years",
+        subjects: [customSubject],
+      });
+    }
+    if (subject.toLowerCase() !== customSubject.toLowerCase()) {
+      return json(
+        { ok: false, error: "Subject not found for this level." },
+        404,
+      );
+    }
+    return json({
+      ok: true,
+      level: "Early years",
+      subject: customSubject,
+      strands: [],
+    });
+  }
+
   // A class with no GES level yet can still be planned for: the teacher picks
   // the curriculum level on the screen. The level only selects static curriculum
   // files, so it carries no access to any school data.

@@ -245,7 +245,11 @@ export function AttendanceClient({
           : null;
       const matchingSaved = nextTerms.find((t) => t.id === savedTermId);
       const currentTerm = nextTerms.find((t) => t.isCurrent);
-      const defaultTerm = matchingSaved ?? currentTerm ?? nextTerms[0] ?? null;
+      // Teachers always mark the current term; a remembered term could be a
+      // previous one and is ignored for them.
+      const defaultTerm = isTeacherOnly
+        ? (currentTerm ?? nextTerms[0] ?? null)
+        : (matchingSaved ?? currentTerm ?? nextTerms[0] ?? null);
 
       if (defaultTerm) {
         setTermId((prev) => prev || defaultTerm.id);
@@ -254,7 +258,7 @@ export function AttendanceClient({
         }
       }
     },
-    [termStorageKey, today],
+    [isTeacherOnly, termStorageKey, today],
   );
 
   const loadWeek = useCallback(
@@ -605,14 +609,14 @@ export function AttendanceClient({
     return (
       <tr
         key={learner.learnerId}
-        style={{ borderBottom: "1px solid #e2e8f0" }}
+        style={{ borderBottom: "1px solid var(--border)" }}
       >
         <td
           style={{
             padding: "10px",
             textAlign: "center",
-            color: "#475569",
-            borderRight: "1px solid #e2e8f0",
+            color: "var(--muted-foreground)",
+            borderRight: "1px solid var(--border)",
           }}
         >
           {rowNumber}
@@ -620,7 +624,7 @@ export function AttendanceClient({
         <td
           style={{
             padding: "10px 14px",
-            borderRight: "2px solid #cbd5e1",
+            borderRight: "2px solid var(--border-strong)",
             wordBreak: "break-word",
           }}
         >
@@ -639,8 +643,8 @@ export function AttendanceClient({
               style={{
                 padding: "10px 8px",
                 textAlign: "center",
-                borderRight: "1px solid #e2e8f0",
-                background: isActiveDay ? "#f8fafc" : undefined,
+                borderRight: "1px solid var(--border)",
+                background: isActiveDay ? "var(--surface-muted)" : undefined,
               }}
             >
               {day.isNonSchool ? (
@@ -684,6 +688,12 @@ export function AttendanceClient({
 
   const days = week?.days ?? [];
   const hasOther = unspecifiedList.length > 0 || weeklySummary.other > 0;
+  const currentTerm = terms.find((term) => term.isCurrent) ?? terms[0] ?? null;
+  const displayedTerm =
+    terms.find((term) => term.id === termId) ?? currentTerm;
+  const displayedTermLabel = displayedTerm
+    ? `${displayedTerm.name} (${displayedTerm.academicYearName})`
+    : "Current term";
 
   return (
     <div className="dashboard-shell stack">
@@ -740,19 +750,29 @@ export function AttendanceClient({
           />
           <CardBody className="stack">
             <div className="form-grid">
-              <SelectField
-                label="Term"
-                value={termId}
-                onChange={(event) => handleSelectTerm(event.target.value)}
-                options={[
-                  { value: "", label: "Current / Default Term" },
-                  ...terms.map((term) => ({
-                    value: term.id,
-                    label: `${term.name} (${term.academicYearName})`,
-                  })),
-                ]}
-                hint="Your selected term is remembered for next time."
-              />
+              {isTeacherOnly ? (
+                <div className="field">
+                  <span className="field__label">Term</span>
+                  <p>{displayedTermLabel}</p>
+                  <span className="field__hint">
+                    Attendance is marked for the current term only.
+                  </span>
+                </div>
+              ) : (
+                <SelectField
+                  label="Term"
+                  value={termId}
+                  onChange={(event) => handleSelectTerm(event.target.value)}
+                  options={[
+                    { value: "", label: "Current / Default Term" },
+                    ...terms.map((term) => ({
+                      value: term.id,
+                      label: `${term.name} (${term.academicYearName})`,
+                    })),
+                  ]}
+                  hint="Your selected term is remembered for next time."
+                />
+              )}
 
               {!isTeacherOnly ? (
                 <SelectField
@@ -788,7 +808,7 @@ export function AttendanceClient({
                   style={{
                     width: "100%",
                     overflowX: "auto",
-                    border: "1px solid #cbd5e1",
+                    border: "1px solid var(--border-strong)",
                     borderRadius: "8px",
                   }}
                 >
@@ -803,8 +823,8 @@ export function AttendanceClient({
                     <thead>
                       <tr
                         style={{
-                          background: "#f8fafc",
-                          borderBottom: "2px solid #cbd5e1",
+                          background: "var(--surface-muted)",
+                          borderBottom: "2px solid var(--border-strong)",
                         }}
                       >
                         <th
@@ -812,7 +832,7 @@ export function AttendanceClient({
                             width: "56px",
                             padding: "12px 10px",
                             textAlign: "center",
-                            borderRight: "1px solid #e2e8f0",
+                            borderRight: "1px solid var(--border)",
                           }}
                         >
                           #
@@ -822,7 +842,7 @@ export function AttendanceClient({
                             width: "38%",
                             padding: "12px 14px",
                             textAlign: "left",
-                            borderRight: "2px solid #cbd5e1",
+                            borderRight: "2px solid var(--border-strong)",
                           }}
                         >
                           Name (Surname first)
@@ -836,11 +856,11 @@ export function AttendanceClient({
                               style={{
                                 padding: "10px 8px",
                                 textAlign: "center",
-                                borderRight: "1px solid #e2e8f0",
+                                borderRight: "1px solid var(--border)",
                                 background: isSelected
-                                  ? "#eff6ff"
+                                  ? "var(--info-surface)"
                                   : day.isNonSchool
-                                    ? "#fef3c7"
+                                    ? "var(--warning-surface)"
                                     : undefined,
                               }}
                             >
@@ -853,7 +873,7 @@ export function AttendanceClient({
                                   border: "none",
                                   cursor: locked ? "not-allowed" : "pointer",
                                   fontWeight: 700,
-                                  color: isSelected ? "#1d4ed8" : "inherit",
+                                  color: isSelected ? "var(--primary)" : "inherit",
                                   width: "100%",
                                 }}
                                 title={
@@ -870,8 +890,8 @@ export function AttendanceClient({
                                     fontSize: "0.78rem",
                                     fontWeight: 500,
                                     color: isSelected
-                                      ? "#1d4ed8"
-                                      : "#64748b",
+                                      ? "var(--primary)"
+                                      : "var(--muted-foreground)",
                                   }}
                                 >
                                   {day.date.slice(5)}
@@ -882,7 +902,7 @@ export function AttendanceClient({
                                       marginTop: "4px",
                                       fontSize: "0.72rem",
                                       fontWeight: 700,
-                                      color: "#92400e",
+                                      color: "var(--warning)",
                                     }}
                                   >
                                     {day.nonSchoolLabel}
@@ -901,13 +921,13 @@ export function AttendanceClient({
                           colSpan={7}
                           style={{
                             padding: "8px 14px",
-                            background: "#f1f5f9",
+                            background: "var(--surface-muted)",
                             fontWeight: 700,
                             fontSize: "0.85rem",
                             letterSpacing: "0.03em",
                             textTransform: "uppercase",
-                            color: "#334155",
-                            borderBottom: "1px solid #cbd5e1",
+                            color: "var(--foreground)",
+                            borderBottom: "1px solid var(--border-strong)",
                           }}
                         >
                           Boys ({boysList.length})
@@ -922,14 +942,14 @@ export function AttendanceClient({
                           colSpan={7}
                           style={{
                             padding: "8px 14px",
-                            background: "#f1f5f9",
+                            background: "var(--surface-muted)",
                             fontWeight: 700,
                             fontSize: "0.85rem",
                             letterSpacing: "0.03em",
                             textTransform: "uppercase",
-                            color: "#334155",
-                            borderTop: "2px solid #94a3b8",
-                            borderBottom: "1px solid #cbd5e1",
+                            color: "var(--foreground)",
+                            borderTop: "2px solid var(--border-strong)",
+                            borderBottom: "1px solid var(--border-strong)",
                           }}
                         >
                           Girls ({girlsList.length})
@@ -946,14 +966,14 @@ export function AttendanceClient({
                               colSpan={7}
                               style={{
                                 padding: "8px 14px",
-                                background: "#f1f5f9",
+                                background: "var(--surface-muted)",
                                 fontWeight: 700,
                                 fontSize: "0.85rem",
                                 letterSpacing: "0.03em",
                                 textTransform: "uppercase",
-                                color: "#334155",
-                                borderTop: "2px solid #94a3b8",
-                                borderBottom: "1px solid #cbd5e1",
+                                color: "var(--foreground)",
+                                borderTop: "2px solid var(--border-strong)",
+                                borderBottom: "1px solid var(--border-strong)",
                               }}
                             >
                               Unspecified gender ({unspecifiedList.length})
@@ -975,7 +995,7 @@ export function AttendanceClient({
                             style={{
                               padding: "16px",
                               textAlign: "center",
-                              color: "#64748b",
+                              color: "var(--muted-foreground)",
                             }}
                           >
                             No learners are currently in this class.
@@ -987,15 +1007,15 @@ export function AttendanceClient({
                     <tfoot>
                       <tr
                         style={{
-                          borderTop: "2px solid #94a3b8",
-                          borderBottom: "1px solid #e2e8f0",
+                          borderTop: "2px solid var(--border-strong)",
+                          borderBottom: "1px solid var(--border)",
                         }}
                       >
                         <td
                           colSpan={2}
                           style={{
                             padding: "10px 14px",
-                            borderRight: "2px solid #cbd5e1",
+                            borderRight: "2px solid var(--border-strong)",
                           }}
                         >
                           <strong>Morning — Boys Present</strong>
@@ -1006,8 +1026,8 @@ export function AttendanceClient({
                             style={{
                               padding: "10px 8px",
                               textAlign: "center",
-                              borderRight: "1px solid #e2e8f0",
-                              color: day.isNonSchool ? "#92400e" : undefined,
+                              borderRight: "1px solid var(--border)",
+                              color: day.isNonSchool ? "var(--warning)" : undefined,
                             }}
                           >
                             <strong>
@@ -1025,7 +1045,7 @@ export function AttendanceClient({
                           colSpan={2}
                           style={{
                             padding: "10px 14px",
-                            borderRight: "2px solid #cbd5e1",
+                            borderRight: "2px solid var(--border-strong)",
                           }}
                         >
                           <strong>Morning — Girls Present</strong>
@@ -1036,8 +1056,8 @@ export function AttendanceClient({
                             style={{
                               padding: "10px 8px",
                               textAlign: "center",
-                              borderRight: "1px solid #e2e8f0",
-                              color: day.isNonSchool ? "#92400e" : undefined,
+                              borderRight: "1px solid var(--border)",
+                              color: day.isNonSchool ? "var(--warning)" : undefined,
                             }}
                           >
                             <strong>
@@ -1056,7 +1076,7 @@ export function AttendanceClient({
                             colSpan={2}
                             style={{
                               padding: "10px 14px",
-                              borderRight: "2px solid #cbd5e1",
+                              borderRight: "2px solid var(--border-strong)",
                             }}
                           >
                             <strong>Morning — Unspecified Present</strong>
@@ -1067,7 +1087,7 @@ export function AttendanceClient({
                               style={{
                                 padding: "10px 8px",
                                 textAlign: "center",
-                                borderRight: "1px solid #e2e8f0",
+                                borderRight: "1px solid var(--border)",
                               }}
                             >
                               <strong>
@@ -1087,10 +1107,10 @@ export function AttendanceClient({
 
                 <div
                   style={{
-                    border: "1px solid #cbd5e1",
+                    border: "1px solid var(--border-strong)",
                     borderRadius: "8px",
                     padding: "14px 18px",
-                    background: "#f8fafc",
+                    background: "var(--surface-muted)",
                     display: "flex",
                     flexWrap: "wrap",
                     alignItems: "center",
