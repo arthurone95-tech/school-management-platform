@@ -119,6 +119,8 @@ export function ProfileClient({
     "activation" | "reset" | null
   >(null);
   const [copied, setCopied] = useState(false);
+  const [accessBusy, setAccessBusy] = useState(false);
+  const [accessNotice, setAccessNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!canRead || !learnerId) return;
@@ -264,6 +266,39 @@ export function ProfileClient({
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setCredentialError("The code could not be copied. Select it and copy it.");
+    }
+  }
+
+  async function setPortalAccess(action: "suspend" | "restore") {
+    setAccessBusy(true);
+    setCredentialError(null);
+    setAccessNotice(null);
+    try {
+      const response = await fetch("/api/staff/learners/portal-access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ learnerId, action }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        readonly ok?: boolean;
+        readonly error?: string;
+      };
+      if (!response.ok || payload.ok !== true) {
+        setCredentialError(
+          payload.error ?? "Portal access could not be changed.",
+        );
+        return;
+      }
+      setAccessNotice(
+        action === "suspend"
+          ? "Portal access suspended."
+          : "Portal access restored.",
+      );
+      setReloadKey((key) => key + 1);
+    } catch {
+      setCredentialError(NETWORK_MESSAGE);
+    } finally {
+      setAccessBusy(false);
     }
   }
 
@@ -520,7 +555,29 @@ export function ProfileClient({
                     >
                       Issue reset
                     </Button>
+                    {detail.portalAccessState === "suspended" ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        loading={accessBusy}
+                        onClick={() => void setPortalAccess("restore")}
+                      >
+                        Restore portal access
+                      </Button>
+                    ) : detail.portalAccessState !== "none" ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        loading={accessBusy}
+                        onClick={() => void setPortalAccess("suspend")}
+                      >
+                        Suspend portal access
+                      </Button>
+                    ) : null}
                   </div>
+                  {accessNotice ? (
+                    <Alert variant="success">{accessNotice}</Alert>
+                  ) : null}
                   {credential ? (
                     <Alert variant="success">
                       <div

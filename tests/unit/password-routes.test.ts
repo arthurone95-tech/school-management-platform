@@ -83,6 +83,7 @@ vi.mock("@/lib/supabase/admin", () => ({
           username: "ama",
           auth_user_id: "u1",
           portal_access_state: "active",
+          status: "active",
           schools: { code: "ALPHA01" },
         },
         error: null,

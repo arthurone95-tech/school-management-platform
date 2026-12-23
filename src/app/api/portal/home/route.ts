@@ -14,7 +14,7 @@ export async function GET(): Promise<NextResponse> {
   const admin = createSupabaseAdminClient();
   const { data: learner, error: learnerError } = await admin
     .from("learners")
-    .select("id, school_id, first_name, last_name, portal_access_state")
+    .select("id, school_id, first_name, last_name, portal_access_state, status")
     .eq("auth_user_id", userData.user.id)
     .maybeSingle<{
       id: string;
@@ -22,9 +22,15 @@ export async function GET(): Promise<NextResponse> {
       first_name: string;
       last_name: string;
       portal_access_state: string;
+      status: string;
     }>();
 
-  if (learnerError || !learner || learner.portal_access_state !== "active") {
+  if (
+    learnerError ||
+    !learner ||
+    learner.portal_access_state !== "active" ||
+    learner.status !== "active"
+  ) {
     return json({ ok: false, error: "Your account could not be loaded." }, 404);
   }
 

@@ -31,10 +31,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const admin = createSupabaseAdminClient();
   const { data: learner, error: learnerError } = await admin
     .from("learners")
-    .select("id, school_id, username, auth_user_id, portal_access_state, schools(code)")
+    .select("id, school_id, username, auth_user_id, portal_access_state, status, schools(code)")
     .eq("auth_user_id", userData.user.id)
-    .maybeSingle<{ id: string; school_id: string; username: string | null; auth_user_id: string | null; portal_access_state: string; schools: { code: string | null } | { code: string | null }[] | null }>();
-  if (learnerError || !learner || learner.auth_user_id !== userData.user.id || learner.portal_access_state !== "active") {
+    .maybeSingle<{ id: string; school_id: string; username: string | null; auth_user_id: string | null; portal_access_state: string; status: string; schools: { code: string | null } | { code: string | null }[] | null }>();
+  if (learnerError || !learner || learner.auth_user_id !== userData.user.id || learner.portal_access_state !== "active" || learner.status !== "active") {
     return json({ ok: false, error: "Not signed in." }, 401);
   }
 

@@ -54,6 +54,7 @@ export default function OwnerSchoolDetailPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<LicenceForm | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,6 +121,7 @@ export default function OwnerSchoolDetailPage() {
         return;
       }
       setNotice("Licence updated and recorded in the history.");
+      setEditorOpen(false);
       await reload();
     } catch {
       setError("Could not update the licence.");
@@ -275,104 +277,135 @@ export default function OwnerSchoolDetailPage() {
         </Card>
 
         <Card>
-          <CardHeader
-            title="Update licence"
-            description="Every save appends a row to the licence history."
-          />
-          <CardBody>
-            <form className="stack" onSubmit={handleSave} noValidate>
-              <div className="owner-form-grid">
-                <SelectField
-                  label="Plan"
-                  name="planName"
-                  options={planOptionsIncluding(form.planName)}
-                  value={form.planName}
-                  onChange={(event) =>
-                    setForm({ ...form, planName: event.target.value })
-                  }
-                />
-                <SelectField
-                  label="Subscription status"
-                  name="subscriptionStatus"
-                  options={[...SUBSCRIPTION_STATUS_OPTIONS]}
-                  value={form.subscriptionStatus}
-                  onChange={(event) =>
-                    setForm({ ...form, subscriptionStatus: event.target.value })
-                  }
-                />
-                <TextField
-                  label="Learner limit"
-                  name="learnerLimit"
-                  inputMode="numeric"
-                  hint="Empty means no limit."
-                  value={form.learnerLimit}
-                  onChange={(event) =>
-                    setForm({
-                      ...form,
-                      learnerLimit: event.target.value.replace(/[^\d]/g, ""),
-                    })
-                  }
-                />
-                <TextField
-                  label="Licence expires on"
-                  name="licenceExpiresOn"
-                  type="date"
-                  value={form.licenceExpiresOn}
-                  onChange={(event) =>
-                    setForm({ ...form, licenceExpiresOn: event.target.value })
-                  }
-                />
-                <TextField
-                  label="Amount paid (GHS)"
-                  name="amountPaid"
-                  inputMode="decimal"
-                  value={form.amountPaid}
-                  onChange={(event) =>
-                    setForm({ ...form, amountPaid: event.target.value })
-                  }
-                />
-                <TextField
-                  label="Payment reference"
-                  name="paymentReference"
-                  value={form.paymentReference}
-                  onChange={(event) =>
-                    setForm({ ...form, paymentReference: event.target.value })
-                  }
-                />
-                <TextField
-                  label="Note"
-                  name="note"
-                  hint="Optional context kept with the history entry."
-                  value={form.note}
-                  onChange={(event) =>
-                    setForm({ ...form, note: event.target.value })
-                  }
-                />
-                <label className="owner-check">
-                  <input
-                    type="checkbox"
-                    checked={form.readOnly}
+          <CardBody className="stack">
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "1rem",
+              }}
+            >
+              <div>
+                <h2 style={{ margin: 0, fontSize: "1.1rem" }}>
+                  Update licence
+                </h2>
+                <p className="muted" style={{ margin: "0.25rem 0 0" }}>
+                  Every save appends a row to the licence history.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant={editorOpen ? "ghost" : "secondary"}
+                size="sm"
+                aria-expanded={editorOpen}
+                onClick={() => {
+                  setEditorOpen((open) => {
+                    const next = !open;
+                    if (next) setForm(formFromSchool(school));
+                    return next;
+                  });
+                }}
+              >
+                {editorOpen ? "Cancel" : "Update"}
+              </Button>
+            </div>
+
+            {editorOpen ? (
+              <form className="stack" onSubmit={handleSave} noValidate>
+                <div className="owner-form-grid">
+                  <SelectField
+                    label="Plan"
+                    name="planName"
+                    options={planOptionsIncluding(form.planName)}
+                    value={form.planName}
                     onChange={(event) =>
-                      setForm({ ...form, readOnly: event.target.checked })
+                      setForm({ ...form, planName: event.target.value })
                     }
                   />
-                  Read-only mode
-                </label>
-              </div>
-              <div className="owner-form-actions">
-                <Button type="submit" loading={saving}>
-                  {saving ? "Saving…" : "Save licence"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setForm(formFromSchool(school))}
-                >
-                  Reset
-                </Button>
-              </div>
-            </form>
+                  <SelectField
+                    label="Subscription status"
+                    name="subscriptionStatus"
+                    options={[...SUBSCRIPTION_STATUS_OPTIONS]}
+                    value={form.subscriptionStatus}
+                    onChange={(event) =>
+                      setForm({ ...form, subscriptionStatus: event.target.value })
+                    }
+                  />
+                  <TextField
+                    label="Learner limit"
+                    name="learnerLimit"
+                    inputMode="numeric"
+                    hint="Empty means no limit."
+                    value={form.learnerLimit}
+                    onChange={(event) =>
+                      setForm({
+                        ...form,
+                        learnerLimit: event.target.value.replace(/[^\d]/g, ""),
+                      })
+                    }
+                  />
+                  <TextField
+                    label="Licence expires on"
+                    name="licenceExpiresOn"
+                    type="date"
+                    value={form.licenceExpiresOn}
+                    onChange={(event) =>
+                      setForm({ ...form, licenceExpiresOn: event.target.value })
+                    }
+                  />
+                  <TextField
+                    label="Amount paid (GHS)"
+                    name="amountPaid"
+                    inputMode="decimal"
+                    value={form.amountPaid}
+                    onChange={(event) =>
+                      setForm({ ...form, amountPaid: event.target.value })
+                    }
+                  />
+                  <TextField
+                    label="Payment reference"
+                    name="paymentReference"
+                    value={form.paymentReference}
+                    onChange={(event) =>
+                      setForm({ ...form, paymentReference: event.target.value })
+                    }
+                  />
+                  <TextField
+                    label="Note"
+                    name="note"
+                    hint="Optional context kept with the history entry."
+                    value={form.note}
+                    onChange={(event) =>
+                      setForm({ ...form, note: event.target.value })
+                    }
+                  />
+                  <label className="owner-check">
+                    <input
+                      type="checkbox"
+                      checked={form.readOnly}
+                      onChange={(event) =>
+                        setForm({ ...form, readOnly: event.target.checked })
+                      }
+                    />
+                    Read-only mode
+                  </label>
+                </div>
+                <div className="owner-form-actions">
+                  <Button type="submit" loading={saving}>
+                    {saving ? "Saving…" : "Save licence"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setForm(formFromSchool(school))}
+                  >
+                    Reset
+                  </Button>
+                </div>
+              </form>
+            ) : null}
           </CardBody>
         </Card>
       </div>

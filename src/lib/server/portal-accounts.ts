@@ -44,6 +44,7 @@ interface LearnerRow {
   school_id: string;
   auth_user_id: string | null;
   portal_access_state: string;
+  status: string;
 }
 
 function randomSecret(): string {
@@ -75,7 +76,7 @@ export async function resolvePortalAccount(
 
   const { data: learner, error: learnerError } = await client
     .from("learners")
-    .select("id, auth_user_id, portal_access_state")
+    .select("id, auth_user_id, portal_access_state, status")
     .eq("school_id", school.id)
     .eq("username", params.username)
     .maybeSingle<LearnerRow>();
@@ -84,7 +85,8 @@ export async function resolvePortalAccount(
     learnerError ||
     !learner ||
     !learner.auth_user_id ||
-    learner.portal_access_state !== "active"
+    learner.portal_access_state !== "active" ||
+    learner.status !== "active"
   ) {
     return null;
   }
@@ -103,7 +105,7 @@ async function loadLearner(
 ): Promise<LearnerRow | null> {
   const { data, error } = await client
     .from("learners")
-    .select("id, school_id, auth_user_id, portal_access_state")
+    .select("id, school_id, auth_user_id, portal_access_state, status")
     .eq("id", learnerId)
     .maybeSingle<LearnerRow>();
   if (error || !data) {
@@ -169,7 +171,11 @@ export async function issuePortalCredential(
   },
 ): Promise<IssuedPortalCredential | null> {
   const learner = await loadLearner(client, params.learnerId);
-  if (!learner || learner.portal_access_state === "revoked") {
+  if (
+    !learner ||
+    learner.portal_access_state === "revoked" ||
+    learner.status !== "active"
+  ) {
     return null;
   }
 
@@ -303,7 +309,8 @@ export async function applyPortalCredential(
   if (
     !learner ||
     !learner.auth_user_id ||
-    learner.portal_access_state === "revoked"
+    learner.portal_access_state === "revoked" ||
+    learner.status !== "active"
   ) {
     await releaseClaim(client, claimed.id);
     return { ok: false, reason: "invalid" };
@@ -353,6 +360,48 @@ export async function applyPortalCredential(
   }
 
   return { ok: true, purpose: claimed.purpose };
+}
+
+/**
+ * Suspends or restores a learner's portal access.
+ *
+ * Suspending keeps the account and its password; restoring returns to
+ * `active` when an Auth account exists, otherwise `none`. A learner who never
+ * finished activation may need a fresh activation code after restoring.
+ */
+export async function setPortalAccessState(
+  client: AdminClient,
+  params: { learnerId: string; action: "suspend" | "restore" },
+): Promise<{ ok: true; state: string } | { ok: false; message: string }> {
+  const learner = await loadLearner(client, params.learnerId);
+  if (!learner) {
+    return { ok: false, message: "That learner does not exist." };
+  }
+  if (learner.portal_access_state === "revoked") {
+    return {
+      ok: false,
+      message: "Portal access was revoked and cannot be restored here.",
+    };
+  }
+  if (params.action === "suspend" && learner.portal_access_state === "none") {
+    return { ok: false, message: "This learner has no portal account yet." };
+  }
+
+  const next =
+    params.action === "suspend"
+      ? "suspended"
+      : learner.auth_user_id
+        ? "active"
+        : "none";
+
+  const { error } = await client
+    .from("learners")
+    .update({ portal_access_state: next })
+    .eq("id", learner.id);
+  if (error) {
+    return { ok: false, message: "Portal access could not be changed." };
+  }
+  return { ok: true, state: next };
 }
 
 /** Re-exported for callers that build their own credential-state checks. */
