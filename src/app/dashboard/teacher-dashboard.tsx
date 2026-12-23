@@ -22,9 +22,15 @@ export interface TeacherClassSummary {
 }
 
 export interface TeacherSubjectSummary {
-  readonly id: string;
-  readonly name: string;
-  readonly code: string | null;
+  readonly classId: string;
+  readonly className: string;
+  /** True when the teacher is the class teacher (all subjects in the class). */
+  readonly allSubjects: boolean;
+  readonly subjects: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly code: string | null;
+  }[];
 }
 
 export interface TeacherSchemeSummary {
@@ -178,7 +184,8 @@ export function TeacherDashboard({
             title="My subjects"
             actions={
               <Badge variant="neutral">
-                {data.subjects.length} {data.subjects.length === 1 ? "subject" : "subjects"}
+                {data.subjects.length}{" "}
+                {data.subjects.length === 1 ? "class" : "classes"}
               </Badge>
             }
           />
@@ -191,13 +198,17 @@ export function TeacherDashboard({
               />
             ) : (
               <ul className="record-list">
-                {data.subjects.map((subject) => (
-                  <li key={subject.id} className="record">
+                {data.subjects.map((entry) => (
+                  <li key={entry.classId} className="record">
                     <div className="record__main">
-                      <span className="record__title">{subject.name}</span>
-                      {subject.code ? (
-                        <div className="record__meta">{subject.code}</div>
-                      ) : null}
+                      <span className="record__title">{entry.className}</span>
+                      <div className="record__meta">
+                        {entry.allSubjects
+                          ? `You are assigned to all subjects in ${entry.className}.`
+                          : entry.subjects
+                              .map((subject) => subject.name)
+                              .join(", ")}
+                      </div>
                     </div>
                   </li>
                 ))}

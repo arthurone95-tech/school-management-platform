@@ -10,7 +10,6 @@ import {
   CircleHelp,
   CalendarDays,
   CalendarRange,
-  ClipboardList,
   CreditCard,
   GraduationCap,
   History,
@@ -220,13 +219,6 @@ export function Sidebar(props: SidebarProps) {
     },
   ];
 
-  // Teacher-only modules that are planned but not built yet. They are listed
-  // as empty, non-clickable entries so the sidebar reflects the roadmap.
-  const teacherPlaceholders: ReadonlyArray<{
-    readonly label: string;
-    readonly icon: React.ComponentType<{ className?: string }>;
-  }> = [{ label: "Lesson Plan", icon: ClipboardList }];
-
   return (
     <>
       <button
@@ -320,29 +312,6 @@ export function Sidebar(props: SidebarProps) {
                 </Link>
               );
             })}
-          {props.role === "teacher" ? (
-            <>
-              {teacherPlaceholders.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <span
-                    key={item.label}
-                    className="sidebar__link sidebar__link--soon"
-                    aria-disabled="true"
-                  >
-                    <Icon className="sidebar__icon" />
-                    {collapsed ? (
-                      <span className="sidebar__tooltip" role="tooltip">
-                        {item.label}
-                      </span>
-                    ) : (
-                      <span className="sidebar__label">{item.label}</span>
-                    )}
-                  </span>
-                );
-              })}
-            </>
-          ) : null}
         </nav>
         <div className="sidebar__footer">
           <SidebarAccount

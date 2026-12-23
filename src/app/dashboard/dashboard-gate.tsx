@@ -6,13 +6,11 @@ import { connection } from "next/server";
 import { IMPORTANT_AUDIT_TABLES } from "@/lib/audit/important";
 import { utcDaysAgo, utcToday } from "@/lib/dates";
 import { listAssessments } from "@/lib/server/academics";
-import {
-  listAttendanceClasses,
-  listClassSubjects,
-} from "@/lib/server/attendance";
+import { listAttendanceClasses } from "@/lib/server/attendance";
 import { getAssessmentMode } from "@/lib/server/assessment-mode";
 import { loadDashboardOverview } from "@/lib/server/dashboard-overview";
 import { loadStaffContext } from "@/lib/server/staff-context";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { DashboardClient, type DashboardMetrics } from "./dashboard-client";
@@ -65,23 +63,107 @@ async function loadTeacherData(
         .eq("session_date", today),
     ]);
 
-  const subjectLists = await Promise.all(
-    (classes ?? []).map((klass) =>
-      listClassSubjects(supabase, schoolId, klass.id),
-    ),
-  );
+  // A teacher cannot read staff_assignments under RLS (that needs
+  // assignment.read), so this trusted server step reads only the caller's own
+  // assignment rows, scoped by school and membership, to describe what they
+  // teach. It returns no other member's data.
+  const { data: membership } = await supabase
+    .from("school_members")
+    .select("id")
+    .eq("user_id", teacherId)
+    .eq("school_id", schoolId)
+    .eq("status", "active")
+    .maybeSingle<{ id: string }>();
 
-  const subjects = new Map<string, TeacherSubjectSummary>();
-  for (const list of subjectLists) {
-    for (const subject of list ?? []) {
-      if (!subjects.has(subject.id)) {
-        subjects.set(subject.id, {
-          id: subject.id,
-          name: subject.name,
-          code: subject.code,
+  let subjectEntries: TeacherSubjectSummary[] = [];
+  let assignmentsFailed = false;
+  if (membership?.id) {
+    const admin = createSupabaseAdminClient();
+    const [assignmentsResult, classNamesResult, subjectNamesResult] =
+      await Promise.all([
+        admin
+          .from("staff_assignments")
+          .select("class_id, subject_id, subject_name")
+          .eq("school_id", schoolId)
+          .eq("membership_id", membership.id),
+        admin.from("classes").select("id, name").eq("school_id", schoolId),
+        admin
+          .from("subjects")
+          .select("id, name, code")
+          .eq("school_id", schoolId),
+      ]);
+    assignmentsFailed =
+      Boolean(assignmentsResult.error) ||
+      Boolean(classNamesResult.error) ||
+      Boolean(subjectNamesResult.error);
+
+    const classNames = new Map(
+      (classNamesResult.data ?? []).map((row) => [
+        row.id as string,
+        row.name as string,
+      ]),
+    );
+    const subjectNames = new Map(
+      (subjectNamesResult.data ?? []).map((row) => [
+        row.id as string,
+        {
+          name: row.name as string,
+          code: (row.code as string | null) ?? null,
+        },
+      ]),
+    );
+
+    const byClass = new Map<
+      string,
+      {
+        className: string;
+        allSubjects: boolean;
+        subjects: Map<
+          string,
+          { id: string; name: string; code: string | null }
+        >;
+      }
+    >();
+    for (const row of assignmentsResult.data ?? []) {
+      const classId = (row.class_id as string | null) ?? "school";
+      const entry = byClass.get(classId) ?? {
+        className:
+          classId === "school"
+            ? "All classes"
+            : (classNames.get(classId) ?? "Unknown class"),
+        allSubjects: false,
+        subjects: new Map<
+          string,
+          { id: string; name: string; code: string | null }
+        >(),
+      };
+      const subjectId = row.subject_id as string | null;
+      const namedSubject = (row.subject_name as string | null)?.trim();
+      if (!subjectId && !namedSubject) {
+        // Class-wide assignment: the class teacher covers every subject.
+        entry.allSubjects = true;
+      } else {
+        const id = subjectId ?? `name:${namedSubject}`;
+        const details = subjectId ? subjectNames.get(subjectId) : undefined;
+        entry.subjects.set(id, {
+          id,
+          name: details?.name ?? namedSubject ?? "Subject",
+          code: details?.code ?? null,
         });
       }
+      byClass.set(classId, entry);
     }
+
+    subjectEntries = [...byClass.entries()]
+      .map(([classId, entry]) => ({
+        classId,
+        className: entry.className,
+        allSubjects: entry.allSubjects,
+        subjects: [...entry.subjects.values()].sort((a, b) =>
+          a.name.localeCompare(b.name),
+        ),
+      }))
+      .sort((a, b) => a.className.localeCompare(b.className));
   }
 
   const assessmentSummaries: TeacherAssessmentSummary[] = (assessments ?? [])
@@ -170,7 +252,7 @@ async function loadTeacherData(
     classes === null ||
     assessments === null ||
     mode === null ||
-    subjectLists.some((list) => list === null) ||
+    assignmentsFailed ||
     Boolean(schemeResult.error) ||
     attendanceLoadFailed;
 
@@ -181,9 +263,7 @@ async function loadTeacherData(
       gesLevel: klass.gesLevel ?? null,
       isActive: klass.isActive,
     })),
-    subjects: [...subjects.values()].sort((a, b) =>
-      a.name.localeCompare(b.name),
-    ),
+    subjects: subjectEntries,
     assessments: assessmentSummaries,
     scheme: {
       completed: completedTopics,
