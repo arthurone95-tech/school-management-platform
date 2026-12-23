@@ -272,14 +272,25 @@ interface ExamTimetableSlotRow {
   readonly exam_schedule_id: string;
   readonly subject_id: string | null;
   readonly subject_name: string | null;
-  readonly subjects: { readonly name: string }[] | null;
+  readonly subjects: unknown;
   readonly class_id: string;
-  readonly classes: { readonly name: string }[] | null;
+  readonly classes: unknown;
   readonly exam_date: string;
   readonly start_time: string;
   readonly end_time: string;
   readonly room_name: string | null;
   readonly supervisor_id: string | null;
+}
+
+function embeddedName(value: unknown): string | null {
+  if (Array.isArray(value)) {
+    const first = value[0] as { name?: string } | undefined;
+    return first?.name ?? null;
+  }
+  if (value && typeof value === "object" && "name" in value) {
+    return (value as { name?: string }).name ?? null;
+  }
+  return null;
 }
 
 function toExamTimetableSlot(
@@ -289,9 +300,9 @@ function toExamTimetableSlot(
     id: row.id,
     examScheduleId: row.exam_schedule_id,
     subjectId: row.subject_id,
-    subjectName: row.subjects?.[0]?.name ?? row.subject_name ?? null,
+    subjectName: embeddedName(row.subjects) ?? row.subject_name ?? null,
     classId: row.class_id,
-    className: row.classes?.[0]?.name ?? null,
+    className: embeddedName(row.classes),
     examDate: row.exam_date,
     startTime: row.start_time,
     endTime: row.end_time,

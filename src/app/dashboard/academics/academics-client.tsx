@@ -85,6 +85,7 @@ interface ExamSchedule {
 interface ExamSlot {
   readonly id: string;
   readonly subjectName: string | null;
+  readonly classId: string | null;
   readonly className: string | null;
   readonly examDate: string;
   readonly startTime: string;
@@ -1317,8 +1318,14 @@ function ExaminationsTab({
   const [staffError, setStaffError] = useState<string | null>(null);
   const [slots, setSlots] = useState<ExamSlot[] | null>(null);
   const [printingTimetable, setPrintingTimetable] = useState(false);
+  const [sortClassId, setSortClassId] = useState("");
+  const [visibleCount, setVisibleCount] = useState(10);
 
-  const printableSlots = [...(slots ?? [])].sort((a, b) =>
+  const filteredSlots = (slots ?? []).filter(
+    (slot) => sortClassId === "" || slot.classId === sortClassId,
+  );
+  const visibleSlots = filteredSlots.slice(0, visibleCount);
+  const printableSlots = [...filteredSlots].sort((a, b) =>
     `${a.examDate} ${a.startTime}`.localeCompare(`${b.examDate} ${b.startTime}`),
   );
   function supervisorLabel(supervisorId: string | null): string {
@@ -1401,8 +1408,16 @@ function ExaminationsTab({
           ),
         ]);
       if (cancelled) return;
-      if (schedResult.ok) setSchedules(schedResult.value);
-      else setError(schedResult.message);
+      if (schedResult.ok) {
+        setSchedules(schedResult.value);
+        // The slots are open as soon as the page loads; there is one schedule
+        // per term, so the first one is the one to show.
+        const first = schedResult.value[0];
+        if (first) {
+          setSelectedScheduleId(first.id);
+          void loadSlots(first.id);
+        }
+      } else setError(schedResult.message);
       if (yearsResult.ok) {
         const allTerms: TermSummary[] = [];
         for (const year of yearsResult.value) {
@@ -1725,6 +1740,7 @@ function ExaminationsTab({
               <Button
                 size="sm"
                 variant="secondary"
+                disabled={printableSlots.length === 0}
                 onClick={printTimetable}
               >
                 Print timetable
@@ -1756,20 +1772,23 @@ function ExaminationsTab({
                     </p>
                   </div>
                   <div className="record__actions">
-                    <Button
-                      size="sm"
-                      variant={
-                        selectedScheduleId === schedule.id
-                          ? "primary"
-                          : "secondary"
-                      }
-                      onClick={() => {
-                        setSelectedScheduleId(schedule.id);
-                        void loadSlots(schedule.id);
-                      }}
-                    >
-                      View timetable
-                    </Button>
+                    {selectedScheduleId === schedule.id ? (
+                      <SelectField
+                        label="Sort by"
+                        value={sortClassId}
+                        onChange={(event) => {
+                          setSortClassId(event.target.value);
+                          setVisibleCount(10);
+                        }}
+                        options={[
+                          { value: "", label: "All classes" },
+                          ...classes.map((klass) => ({
+                            value: klass.id,
+                            label: klass.name,
+                          })),
+                        ]}
+                      />
+                    ) : null}
                     {canManage && schedule.status !== "PUBLISHED" ? (
                       <Button
                         size="sm"
@@ -1801,14 +1820,20 @@ function ExaminationsTab({
                   title="No slots yet"
                   description="Add the subjects, classes, dates and rooms for this examination."
                 />
+              ) : filteredSlots.length === 0 ? (
+                <Alert variant="info">
+                  No exam slots for the selected class.
+                </Alert>
               ) : (
                 <ul className="record-list">
-                  {slots.map((slot) => (
+                  {visibleSlots.map((slot) => (
                     <li className="record" key={slot.id}>
                       <div className="record__main">
                         <p className="record__title">
                           {slot.subjectName ?? "Subject"} —{" "}
-                          {slot.className ?? "Class"}
+                          {slot.className ??
+                            classes.find((klass) => klass.id === slot.classId)?.name ??
+                            "Class"}
                         </p>
                         <p className="record__meta">
                           <span>{slot.examDate}</span>
@@ -1862,6 +1887,16 @@ function ExaminationsTab({
                   ))}
                 </ul>
               )}
+              {filteredSlots.length > visibleCount ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setVisibleCount((count) => count + 10)}
+                >
+                  View more ({filteredSlots.length - visibleCount} left)
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </CardBody>
@@ -1895,7 +1930,11 @@ function ExaminationsTab({
                     {slot.startTime} - {slot.endTime}
                   </td>
                   <td>{slot.subjectName ?? "-"}</td>
-                  <td>{slot.className ?? "-"}</td>
+                  <td>
+                    {slot.className ??
+                      classes.find((klass) => klass.id === slot.classId)?.name ??
+                      "-"}
+                  </td>
                   <td>{slot.roomName ?? "-"}</td>
                   <td>{supervisorLabel(slot.supervisorId)}</td>
                 </tr>
