@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { SelectField, TextField } from "@/components/ui/form";
+import { Modal } from "@/components/ui/modal";
 import { TerminalReportCard } from "@/components/reports/TerminalReportCard";
 import type { TermReport } from "@/lib/server/term-report";
 import type {
@@ -336,7 +337,7 @@ export function GesResults({
       initialisedTerm.current = true;
       setTermId(defaultTermId(result.terms));
     }
-  }, [canReadAssessments, classId, termId]);
+  }, [assessmentMode, canReadAssessments, classId, termId]);
 
   useEffect(() => {
     void (async () => {
@@ -534,8 +535,11 @@ export function GesResults({
   }
 
   function openReport(learnerId: string) {
+    setSelectedLearnerId("");
     setReportLearnerId(learnerId);
     setReportSignOff(null);
+    setReportDetailsError(null);
+    setReportDetailsNotice(null);
     setNotice(null);
   }
 
@@ -666,10 +670,9 @@ export function GesResults({
       <div className="stack stack--sm">
         <h1>GES terminal results</h1>
         <p className="muted">
-          Class score out of 50 and an
-          exam score out of 50. The total, grade, proficiency remark and class
-          positions are calculated from the saved marks. Only the classes you are
-          assigned to appear here.
+          Class score out of 50 and an exam score out of 50. The total, grade,
+          proficiency remark and class positions are calculated from the saved
+          marks. Only the classes you are assigned to appear here.
         </p>
       </div>
 
@@ -682,13 +685,71 @@ export function GesResults({
       {error ? <Alert variant="error">{error}</Alert> : null}
       {notice ? <Alert variant="success">{notice}</Alert> : null}
 
+      {/* Excel-grid & alignment styles for terminal report cards inside this view */}
+      <style>{`
+        .ges-report-sheet table {
+          width: 100%;
+          border-collapse: collapse;
+          table-layout: fixed;
+          font-variant-numeric: tabular-nums;
+        }
+        .ges-report-sheet th,
+        .ges-report-sheet td {
+          border: 1px solid currentColor;
+          padding: 0.4rem 0.5rem;
+          vertical-align: middle;
+          overflow-wrap: anywhere;
+        }
+        .ges-report-sheet th:first-child,
+        .ges-report-sheet td:first-child {
+          text-align: left;
+          width: 22%;
+        }
+        .ges-report-sheet th:not(:first-child):not(:last-child),
+        .ges-report-sheet td:not(:first-child):not(:last-child) {
+          text-align: center;
+          width: 11%;
+        }
+        .ges-report-sheet th:last-child,
+        .ges-report-sheet td:last-child {
+          text-align: center;
+          width: 23%;
+          white-space: nowrap;
+        }
+        .ges-bills-table {
+          width: 100%;
+          border-collapse: collapse;
+          table-layout: fixed;
+        }
+        .ges-bills-table th,
+        .ges-bills-table td {
+          border: 1px solid currentColor;
+          padding: 0.4rem 0.6rem;
+          vertical-align: middle;
+        }
+        .ges-bills-table th:first-child,
+        .ges-bills-table td:first-child {
+          text-align: left;
+          width: 65%;
+        }
+        .ges-bills-table th:last-child,
+        .ges-bills-table td:last-child {
+          text-align: center;
+          width: 35%;
+        }
+      `}</style>
+
+      {/* Compact single-row controls: Class, Term, and Find a learner */}
       <Card>
-        <CardHeader
-          title="Choose a class and term"
-          description="Results are stored separately for each term so a past terminal report is not rewritten."
-        />
         <CardBody>
-          <div className="form-grid">
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+              gap: "0.75rem",
+              alignItems: "end",
+            }}
+          >
             <SelectField
               label="Class"
               required
@@ -715,6 +776,13 @@ export function GesResults({
                 })),
               ]}
               disabled={terms.length === 0}
+            />
+            <TextField
+              label="Find a learner"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Name or reg. no."
             />
           </div>
           {terms.length === 0 ? (
@@ -748,385 +816,556 @@ export function GesResults({
       ) : null}
 
       {sheet && !sheet.earlyYears ? (
-        <>
-          <Card>
-            <CardHeader
-              title={`${sheet.className} — ${sheet.termName}`}
-              description={`${sheet.academicYearName}. ${sheet.learners.length} learner${sheet.learners.length === 1 ? "" : "s"}; ${sheet.subjects.length} official subjects.`}
-            />
-            <CardBody>
-              <TextField
-                label="Find a learner"
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Name or registration number"
-              />
-              {!sheet.isEditable ? (
-                <p className="muted" style={{ marginTop: "0.75rem" }}>
-                  Read-only. Recording GES marks requires both result.record and
-                  assessment.manage.
-                </p>
-              ) : null}
-
-            </CardBody>
-            <ul className="record-list">
-              {visibleLearners.length === 0 ? (
-                <li className="record">
+        <Card>
+          <CardHeader
+            title={`${sheet.className} — ${sheet.termName}`}
+            description={`${sheet.academicYearName}. ${sheet.learners.length} learner${sheet.learners.length === 1 ? "" : "s"}; ${sheet.subjects.length} official subjects.${
+              !sheet.isEditable
+                ? " Read-only: recording GES marks requires both result.record and assessment.manage."
+                : ""
+            }`}
+          />
+          <ul className="record-list">
+            {visibleLearners.length === 0 ? (
+              <li className="record">
+                <div className="record__main">
+                  <p className="record__title">No learners match.</p>
+                </div>
+              </li>
+            ) : (
+              visibleLearners.map((learner) => (
+                <li className="record" key={learner.learnerId}>
                   <div className="record__main">
-                    <p className="record__title">No learners match.</p>
+                    <p className="record__title">{learner.fullName}</p>
+                    <p className="record__meta">
+                      <span>{learner.registrationNumber}</span>
+                      <span>
+                        Total:{" "}
+                        {learner.totalScore === null
+                          ? "–"
+                          : learner.totalScore.toFixed(1)}
+                      </span>
+                      <span>Position: {formatGesPosition(learner.position)}</span>
+                      <span>
+                        {learner.markedSubjects}/{learner.subjects.length}{" "}
+                        subjects marked
+                      </span>
+                      {learner.isComplete ? (
+                        <span className="badge badge--accepted">Complete</span>
+                      ) : (
+                        <span className="badge badge--pending">In progress</span>
+                      )}
+                    </p>
                   </div>
-                </li>
-              ) : (
-                visibleLearners.map((learner) => (
-                  <li className="record" key={learner.learnerId}>
-                    <div className="record__main">
-                      <p className="record__title">{learner.fullName}</p>
-                      <p className="record__meta">
-                        <span>{learner.registrationNumber}</span>
-                        <span>
-                          Total:{" "}
-                          {learner.totalScore === null
-                            ? "–"
-                            : learner.totalScore.toFixed(1)}
-                        </span>
-                        <span>Position: {formatGesPosition(learner.position)}</span>
-                        <span>
-                          {learner.markedSubjects}/{learner.subjects.length}{" "}
-                          subjects marked
-                        </span>
-                        {learner.isComplete ? (
-                          <span className="badge badge--accepted">Complete</span>
-                        ) : (
-                          <span className="badge badge--pending">In progress</span>
-                        )}
-                      </p>
-                    </div>
-                    <div className="record__actions">
+                  <div className="record__actions">
+                    <Button
+                      size="sm"
+                      variant={
+                        selectedLearnerId === learner.learnerId
+                          ? "primary"
+                          : "secondary"
+                      }
+                      onClick={() => openLearner(learner.learnerId)}
+                    >
+                      Enter scores
+                    </Button>
+                    {!sheet.earlyYears ? (
                       <Button
                         size="sm"
-                        variant={
-                          selectedLearnerId === learner.learnerId
-                            ? "primary"
-                            : "secondary"
-                        }
-                        onClick={() => openLearner(learner.learnerId)}
+                        variant="ghost"
+                        onClick={() => openReport(learner.learnerId)}
                       >
-                        Enter scores
+                        Report card
                       </Button>
-                      {!sheet.earlyYears ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => openReport(learner.learnerId)}
-                        >
-                          Report card
-                        </Button>
-                      ) : null}
-                    </div>
-                  </li>
-                ))
-              )}
-            </ul>
-          </Card>
+                    ) : null}
+                  </div>
+                </li>
+              ))
+            )}
+          </ul>
+        </Card>
+      ) : null}
 
-          {selectedLearner && !sheet?.earlyYears ? (
-            <Card>
-              <CardHeader
-                title={`Subject scores — ${selectedLearner.fullName}`}
-                description={`${selectedLearner.registrationNumber}. Enter the class score out of 50 and the exam score out of 50.`}
-                actions={
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setSelectedLearnerId("");
-                      setDraft({});
-                      setDraftError(null);
-                    }}
-                  >
-                    Close
-                  </Button>
-                }
-              />
-              <CardBody>
-                {draftError ? <Alert variant="error">{draftError}</Alert> : null}
-                <div className="ges-score-table-wrap">
-                  <table className="ges-score-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Subject</th>
-                        <th scope="col">Class / {GES_CLASS_SCORE_MAX}</th>
-                        <th scope="col">Exam / {GES_EXAM_SCORE_MAX}</th>
-                        <th scope="col">Total / 100</th>
-                        <th scope="col">Grade</th>
-                        <th scope="col">Proficiency</th>
-                        <th scope="col">Position</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {selectedLearner.subjects.map((subject) => {
-                        const entry = draft[subject.subjectName] ?? {
-                          classScore: "",
-                          examScore: "",
-                        };
-                        const maxScore =
-                          sheet.scoreMaxima?.[subject.subjectName] ??
-                          GES_CLASS_SCORE_MAX;
-                        const classResult = readComponent(entry.classScore, maxScore);
-                        const examResult = readComponent(
-                          entry.examScore,
-                          GES_EXAM_SCORE_MAX,
+      {/* One-student-at-a-time modal: Score entry (Basic 50/50) — Grade column removed */}
+      <Modal
+        open={Boolean(selectedLearner && sheet && !sheet.earlyYears)}
+        onClose={() => {
+          setSelectedLearnerId("");
+          setDraft({});
+          setDraftError(null);
+        }}
+        title={
+          selectedLearner
+            ? `Subject scores — ${selectedLearner.fullName}`
+            : "Subject scores"
+        }
+        description={
+          selectedLearner
+            ? `${selectedLearner.registrationNumber}. Enter the class score out of 50 and the exam score out of 50.`
+            : undefined
+        }
+        size="lg"
+      >
+        {selectedLearner && sheet ? (
+          <div className="stack stack--sm">
+            {draftError ? <Alert variant="error">{draftError}</Alert> : null}
+            <div className="ges-score-table-wrap">
+              <table className="ges-score-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Subject</th>
+                    <th scope="col">Class / {GES_CLASS_SCORE_MAX}</th>
+                    <th scope="col">Exam / {GES_EXAM_SCORE_MAX}</th>
+                    <th scope="col">Total / 100</th>
+                    <th scope="col">Proficiency</th>
+                    <th scope="col">Position</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedLearner.subjects.map((subject) => {
+                    const entry = draft[subject.subjectName] ?? {
+                      classScore: "",
+                      examScore: "",
+                    };
+                    const maxScore =
+                      sheet.scoreMaxima?.[subject.subjectName] ??
+                      GES_CLASS_SCORE_MAX;
+                    const classResult = readComponent(entry.classScore, maxScore);
+                    const examResult = readComponent(
+                      entry.examScore,
+                      GES_EXAM_SCORE_MAX,
+                    );
+                    const weightMatch = subject.subjectName.match(
+                      /(\d+(?:\.\d+)?)%\s*$/,
+                    );
+                    const weight = weightMatch ? Number(weightMatch[1]) : 0;
+                    const contribution =
+                      classResult.value === null
+                        ? null
+                        : Math.round(
+                            ((classResult.value ?? 0) / maxScore) * weight * 10,
+                          ) / 10;
+                    const calculated = isCustom
+                      ? {
+                          totalScore: contribution,
+                          grade: subject.grade,
+                          proficiency: null,
+                          remark: null,
+                        }
+                      : calculateGesResult(
+                          classResult.value,
+                          examResult.value,
                         );
-                        const weightMatch = subject.subjectName.match(/(\d+(?:\.\d+)?)%\s*$/);
-                        const weight = weightMatch ? Number(weightMatch[1]) : 0;
-                        const contribution =
-                          classResult.value === null
-                            ? null
-                            : Math.round(((classResult.value ?? 0) / maxScore) * weight * 10) / 10;
-                        const calculated = isCustom
-                          ? {
-                              totalScore: contribution,
-                              grade: subject.grade,
-                              proficiency: null,
-                              remark: null,
-                            }
-                          : calculateGesResult(classResult.value, examResult.value);
-                        return (
-                          <tr key={subject.subjectName}>
-                            <th scope="row">{subject.subjectName}</th>
-                            <td>
-                              <input
-                                className="field__input ges-score-input"
-                                type="number"
-                                inputMode="decimal"
-                                min={0}
-                                max={maxScore}
-                                step="0.01"
-                                placeholder={`0–${maxScore}`}
-                                value={entry.classScore}
-                                onChange={(event) =>
-                                  updateDraft(
-                                    subject.subjectName,
-                                    "classScore",
-                                    clampComponent(event.target.value, maxScore),
-                                  )
-                                }
-                                aria-label={`${subject.subjectName} class score`}
-                                aria-invalid={classResult.error ? true : undefined}
-                                disabled={!sheet.isEditable || saving}
-                              />
-                              {classResult.error ? (
-                                <span className="field__error">
-                                  {classResult.error}
-                                </span>
-                              ) : null}
-                            </td>
-                            {isCustom ? null : (
-                              <td>
-                                <input
-                                  className="field__input ges-score-input"
-                                  type="number"
-                                  inputMode="decimal"
-                                  min={0}
-                                  max={GES_EXAM_SCORE_MAX}
-                                  step="0.01"
-                                  placeholder={`0–${GES_EXAM_SCORE_MAX}`}
-                                  value={entry.examScore}
-                                  onChange={(event) =>
-                                    updateDraft(
-                                      subject.subjectName,
-                                      "examScore",
-                                      clampComponent(
-                                        event.target.value,
-                                        GES_EXAM_SCORE_MAX,
-                                      ),
-                                    )
-                                  }
-                                  aria-label={`${subject.subjectName} exam score`}
-                                  aria-invalid={examResult.error ? true : undefined}
-                                  disabled={!sheet.isEditable || saving}
-                                />
-                                {examResult.error ? (
-                                  <span className="field__error">
-                                    {examResult.error}
-                                  </span>
-                                ) : null}
-                              </td>
-                            )}
-                            <td>{calculated.totalScore ?? "–"}</td>
-                            <td>{calculated.grade ?? "–"}</td>
-                            {isCustom ? null : <td>{calculated.proficiency ?? "–"}</td>}
-                            <td>{formatGesPosition(subject.position)}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="cluster" style={{ marginTop: "0.75rem" }}>
-                  <Button
-                    onClick={() => void saveSelectedLearner()}
-                    loading={saving}
-                    disabled={!sheet.isEditable}
-                  >
-                    Save learner scores
-                  </Button>
-                  <span className="muted">
-                    Position updates after saving, when the whole class is
-                    re-ranked.
-                  </span>
-                </div>
-              </CardBody>
-            </Card>
-          ) : null}
-
-          {selectedLearner && sheet?.earlyYears ? (
-            <Card>
-              <CardHeader
-                title={`Qualitative ratings - ${selectedLearner.fullName}`}
-                description={`${selectedLearner.registrationNumber}. Use VG (Very Good), G (Good), or NH (Needs Help) for each learning area.`}
-                actions={
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setSelectedLearnerId("");
-                      setRubricDraft({});
-                      setDraftError(null);
-                    }}
-                  >
-                    Close
-                  </Button>
-                }
-              />
-              <CardBody>
-                {draftError ? <Alert variant="error">{draftError}</Alert> : null}
-                <div className="ges-rubric-list">
-                  {resolveSubjectsForClass({ gesLevel: sheet.gesLevel, name: sheet.className }).map((entry, index) => {
-                    if (isHeading(entry)) {
-                      return (
-                        <div key={`heading-${entry.name}-${index}`} className="ges-rubric-heading">
-                          {entry.name}
-                        </div>
-                      );
-                    }
                     return (
-                      <div key={entry.name} className="ges-rubric-row">
-                        <span className="ges-rubric-subject">{entry.name}</span>
-                        <div className="ges-rubric-options">
-                          {(["VG", "G", "NH"] as const).map((option) => (
-                            <label key={option} className="ges-rubric-option">
-                              <input
-                                type="radio"
-                                name={`rubric-${entry.name}`}
-                                value={option}
-                                checked={rubricDraft[entry.name] === option}
-                                onChange={() =>
-                                  setRubricDraft((current) => ({
-                                    ...current,
-                                    [entry.name]: option,
-                                  }))
-                                }
-                                disabled={!sheet.isEditable || saving}
-                              />
-                              <span>{option}</span>
-                            </label>
-                          ))}
-                          <button
-                            type="button"
-                            className="btn btn--ghost btn--sm"
-                            onClick={() =>
+                      <tr key={subject.subjectName}>
+                        <th scope="row">{subject.subjectName}</th>
+                        <td>
+                          <input
+                            className="field__input ges-score-input"
+                            type="number"
+                            inputMode="decimal"
+                            min={0}
+                            max={maxScore}
+                            step="0.01"
+                            placeholder={`0–${maxScore}`}
+                            value={entry.classScore}
+                            onChange={(event) =>
+                              updateDraft(
+                                subject.subjectName,
+                                "classScore",
+                                clampComponent(event.target.value, maxScore),
+                              )
+                            }
+                            aria-label={`${subject.subjectName} class score`}
+                            aria-invalid={classResult.error ? true : undefined}
+                            disabled={!sheet.isEditable || saving}
+                          />
+                          {classResult.error ? (
+                            <span className="field__error">
+                              {classResult.error}
+                            </span>
+                          ) : null}
+                        </td>
+                        {isCustom ? null : (
+                          <td>
+                            <input
+                              className="field__input ges-score-input"
+                              type="number"
+                              inputMode="decimal"
+                              min={0}
+                              max={GES_EXAM_SCORE_MAX}
+                              step="0.01"
+                              placeholder={`0–${GES_EXAM_SCORE_MAX}`}
+                              value={entry.examScore}
+                              onChange={(event) =>
+                                updateDraft(
+                                  subject.subjectName,
+                                  "examScore",
+                                  clampComponent(
+                                    event.target.value,
+                                    GES_EXAM_SCORE_MAX,
+                                  ),
+                                )
+                              }
+                              aria-label={`${subject.subjectName} exam score`}
+                              aria-invalid={examResult.error ? true : undefined}
+                              disabled={!sheet.isEditable || saving}
+                            />
+                            {examResult.error ? (
+                              <span className="field__error">
+                                {examResult.error}
+                              </span>
+                            ) : null}
+                          </td>
+                        )}
+                        <td>{calculated.totalScore ?? "–"}</td>
+                        {isCustom ? null : (
+                          <td>{calculated.proficiency ?? "–"}</td>
+                        )}
+                        <td>{formatGesPosition(subject.position)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="cluster" style={{ justifyContent: "space-between" }}>
+              <div className="cluster">
+                <Button
+                  onClick={() => void saveSelectedLearner()}
+                  loading={saving}
+                  disabled={!sheet.isEditable}
+                >
+                  Save learner scores
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setSelectedLearnerId("");
+                    setDraft({});
+                    setDraftError(null);
+                  }}
+                >
+                  Close
+                </Button>
+              </div>
+              <span className="muted">
+                Position updates after saving, when the whole class is
+                re-ranked.
+              </span>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+
+      {/* One-student-at-a-time modal: Early-years qualitative ratings */}
+      <Modal
+        open={Boolean(selectedLearner && sheet && sheet.earlyYears)}
+        onClose={() => {
+          setSelectedLearnerId("");
+          setRubricDraft({});
+          setDraftError(null);
+        }}
+        title={
+          selectedLearner
+            ? `Qualitative ratings - ${selectedLearner.fullName}`
+            : "Qualitative ratings"
+        }
+        description={
+          selectedLearner
+            ? `${selectedLearner.registrationNumber}. Use VG (Very Good), G (Good), or NH (Needs Help) for each learning area.`
+            : undefined
+        }
+        size="lg"
+      >
+        {selectedLearner && sheet ? (
+          <div className="stack stack--sm">
+            {draftError ? <Alert variant="error">{draftError}</Alert> : null}
+            <div className="ges-rubric-list">
+              {resolveSubjectsForClass({
+                gesLevel: sheet.gesLevel,
+                name: sheet.className,
+              }).map((entry, index) => {
+                if (isHeading(entry)) {
+                  return (
+                    <div
+                      key={`heading-${entry.name}-${index}`}
+                      className="ges-rubric-heading"
+                    >
+                      {entry.name}
+                    </div>
+                  );
+                }
+                return (
+                  <div key={entry.name} className="ges-rubric-row">
+                    <span className="ges-rubric-subject">{entry.name}</span>
+                    <div className="ges-rubric-options">
+                      {(["VG", "G", "NH"] as const).map((option) => (
+                        <label key={option} className="ges-rubric-option">
+                          <input
+                            type="radio"
+                            name={`rubric-${entry.name}`}
+                            value={option}
+                            checked={rubricDraft[entry.name] === option}
+                            onChange={() =>
                               setRubricDraft((current) => ({
                                 ...current,
-                                [entry.name]: null,
+                                [entry.name]: option,
                               }))
                             }
                             disabled={!sheet.isEditable || saving}
-                          >
-                            Clear
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="cluster" style={{ marginTop: "0.75rem" }}>
-                  <Button
-                    onClick={() => void saveEarlyYearsLearner()}
-                    loading={saving}
-                    disabled={!sheet.isEditable}
-                  >
-                    Save qualitative ratings
-                  </Button>
-                </div>
-              </CardBody>
-            </Card>
-          ) : null}
+                          />
+                          <span>{option}</span>
+                        </label>
+                      ))}
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm"
+                        onClick={() =>
+                          setRubricDraft((current) => ({
+                            ...current,
+                            [entry.name]: null,
+                          }))
+                        }
+                        disabled={!sheet.isEditable || saving}
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="cluster">
+              <Button
+                onClick={() => void saveEarlyYearsLearner()}
+                loading={saving}
+                disabled={!sheet.isEditable}
+              >
+                Save qualitative ratings
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSelectedLearnerId("");
+                  setRubricDraft({});
+                  setDraftError(null);
+                }}
+              >
+                Close
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
 
-          {reportLearner ? (
-            <>
+      {/* One-student-at-a-time modal: Report details + Terminal report card */}
+      <Modal
+        open={Boolean(reportLearner && sheet && !sheet.earlyYears)}
+        onClose={() => setReportLearnerId("")}
+        title={
+          reportLearner
+            ? `Report card — ${reportLearner.fullName}`
+            : "Report card"
+        }
+        description="Edit report details and preview or print the official GES terminal report sheet."
+        size="lg"
+      >
+        {reportLearner && sheet ? (
+          <div className="stack stack--md">
             <Card>
-              <CardHeader title="Report details" description="Conduct, attendance, remarks and promotion for this learner." />
+              <CardHeader
+                title="Report details"
+                description="Conduct, attendance, remarks and promotion for this learner."
+              />
               <CardBody className="stack stack--sm">
-                {reportDetailsError ? <Alert variant="error">{reportDetailsError}</Alert> : null}
-                {reportDetailsNotice ? <Alert variant="success">{reportDetailsNotice}</Alert> : null}
+                {reportDetailsError ? (
+                  <Alert variant="error">{reportDetailsError}</Alert>
+                ) : null}
+                {reportDetailsNotice ? (
+                  <Alert variant="success">{reportDetailsNotice}</Alert>
+                ) : null}
                 <div className="form-grid">
-                  <TextField label="Conduct" value={reportDetails.conduct} onChange={(e) => setReportDetails((p) => ({ ...p, conduct: e.target.value }))} />
-                  <TextField label="Attitude" value={reportDetails.attitude} onChange={(e) => setReportDetails((p) => ({ ...p, attitude: e.target.value }))} />
-                  <TextField label="Interest" value={reportDetails.interest} onChange={(e) => setReportDetails((p) => ({ ...p, interest: e.target.value }))} />
-                  <TextField label="Class teacher remarks" value={reportDetails.teacherRemarks} onChange={(e) => setReportDetails((p) => ({ ...p, teacherRemarks: e.target.value }))} />
-                  <select value={reportDetails.promotionDecision} onChange={(e) => setReportDetails((p) => ({ ...p, promotionDecision: e.target.value }))}>
+                  <TextField
+                    label="Conduct"
+                    value={reportDetails.conduct}
+                    onChange={(e) =>
+                      setReportDetails((p) => ({ ...p, conduct: e.target.value }))
+                    }
+                  />
+                  <TextField
+                    label="Attitude"
+                    value={reportDetails.attitude}
+                    onChange={(e) =>
+                      setReportDetails((p) => ({
+                        ...p,
+                        attitude: e.target.value,
+                      }))
+                    }
+                  />
+                  <TextField
+                    label="Interest"
+                    value={reportDetails.interest}
+                    onChange={(e) =>
+                      setReportDetails((p) => ({
+                        ...p,
+                        interest: e.target.value,
+                      }))
+                    }
+                  />
+                  <TextField
+                    label="Class teacher remarks"
+                    value={reportDetails.teacherRemarks}
+                    onChange={(e) =>
+                      setReportDetails((p) => ({
+                        ...p,
+                        teacherRemarks: e.target.value,
+                      }))
+                    }
+                  />
+                  <select
+                    value={reportDetails.promotionDecision}
+                    onChange={(e) =>
+                      setReportDetails((p) => ({
+                        ...p,
+                        promotionDecision: e.target.value,
+                      }))
+                    }
+                  >
                     <option value="">No decision</option>
                     <option value="promote">Promote</option>
                     <option value="repeat">Repeat</option>
                     <option value="graduate">Graduate</option>
                   </select>
-                  <TextField label="Next term begins" type="date" value={reportDetails.nextTermBegins} onChange={(e) => setReportDetails((p) => ({ ...p, nextTermBegins: e.target.value }))} />
-                  <TextField label="Attendance present (override)" type="number" value={reportDetails.attendancePresent} onChange={(e) => setReportDetails((p) => ({ ...p, attendancePresent: e.target.value }))} />
-                  <TextField label="Attendance total (override)" type="number" value={reportDetails.attendanceTotal} onChange={(e) => setReportDetails((p) => ({ ...p, attendanceTotal: e.target.value }))} />
-                  <TextField label="Fee arrears" type="number" value={reportDetails.feeArrears} onChange={(e) => setReportDetails((p) => ({ ...p, feeArrears: e.target.value }))} />
-                  <TextField label="Next term fee" type="number" value={reportDetails.nextTermFee} onChange={(e) => setReportDetails((p) => ({ ...p, nextTermFee: e.target.value }))} />
-                  <TextField label="Total balance" type="number" value={reportDetails.totalBalance} onChange={(e) => setReportDetails((p) => ({ ...p, totalBalance: e.target.value }))} />
+                  <TextField
+                    label="Next term begins"
+                    type="date"
+                    value={reportDetails.nextTermBegins}
+                    onChange={(e) =>
+                      setReportDetails((p) => ({
+                        ...p,
+                        nextTermBegins: e.target.value,
+                      }))
+                    }
+                  />
+                  <TextField
+                    label="Attendance present (override)"
+                    type="number"
+                    value={reportDetails.attendancePresent}
+                    onChange={(e) =>
+                      setReportDetails((p) => ({
+                        ...p,
+                        attendancePresent: e.target.value,
+                      }))
+                    }
+                  />
+                  <TextField
+                    label="Attendance total (override)"
+                    type="number"
+                    value={reportDetails.attendanceTotal}
+                    onChange={(e) =>
+                      setReportDetails((p) => ({
+                        ...p,
+                        attendanceTotal: e.target.value,
+                      }))
+                    }
+                  />
+                  <TextField
+                    label="Fee arrears"
+                    type="number"
+                    value={reportDetails.feeArrears}
+                    onChange={(e) =>
+                      setReportDetails((p) => ({
+                        ...p,
+                        feeArrears: e.target.value,
+                      }))
+                    }
+                  />
+                  <TextField
+                    label="Next term fee"
+                    type="number"
+                    value={reportDetails.nextTermFee}
+                    onChange={(e) =>
+                      setReportDetails((p) => ({
+                        ...p,
+                        nextTermFee: e.target.value,
+                      }))
+                    }
+                  />
+                  <TextField
+                    label="Total balance"
+                    type="number"
+                    value={reportDetails.totalBalance}
+                    onChange={(e) =>
+                      setReportDetails((p) => ({
+                        ...p,
+                        totalBalance: e.target.value,
+                      }))
+                    }
+                  />
                 </div>
                 <div className="cluster">
-                  <Button loading={reportDetailsSaving} onClick={async () => {
-                    setReportDetailsSaving(true);
-                    setReportDetailsError(null);
-                    setReportDetailsNotice(null);
-                    const result = await saveReportDetails({
-                      learnerId: reportLearnerId,
-                      termId,
-                      conduct: reportDetails.conduct || null,
-                      attitude: reportDetails.attitude || null,
-                      interest: reportDetails.interest || null,
-                      teacherRemarks: reportDetails.teacherRemarks || null,
-                      promotionDecision: reportDetails.promotionDecision || null,
-                      nextTermBegins: reportDetails.nextTermBegins || null,
-                      attendancePresentOverride: reportDetails.attendancePresent === "" ? null : Number(reportDetails.attendancePresent),
-                      attendanceTotalOverride: reportDetails.attendanceTotal === "" ? null : Number(reportDetails.attendanceTotal),
-                      feeArrears: reportDetails.feeArrears === "" ? null : Number(reportDetails.feeArrears),
-                      nextTermFee: reportDetails.nextTermFee === "" ? null : Number(reportDetails.nextTermFee),
-                      totalBalance: reportDetails.totalBalance === "" ? null : Number(reportDetails.totalBalance),
-                    });
-                    setReportDetailsSaving(false);
-                    if (result.ok) {
-                      setReportDetailsNotice("Report details saved.");
-                    } else {
-                      setReportDetailsError(result.error);
-                    }
-                  }}>
+                  <Button
+                    loading={reportDetailsSaving}
+                    onClick={async () => {
+                      setReportDetailsSaving(true);
+                      setReportDetailsError(null);
+                      setReportDetailsNotice(null);
+                      const result = await saveReportDetails({
+                        learnerId: reportLearnerId,
+                        termId,
+                        conduct: reportDetails.conduct || null,
+                        attitude: reportDetails.attitude || null,
+                        interest: reportDetails.interest || null,
+                        teacherRemarks: reportDetails.teacherRemarks || null,
+                        promotionDecision:
+                          reportDetails.promotionDecision || null,
+                        nextTermBegins: reportDetails.nextTermBegins || null,
+                        attendancePresentOverride:
+                          reportDetails.attendancePresent === ""
+                            ? null
+                            : Number(reportDetails.attendancePresent),
+                        attendanceTotalOverride:
+                          reportDetails.attendanceTotal === ""
+                            ? null
+                            : Number(reportDetails.attendanceTotal),
+                        feeArrears:
+                          reportDetails.feeArrears === ""
+                            ? null
+                            : Number(reportDetails.feeArrears),
+                        nextTermFee:
+                          reportDetails.nextTermFee === ""
+                            ? null
+                            : Number(reportDetails.nextTermFee),
+                        totalBalance:
+                          reportDetails.totalBalance === ""
+                            ? null
+                            : Number(reportDetails.totalBalance),
+                      });
+                      setReportDetailsSaving(false);
+                      if (result.ok) {
+                        setReportDetailsNotice("Report details saved.");
+                      } else {
+                        setReportDetailsError(result.error);
+                      }
+                    }}
+                  >
                     Save report details
                   </Button>
                 </div>
               </CardBody>
             </Card>
+
             <Card>
               <CardHeader
                 title={`Terminal report card — ${reportLearner.fullName}`}
                 description="The official GES terminal report sheet. Use Print to produce an A4 copy."
                 actions={
-                  <>
+                  <div className="cluster">
                     <Button
                       size="sm"
                       variant="secondary"
@@ -1141,10 +1380,10 @@ export function GesResults({
                     >
                       Close
                     </Button>
-                  </>
+                  </div>
                 }
               />
-              <CardBody>
+              <CardBody className="ges-report-sheet">
                 <TerminalReportCard
                   schoolName={schoolName ?? "School"}
                   studentName={reportLearner.fullName}
@@ -1154,11 +1393,21 @@ export function GesResults({
                   term={sheet.termName}
                   academicYear={sheet.academicYearName}
                   createdAt={new Date().toISOString()}
-                  subjects={reportSubjects}                   bills={{
-                     arrears: reportDetails.feeArrears === "" ? null : Number(reportDetails.feeArrears),
-                     nextTermFee: reportDetails.nextTermFee === "" ? null : Number(reportDetails.nextTermFee),
-                     total: reportDetails.totalBalance === "" ? null : Number(reportDetails.totalBalance),
-                   }}
+                  subjects={reportSubjects}
+                  bills={{
+                    arrears:
+                      reportDetails.feeArrears === ""
+                        ? null
+                        : Number(reportDetails.feeArrears),
+                    nextTermFee:
+                      reportDetails.nextTermFee === ""
+                        ? null
+                        : Number(reportDetails.nextTermFee),
+                    total:
+                      reportDetails.totalBalance === ""
+                        ? null
+                        : Number(reportDetails.totalBalance),
+                  }}
                   earlyYears={sheet.earlyYears}
                   reportStatus={reportSignOff?.status}
                   headmasterSignatureUrl={
@@ -1174,87 +1423,168 @@ export function GesResults({
                 />
               </CardBody>
             </Card>
-          </>
-           ) : null}
-        </>
-      ) : null}
-    {canReadReport ? (
-      <Card>
-        <CardHeader title="Report cards" description="Administrator view of school report cards." />
-        <CardBody className="stack stack--sm">
-          <div className="cluster">
-            <SelectField label="Class" value={rcClassId} onChange={(e) => setRcClassId(e.target.value)} options={[{ value: "", label: "All classes" }, ...classes.map((c) => ({ value: c.id, label: c.name }))]} />
-            <SelectField label="Term" value={rcTermId} onChange={(e) => setRcTermId(e.target.value)} options={[{ value: "", label: "All terms" }, ...terms.map((t) => ({ value: t.id, label: t.name }))]} />
-            <SelectField label="Status" value={rcStatus} onChange={(e) => setRcStatus(e.target.value)} options={[{ value: "", label: "All" }, { value: "draft", label: "Draft" }, { value: "confirmed", label: "Confirmed" }]} />
-            <TextField label="Search learner" value={rcSearch} onChange={(e) => setRcSearch(e.target.value)} />
-            <Button size="sm" onClick={() => void loadReportCards()} loading={rcLoading}>Refresh</Button>
-            {canApplyPromotions ? (
-              <Button size="sm" variant="secondary" disabled={!rcTermId} onClick={() => setPromotionOpen(true)}>Apply promotions</Button>
-            ) : null}
           </div>
-          {rcLoading ? <p className="muted">Loading…</p> : null}
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr><th>Learner</th><th>Class</th><th>Term</th><th>Status</th><th></th></tr>
-              </thead>
-              <tbody>
-                {reportCards.map((card) => (
-                  <tr key={String(card.id)}>
-                    <td>{String(card.learnerName)}</td>
-                    <td>{String(card.className)}</td>
-                    <td>{String(card.termName)}</td>
-                    <td>{String(card.status)}</td>
-                    <td>
-                      <Button size="sm" variant="secondary" onClick={() => { setRcViewLearnerId(String(card.learnerId)); setRcViewTermId(String(card.termId)); }}>View</Button>
-                    </td>
+        ) : null}
+      </Modal>
+
+      {canReadReport ? (
+        <Card>
+          <CardHeader
+            title="Report cards"
+            description="Administrator view of school report cards."
+          />
+          <CardBody className="stack stack--sm">
+            <div className="cluster">
+              <SelectField
+                label="Class"
+                value={rcClassId}
+                onChange={(e) => setRcClassId(e.target.value)}
+                options={[
+                  { value: "", label: "All classes" },
+                  ...classes.map((c) => ({ value: c.id, label: c.name })),
+                ]}
+              />
+              <SelectField
+                label="Term"
+                value={rcTermId}
+                onChange={(e) => setRcTermId(e.target.value)}
+                options={[
+                  { value: "", label: "All terms" },
+                  ...terms.map((t) => ({ value: t.id, label: t.name })),
+                ]}
+              />
+              <SelectField
+                label="Status"
+                value={rcStatus}
+                onChange={(e) => setRcStatus(e.target.value)}
+                options={[
+                  { value: "", label: "All" },
+                  { value: "draft", label: "Draft" },
+                  { value: "confirmed", label: "Confirmed" },
+                ]}
+              />
+              <TextField
+                label="Search learner"
+                value={rcSearch}
+                onChange={(e) => setRcSearch(e.target.value)}
+              />
+              <Button
+                size="sm"
+                onClick={() => void loadReportCards()}
+                loading={rcLoading}
+              >
+                Refresh
+              </Button>
+              {canApplyPromotions ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={!rcTermId}
+                  onClick={() => setPromotionOpen(true)}
+                >
+                  Apply promotions
+                </Button>
+              ) : null}
+            </div>
+            {rcLoading ? <p className="muted">Loading…</p> : null}
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Learner</th>
+                    <th>Class</th>
+                    <th>Term</th>
+                    <th>Status</th>
+                    <th></th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {rcViewLearnerId && rcReport ? (
-            <div className="modal-backdrop" onClick={() => { setRcViewLearnerId(""); setRcViewTermId(""); }}>
-              <div className="modal" onClick={(e) => e.stopPropagation()}>
-                <TerminalReportCard
-                  schoolName={schoolName ?? "School"}
-                  studentName={rcReport.learnerName}
-                  className={rcReport.className}
-                  positionInClass={rcReport.positionInClass}
-                  nextTermBegins={rcReport.nextTermBegins}
-                  term={rcReport.term}
-                  academicYear={rcReport.academicYear}
-                  createdAt={new Date().toISOString()}
-                  subjects={rcReport.subjects}
-                  attendance={rcReport.attendance}
-                  totalDays={rcReport.totalDays}
-                  conduct={rcReport.conduct}
-                  attitude={rcReport.attitude}
-                  interest={rcReport.interest}
-                  teacherRemarks={rcReport.teacherRemarks}
-                  headTeacherRemarks={rcReport.headTeacherRemarks}
-                  reportStatus={rcReport.reportStatus}
-                  bills={rcReport.bills}
-                  earlyYears={rcReport.earlyYears}
-                />
-                <div className="cluster">
-                  <Button size="sm" onClick={() => window.print()}>Print</Button>
-                  <Button size="sm" variant="ghost" onClick={() => { setRcViewLearnerId(""); setRcViewTermId(""); }}>Close</Button>
+                </thead>
+                <tbody>
+                  {reportCards.map((card) => (
+                    <tr key={String(card.id)}>
+                      <td>{String(card.learnerName)}</td>
+                      <td>{String(card.className)}</td>
+                      <td>{String(card.termName)}</td>
+                      <td>{String(card.status)}</td>
+                      <td>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setRcViewLearnerId(String(card.learnerId));
+                            setRcViewTermId(String(card.termId));
+                          }}
+                        >
+                          View
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {rcViewLearnerId && rcReport ? (
+              <div
+                className="modal-backdrop"
+                onClick={() => {
+                  setRcViewLearnerId("");
+                  setRcViewTermId("");
+                }}
+              >
+                <div
+                  className="modal ges-report-sheet"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <TerminalReportCard
+                    schoolName={schoolName ?? "School"}
+                    studentName={rcReport.learnerName}
+                    className={rcReport.className}
+                    positionInClass={rcReport.positionInClass}
+                    nextTermBegins={rcReport.nextTermBegins}
+                    term={rcReport.term}
+                    academicYear={rcReport.academicYear}
+                    createdAt={new Date().toISOString()}
+                    subjects={rcReport.subjects}
+                    attendance={rcReport.attendance}
+                    totalDays={rcReport.totalDays}
+                    conduct={rcReport.conduct}
+                    attitude={rcReport.attitude}
+                    interest={rcReport.interest}
+                    teacherRemarks={rcReport.teacherRemarks}
+                    headTeacherRemarks={rcReport.headTeacherRemarks}
+                    reportStatus={rcReport.reportStatus}
+                    bills={rcReport.bills}
+                    earlyYears={rcReport.earlyYears}
+                  />
+                  <div className="cluster">
+                    <Button size="sm" onClick={() => window.print()}>
+                      Print
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setRcViewLearnerId("");
+                        setRcViewTermId("");
+                      }}
+                    >
+                      Close
+                    </Button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ) : null}
-        </CardBody>
-      </Card>
-    ) : null}
-    {promotionOpen && rcTermId ? (
-      <PromotionPreviewModal
-        open={promotionOpen}
-        termId={rcTermId}
-        onClose={() => setPromotionOpen(false)}
-        onApplied={() => void loadReportCards()}
-      />
-    ) : null}
+            ) : null}
+          </CardBody>
+        </Card>
+      ) : null}
+
+      {promotionOpen && rcTermId ? (
+        <PromotionPreviewModal
+          open={promotionOpen}
+          termId={rcTermId}
+          onClose={() => setPromotionOpen(false)}
+          onApplied={() => void loadReportCards()}
+        />
+      ) : null}
     </div>
   );
 }

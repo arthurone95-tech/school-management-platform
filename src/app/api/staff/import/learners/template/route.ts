@@ -34,23 +34,45 @@ export async function GET(): Promise<NextResponse> {
   const firstDataRow = 3;
   const lastDataRow = 502;
 
-  const instructions = sheet.addRow([
-    "Instructions: one student per row below the column names. Date of birth: YYYY-MM-DD. Gender and class: choose from the dropdown. Do not change the column names.",
-  ]);
+  const instructions = sheet.addRow([]);
   sheet.mergeCells(`A1:H1`);
-  instructions.height = 42;
-  instructions.getCell(1).alignment = { wrapText: true, vertical: "middle" };
-  instructions.getCell(1).font = { bold: true, color: { argb: "FF1C4ED8" } };
+  instructions.height = 82;
+  const instructionCell = instructions.getCell(1);
+  instructionCell.alignment = { wrapText: true, vertical: "top" };
+  instructionCell.value = {
+    richText: [
+      {
+        font: { bold: true, size: 10, color: { argb: "FFFF0000" } },
+        text: "INSTRUCTIONS:\n",
+      },
+      {
+        font: { bold: true, size: 10, color: { argb: "FF1C4ED8" } },
+        text: [
+          "1. Do not change the column names.",
+          "2. One student per row below the column names.",
+          "3. Date of birth: YYYY-MM-DD. (e.g; 2016-05-04 ), Please do not use 04/05/2016 or 4 May 2016",
+          "4. Gender: You may choose from the dropdown",
+          "5. Class: You may choose from the dropdown.",
+        ].join("\n"),
+      },
+    ],
+  };
 
   const headerRow = sheet.addRow([...IMPORT_TEMPLATE_HEADER]);
   headerRow.font = { bold: true };
-  headerRow.eachCell((cell) => {
+  headerRow.eachCell((cell, columnNumber) => {
     cell.fill = {
       type: "pattern",
       pattern: "solid",
       fgColor: { argb: "FFE8EEF7" },
     };
     cell.alignment = { vertical: "middle" };
+    cell.border = {
+      left: { style: "thin", color: { argb: "FF808080" } },
+      ...(columnNumber === IMPORT_TEMPLATE_HEADER.length
+        ? { right: { style: "thin", color: { argb: "FF808080" } } }
+        : {}),
+    };
   });
 
   const widths = [16, 16, 12, 16, 28, 18, 24, 20];
