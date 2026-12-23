@@ -1,5 +1,7 @@
 import "server-only";
 
+import ExcelJS from "exceljs";
+
 import { parseCsv, toCsv, type CsvTable } from "@/lib/dataexchange/csv";
 import {
   IMPORT_MAX_ROWS,
@@ -387,6 +389,62 @@ export type ImportOutcome =
   | { readonly ok: true; readonly result: ImportRunResult }
   | { readonly ok: false; readonly message: string };
 
+function cellText(cell: ExcelJS.Cell): string {
+  const value = cell.value;
+  if (value === null || value === undefined) return "";
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (typeof value === "object") {
+    const record = value as unknown as Record<string, unknown>;
+    if (Array.isArray(record.richText)) {
+      return (record.richText as { text?: string }[])
+        .map((part) => part.text ?? "")
+        .join("")
+        .trim();
+    }
+    if (typeof record.text === "string") return record.text.trim();
+    if (record.result !== undefined && record.result !== null) {
+      return String(record.result).trim();
+    }
+  }
+  return String(value).trim();
+}
+
+/** Reads the first sheet of an uploaded .xlsx into the shared table shape. */
+export async function xlsxTable(
+  buffer: Buffer,
+): Promise<{ ok: true; value: CsvTable } | { ok: false; message: string }> {
+  try {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(
+      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
+    );
+    const sheet = workbook.worksheets[0];
+    if (!sheet) {
+      return { ok: false, message: "The Excel file has no sheet." };
+    }
+    const width = Math.max(sheet.columnCount, 1);
+    const rows: string[][] = [];
+    sheet.eachRow({ includeEmpty: false }, (row) => {
+      const cells: string[] = [];
+      for (let index = 1; index <= width; index += 1) {
+        cells.push(cellText(row.getCell(index)));
+      }
+      rows.push(cells);
+    });
+    if (rows.length === 0) {
+      return { ok: false, message: "The Excel file is empty." };
+    }
+    const [header, ...rest] = rows;
+    return { ok: true, value: { header: header ?? [], rows: rest } };
+  } catch {
+    return {
+      ok: false,
+      message:
+        "The Excel file could not be read. Save it as .xlsx and try again.",
+    };
+  }
+}
+
 /**
  * Imports a learner's class list.
  *
@@ -400,9 +458,11 @@ export async function importLearners(input: {
   readonly supabase: ServerClient;
   readonly schoolId: string;
   readonly userId: string;
-  readonly csv: string;
+  /** Raw CSV text, or an already-parsed table (for an uploaded Excel sheet). */
+  readonly csv?: string;
+  readonly table?: CsvTable;
 }): Promise<ImportOutcome> {
-  const { supabase, schoolId, userId, csv } = input;
+  const { supabase, schoolId, userId } = input;
 
   const { data: classes, error: classesError } = await supabase
     .from("classes")
@@ -426,7 +486,9 @@ export async function importLearners(input: {
     }
   }
 
-  const table = csvTable(csv);
+  const table = input.table
+    ? ({ ok: true, value: input.table } as const)
+    : csvTable(input.csv ?? "");
   if (!table.ok) {
     return { ok: false, message: table.message };
   }

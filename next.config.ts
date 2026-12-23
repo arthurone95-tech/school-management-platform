@@ -41,6 +41,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // exceljs (Excel template/import) is a server-only Node package. Keeping it
+  // external avoids bundling its optional unzipper/S3 code paths.
+  serverExternalPackages: ["exceljs"],
   // AGENTS.md is the project's hand-curated canonical instruction file; keep
   // `next dev` from managing a generated block inside it (Next 16.4 removes an
   // existing block on the next run, see node_modules/next/dist/docs/.

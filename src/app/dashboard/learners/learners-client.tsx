@@ -37,7 +37,6 @@ import type {
   LearnerDetail,
   LearnerSummary,
 } from "@/lib/enrolment/types";
-import { buildImportTemplate } from "@/lib/dataexchange/learner-import";
 import { downloadTextFile } from "@/lib/download";
 import { roleLabel } from "@/lib/staff/roles";
 
@@ -541,7 +540,11 @@ export function LearnersClient({
   const [activationError, setActivationError] = useState<string | null>(null);
   const [activationCopied, setActivationCopied] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const [importCsv, setImportCsv] = useState<string | null>(null);
+  const [importPayload, setImportPayload] = useState<
+    | { readonly kind: "csv"; readonly csv: string }
+    | { readonly kind: "xlsx"; readonly base64: string }
+    | null
+  >(null);
   const [importFileName, setImportFileName] = useState("");
   const [importBusy, setImportBusy] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
@@ -797,16 +800,20 @@ export function LearnersClient({
     }
   }
 
-  function downloadTemplate() {
-    downloadTextFile("student-import-template.csv", buildImportTemplate());
-  }
-
   async function handleImportFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
     try {
-      const text = await file.text();
-      setImportCsv(text);
+      if (/\.xlsx$/i.test(file.name)) {
+        const buffer = await file.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        let binary = "";
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        setImportPayload({ kind: "xlsx", base64: btoa(binary) });
+      } else {
+        const text = await file.text();
+        setImportPayload({ kind: "csv", csv: text });
+      }
       setImportFileName(file.name);
       setImportError(null);
       setImportOutcome(null);
@@ -817,8 +824,8 @@ export function LearnersClient({
   }
 
   async function runImport() {
-    if (!importCsv) {
-      setImportError("Choose a CSV file first.");
+    if (!importPayload) {
+      setImportError("Choose a CSV or Excel file first.");
       return;
     }
     setImportBusy(true);
@@ -829,7 +836,11 @@ export function LearnersClient({
       const response = await fetch("/api/staff/import/learners", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ csv: importCsv }),
+        body: JSON.stringify(
+          importPayload.kind === "csv"
+            ? { csv: importPayload.csv }
+            : { fileBase64: importPayload.base64 },
+        ),
       });
       const payload = (await response.json().catch(() => ({}))) as {
         readonly ok?: boolean;
@@ -1614,14 +1625,12 @@ export function LearnersClient({
               then choose the file here.
             </p>
             <div className="cluster">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={downloadTemplate}
+              <a
+                className="btn btn--secondary btn--sm"
+                href="/api/staff/import/learners/template"
               >
                 Download template
-              </Button>
+              </a>
             </div>
             <ul className="policy__list">
               <li>Gender must be male, female or other.</li>
@@ -1638,7 +1647,7 @@ export function LearnersClient({
               <input
                 className="field__input"
                 type="file"
-                accept=".csv,text/csv"
+                accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 onChange={(event) => void handleImportFile(event)}
               />
               {importFileName ? (
@@ -1650,7 +1659,7 @@ export function LearnersClient({
               <Button
                 type="button"
                 loading={importBusy}
-                disabled={!importCsv}
+                disabled={!importPayload}
                 onClick={() => void runImport()}
               >
                 Import students

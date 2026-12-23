@@ -1,6 +1,7 @@
 import type { NextResponse } from "next/server";
 
-import { importLearners } from "@/lib/server/dataexchange";
+import type { CsvTable } from "@/lib/dataexchange/csv";
+import { importLearners, xlsxTable } from "@/lib/server/dataexchange";
 import { json } from "@/lib/server/http";
 import { guardLearnerCreate } from "@/lib/server/licence-guards";
 import { resolveSchoolAccess } from "@/lib/server/school-access";
@@ -61,9 +62,25 @@ export async function POST(request: Request): Promise<NextResponse> {
     return json({ ok: false, error: "Invalid request body." }, 400);
   }
 
-  const csv = (body as { csv?: unknown } | null)?.csv;
-  if (typeof csv !== "string" || csv.trim().length === 0) {
-    return json({ ok: false, error: "Choose a CSV file to import." }, 400);
+  const record =
+    typeof body === "object" && body !== null
+      ? (body as Record<string, unknown>)
+      : {};
+  const csv = record.csv;
+  const fileBase64 = record.fileBase64;
+
+  let table: CsvTable | undefined;
+  if (typeof fileBase64 === "string" && fileBase64.trim().length > 0) {
+    const parsedFile = await xlsxTable(Buffer.from(fileBase64, "base64"));
+    if (!parsedFile.ok) {
+      return json({ ok: false, error: parsedFile.message }, 400);
+    }
+    table = parsedFile.value;
+  } else if (typeof csv !== "string" || csv.trim().length === 0) {
+    return json(
+      { ok: false, error: "Choose a CSV or Excel file to import." },
+      400,
+    );
   }
 
   const gate = await guardLearnerCreate(supabase, access.schoolId);
@@ -73,7 +90,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     supabase,
     schoolId: access.schoolId,
     userId: access.userId,
-    csv,
+    ...(table ? { table } : { csv: csv as string }),
   });
 
   if (!outcome.ok) {

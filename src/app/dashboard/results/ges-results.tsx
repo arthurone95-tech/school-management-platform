@@ -137,6 +137,19 @@ function readComponent(
   return { value: parsed, error: null };
 }
 
+/**
+ * Keeps a typed score inside 0..max. The browser still allows a number typed
+ * past the maximum, so the change is clamped before it reaches the draft.
+ */
+function clampComponent(raw: string, max: number): string {
+  if (raw.trim().length === 0) return "";
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return "";
+  if (parsed < 0) return "0";
+  if (parsed > max) return String(max);
+  return raw;
+}
+
 function draftFor(learner: GesLearnerResult): ScoreDraft {
   const draft: ScoreDraft = {};
   for (const subject of learner.subjects) {
@@ -653,7 +666,7 @@ export function GesResults({
       <div className="stack stack--sm">
         <h1>GES terminal results</h1>
         <p className="muted">
-          The official GES / NaCCA 50 + 50 model: a class score out of 50 and an
+          Class score out of 50 and an
           exam score out of 50. The total, grade, proficiency remark and class
           positions are calculated from the saved marks. Only the classes you are
           assigned to appear here.
@@ -888,14 +901,15 @@ export function GesResults({
                                 type="number"
                                 inputMode="decimal"
                                 min={0}
-                                max={GES_CLASS_SCORE_MAX}
+                                max={maxScore}
                                 step="0.01"
+                                placeholder={`0–${maxScore}`}
                                 value={entry.classScore}
                                 onChange={(event) =>
                                   updateDraft(
                                     subject.subjectName,
                                     "classScore",
-                                    event.target.value,
+                                    clampComponent(event.target.value, maxScore),
                                   )
                                 }
                                 aria-label={`${subject.subjectName} class score`}
@@ -917,12 +931,16 @@ export function GesResults({
                                   min={0}
                                   max={GES_EXAM_SCORE_MAX}
                                   step="0.01"
+                                  placeholder={`0–${GES_EXAM_SCORE_MAX}`}
                                   value={entry.examScore}
                                   onChange={(event) =>
                                     updateDraft(
                                       subject.subjectName,
                                       "examScore",
-                                      event.target.value,
+                                      clampComponent(
+                                        event.target.value,
+                                        GES_EXAM_SCORE_MAX,
+                                      ),
                                     )
                                   }
                                   aria-label={`${subject.subjectName} exam score`}
