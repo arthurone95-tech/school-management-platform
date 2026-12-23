@@ -36,6 +36,10 @@ export async function StaffGate() {
     context.hasPermission("subject.read"),
   ]);
 
+  if (!canManageMembers && !canManageOwnership) {
+    redirect("/dashboard");
+  }
+
   return (
     <StaffClient
       canManageMembers={canManageMembers}

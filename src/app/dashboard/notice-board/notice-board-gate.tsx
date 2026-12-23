@@ -1,10 +1,8 @@
 import "server-only";
 
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
-import { Alert } from "@/components/ui/alert";
 import { NoticeBoard } from "@/components/notices/notice-board";
 import { loadStaffContext } from "@/lib/server/staff-context";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -27,14 +25,7 @@ export async function NoticeBoardGate({
   const canRead = canManage || (await context.hasPermission("notice.read"));
 
   if (!canRead) {
-    return (
-      <div className="dashboard-shell stack">
-        <Alert variant="info">Your role cannot view the notice board.</Alert>
-        <Link href="/dashboard" className="link">
-          Back to dashboard
-        </Link>
-      </div>
-    );
+    redirect("/dashboard");
   }
 
   const category =

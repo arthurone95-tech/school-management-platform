@@ -51,6 +51,18 @@ export async function AssessmentGate() {
     context.hasPermission("school.manage"),
   ]);
 
+  if (
+    !canReadSubjects &&
+    !canManageSubjects &&
+    !canReadGrading &&
+    !canManageGrading &&
+    !canReadClasses &&
+    !canManageClasses &&
+    !canManageSchool
+  ) {
+    redirect("/dashboard");
+  }
+
   return (
     <AssessmentClient
       canReadSubjects={canReadSubjects}

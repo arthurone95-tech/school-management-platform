@@ -27,6 +27,10 @@ export async function ProfileGate() {
     context.hasPermission("assignment.manage"),
   ]);
 
+  if (!canManageMembers && !canManageAssignments) {
+    redirect("/dashboard");
+  }
+
   return (
     <ProfileClient
       schoolName={context.schoolName}

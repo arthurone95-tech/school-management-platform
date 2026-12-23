@@ -30,6 +30,10 @@ export async function ProfileGate() {
       context.hasPermission("learner.erase"),
     ]);
 
+  if (!canRead && !canCorrect && !canPortalManage && !canExport && !canErase) {
+    redirect("/dashboard");
+  }
+
   return (
     <ProfileClient
       schoolName={context.schoolName}

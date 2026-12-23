@@ -31,6 +31,10 @@ export async function ClassesGate() {
     context.hasPermission("learner.read"),
   ]);
 
+  if (!canRead && !canManage) {
+    redirect("/dashboard");
+  }
+
   return (
     <ClassesClient
       email={context.email}

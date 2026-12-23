@@ -40,6 +40,10 @@ export async function LearnersGate() {
     context.hasPermission("assessment.read"),
   ]);
 
+  if (!canRead && !canEnrol && !canCorrect && !canChangePlacement) {
+    redirect("/dashboard");
+  }
+
   return (
     <LearnersClient
       email={context.email}
