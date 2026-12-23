@@ -178,10 +178,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { ok: false, error: "This account is not a school staff member." },
         403,
       );
-    case "denied":
-      return json(
-        { ok: false, error: "This account's school access is not active." },
-        403,
-      );
+    case "denied": {
+      const error =
+        outcome.reason === "suspended"
+          ? "This account has been suspended. Contact your school administrator to restore access."
+          : outcome.reason === "revoked"
+            ? "This account's access has been revoked. Contact your school administrator."
+            : "This account's school access is not active.";
+      return json({ ok: false, error }, 403);
+    }
   }
 }

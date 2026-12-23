@@ -361,7 +361,7 @@ export function StaffClient({
                         : member.status === "suspended"
                           ? [
                               {
-                                label: "Restore teacher access",
+                                label: "Restore",
                                 onSelect: () =>
                                   setConfirming({
                                     member,
@@ -369,7 +369,7 @@ export function StaffClient({
                                   }),
                               },
                               {
-                                label: "Revoke teacher access",
+                                label: "Revoke",
                                 tone: "danger" as const,
                                 onSelect: () =>
                                   setConfirming({
@@ -380,7 +380,7 @@ export function StaffClient({
                             ]
                           : [
                               {
-                                label: "Suspend teacher",
+                                label: "Suspend",
                                 onSelect: () =>
                                   setConfirming({
                                     member,
@@ -388,7 +388,7 @@ export function StaffClient({
                                   }),
                               },
                               {
-                                label: "Revoke teacher access",
+                                label: "Revoke",
                                 tone: "danger" as const,
                                 onSelect: () =>
                                   setConfirming({
@@ -453,13 +453,15 @@ export function StaffClient({
             ? "Suspend teacher"
             : confirming?.action === "restore"
               ? "Restore teacher access"
-              : "Revoke teacher access"
+              : "Revoke access permanently"
         }
         message={
           confirming
             ? confirming.action === "restore"
               ? `Restore access for ${confirming.member.email ?? "this teacher"}?`
-              : `Are you sure you want to ${confirming.action} ${confirming.member.email ?? "this teacher"}?`
+              : confirming.action === "suspend"
+                ? `Suspend access for ${confirming.member.email ?? "this teacher"}? They lose access immediately, but you can restore them later.`
+                : `Revoke access for ${confirming.member.email ?? "this teacher"}? This is permanent and cannot be undone: they will not be able to sign in again. Their records are kept, and bringing them back would need a new invitation.`
             : ""
         }
         confirmLabel={

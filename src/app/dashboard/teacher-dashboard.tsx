@@ -92,6 +92,12 @@ export function TeacherDashboard({
     0,
   );
   const schemeTotal = data.scheme.completed + data.scheme.uncompleted;
+  // Only the current class is sent, so the card never repeats the class name.
+  const currentSubjects = data.subjects[0] ?? null;
+  const subjectCount =
+    currentSubjects && !currentSubjects.allSubjects
+      ? currentSubjects.subjects.length
+      : 0;
   const description = data.activeTerm
     ? `Your classes and assessments — ${data.activeTerm}.`
     : "Your classes and assessments for today.";
@@ -184,13 +190,24 @@ export function TeacherDashboard({
             title="My subjects"
             actions={
               <Badge variant="neutral">
-                {data.subjects.length}{" "}
-                {data.subjects.length === 1 ? "class" : "classes"}
+                {currentSubjects?.allSubjects
+                  ? "All subjects"
+                  : `${subjectCount} ${subjectCount === 1 ? "subject" : "subjects"}`}
               </Badge>
             }
           />
           <CardBody>
-            {data.subjects.length === 0 ? (
+            {!currentSubjects ? (
+              <EmptyState
+                icon={<GraduationCap size={20} />}
+                title="No subjects assigned"
+                description="Ask your administrator to assign a subject to you."
+              />
+            ) : currentSubjects.allSubjects ? (
+              <p className="muted">
+                You are assigned to all subjects in {currentSubjects.className}.
+              </p>
+            ) : currentSubjects.subjects.length === 0 ? (
               <EmptyState
                 icon={<GraduationCap size={20} />}
                 title="No subjects assigned"
@@ -198,17 +215,13 @@ export function TeacherDashboard({
               />
             ) : (
               <ul className="record-list">
-                {data.subjects.map((entry) => (
-                  <li key={entry.classId} className="record">
+                {currentSubjects.subjects.map((subject) => (
+                  <li key={subject.id} className="record">
                     <div className="record__main">
-                      <span className="record__title">{entry.className}</span>
-                      <div className="record__meta">
-                        {entry.allSubjects
-                          ? `You are assigned to all subjects in ${entry.className}.`
-                          : entry.subjects
-                              .map((subject) => subject.name)
-                              .join(", ")}
-                      </div>
+                      <span className="record__title">{subject.name}</span>
+                      {subject.code ? (
+                        <div className="record__meta">{subject.code}</div>
+                      ) : null}
                     </div>
                   </li>
                 ))}

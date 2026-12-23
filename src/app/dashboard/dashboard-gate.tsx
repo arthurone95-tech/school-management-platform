@@ -83,9 +83,10 @@ async function loadTeacherData(
       await Promise.all([
         admin
           .from("staff_assignments")
-          .select("class_id, subject_id, subject_name")
+          .select("class_id, subject_id, subject_name, updated_at")
           .eq("school_id", schoolId)
-          .eq("membership_id", membership.id),
+          .eq("membership_id", membership.id)
+          .order("updated_at", { ascending: false }),
         admin.from("classes").select("id, name").eq("school_id", schoolId),
         admin
           .from("subjects")
@@ -113,57 +114,62 @@ async function loadTeacherData(
       ]),
     );
 
-    const byClass = new Map<
-      string,
-      {
-        className: string;
-        allSubjects: boolean;
-        subjects: Map<
-          string,
-          { id: string; name: string; code: string | null }
-        >;
-      }
-    >();
-    for (const row of assignmentsResult.data ?? []) {
-      const classId = (row.class_id as string | null) ?? "school";
-      const entry = byClass.get(classId) ?? {
-        className:
-          classId === "school"
-            ? "All classes"
-            : (classNames.get(classId) ?? "Unknown class"),
-        allSubjects: false,
-        subjects: new Map<
-          string,
-          { id: string; name: string; code: string | null }
-        >(),
-      };
-      const subjectId = row.subject_id as string | null;
-      const namedSubject = (row.subject_name as string | null)?.trim();
-      if (!subjectId && !namedSubject) {
-        // Class-wide assignment: the class teacher covers every subject.
-        entry.allSubjects = true;
-      } else {
-        const id = subjectId ?? `name:${namedSubject}`;
-        const details = subjectId ? subjectNames.get(subjectId) : undefined;
-        entry.subjects.set(id, {
+    const rows = (assignmentsResult.data ?? []) as Array<{
+      class_id: string | null;
+      subject_id: string | null;
+      subject_name: string | null;
+    }>;
+
+    // Teachers hold one class. Prefer the class-teacher row (no subject) so a
+    // leftover assignment from a class they were switched out of cannot show.
+    const currentRow =
+      rows.find(
+        (row) => !row.subject_id && !(row.subject_name ?? "").trim(),
+      ) ?? rows[0];
+    const currentClassId = currentRow
+      ? (currentRow.class_id ?? "school")
+      : null;
+    const currentRows = currentClassId
+      ? rows.filter((row) => (row.class_id ?? "school") === currentClassId)
+      : [];
+
+    if (currentClassId) {
+      const assignedSubjects = new Map<
+        string,
+        { id: string; name: string; code: string | null }
+      >();
+      let allSubjects = false;
+      for (const row of currentRows) {
+        const namedSubject = (row.subject_name ?? "").trim();
+        if (!row.subject_id && !namedSubject) {
+          allSubjects = true;
+          continue;
+        }
+        const id = row.subject_id ?? `name:${namedSubject}`;
+        const details = row.subject_id
+          ? subjectNames.get(row.subject_id)
+          : undefined;
+        assignedSubjects.set(id, {
           id,
-          name: details?.name ?? namedSubject ?? "Subject",
+          name: details?.name ?? (namedSubject || "Subject"),
           code: details?.code ?? null,
         });
       }
-      byClass.set(classId, entry);
-    }
 
-    subjectEntries = [...byClass.entries()]
-      .map(([classId, entry]) => ({
-        classId,
-        className: entry.className,
-        allSubjects: entry.allSubjects,
-        subjects: [...entry.subjects.values()].sort((a, b) =>
-          a.name.localeCompare(b.name),
-        ),
-      }))
-      .sort((a, b) => a.className.localeCompare(b.className));
+      subjectEntries = [
+        {
+          classId: currentClassId,
+          className:
+            currentClassId === "school"
+              ? "All classes"
+              : (classNames.get(currentClassId) ?? "Unknown class"),
+          allSubjects,
+          subjects: [...assignedSubjects.values()].sort((a, b) =>
+            a.name.localeCompare(b.name),
+          ),
+        },
+      ];
+    }
   }
 
   const assessmentSummaries: TeacherAssessmentSummary[] = (assessments ?? [])

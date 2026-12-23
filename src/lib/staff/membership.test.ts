@@ -38,15 +38,17 @@ describe("classifySignIn", () => {
     });
   });
 
-  it("denies a suspended membership", () => {
+  it("denies a suspended membership with a specific reason", () => {
     expect(classifySignIn([row({ status: "suspended" })])).toEqual({
       kind: "denied",
+      reason: "suspended",
     });
   });
 
-  it("denies a revoked membership", () => {
+  it("denies a revoked membership with a specific reason", () => {
     expect(classifySignIn([row({ status: "revoked" })])).toEqual({
       kind: "denied",
+      reason: "revoked",
     });
   });
 
@@ -55,7 +57,7 @@ describe("classifySignIn", () => {
       row({ id: "m1", schoolId: "school-1", status: "active" }),
       row({ id: "m2", schoolId: "school-2", status: "active" }),
     ];
-    expect(classifySignIn(rows)).toEqual({ kind: "denied" });
+    expect(classifySignIn(rows)).toEqual({ kind: "denied", reason: "other" });
   });
 
   it("denies when an invited membership shares the user with a revoked one", () => {
@@ -63,6 +65,6 @@ describe("classifySignIn", () => {
       row({ id: "m1", schoolId: "school-1", status: "invited" }),
       row({ id: "m2", schoolId: "school-2", status: "revoked" }),
     ];
-    expect(classifySignIn(rows)).toEqual({ kind: "denied" });
+    expect(classifySignIn(rows)).toEqual({ kind: "denied", reason: "other" });
   });
 });

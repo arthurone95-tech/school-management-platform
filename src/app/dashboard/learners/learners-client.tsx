@@ -1352,7 +1352,6 @@ export function LearnersClient({
             <TextField label="Residential address" name="residentialAddress" required value={form.residentialAddress} onChange={(event) => update("residentialAddress", event.target.value)} />
             <TextField label="Guardian phone" name="guardianPhone" type="tel" required value={form.guardianPhone} onChange={(event) => update("guardianPhone", event.target.value)} />
             <TextField label="Guardian email (optional)" name="guardianEmail" type="email" value={form.guardianEmail} onChange={(event) => update("guardianEmail", event.target.value)} />
-            <TextField label="Student email (optional)" name="studentEmail" type="email" value={form.studentEmail} onChange={(event) => update("studentEmail", event.target.value)} />
             <TextField label="Medical/health information (optional)" name="healthStatus" value={form.healthStatus} onChange={(event) => update("healthStatus", event.target.value)} />
             <div className="form-grid__actions">
               <Button type="submit" loading={submitting} disabled={classesState.kind !== "ready" || noClasses}>

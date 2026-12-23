@@ -23,6 +23,7 @@ const MEMBER_TEACHER_A = "aaaaaaaa-3333-4000-8000-000000000002";
 const MEMBER_OWNER_B = "bbbbbbbb-3333-4000-8000-000000000001";
 
 const CLASS_A = "aaaaaaaa-4444-4000-8000-000000000001";
+const CLASS_A2 = "aaaaaaaa-4444-4000-8000-000000000002";
 const CLASS_B = "bbbbbbbb-4444-4000-8000-000000000001";
 
 const SUBJECT_A = "aaaaaaaa-7777-4000-8000-000000000001";
@@ -107,18 +108,31 @@ describe("staff assignment isolation", () => {
     ).rejects.toThrow(/foreign key|violates/i);
   });
 
-  it("allows two teachers in one class but not a duplicate row", async () => {
+  it("allows one class teacher per class, but subject rows for other teachers", async () => {
     await actAsSystem(db);
+    // A second class teacher for the same class is refused.
+    await expect(
+      db.exec(`
+        insert into public.staff_assignments (school_id, membership_id, class_id)
+        values ('${SCHOOL_A}', '${MEMBER_TEACHER_A}', '${CLASS_A}');
+      `),
+    ).rejects.toThrow(/duplicate key|unique/i);
+
+    // A subject row for another teacher is still allowed.
     await db.exec(`
-      insert into public.staff_assignments (school_id, membership_id, class_id)
-      values ('${SCHOOL_A}', '${MEMBER_TEACHER_A}', '${CLASS_A}');
+      insert into public.staff_assignments (school_id, membership_id, class_id, subject_id)
+      values ('${SCHOOL_A}', '${MEMBER_TEACHER_A}', '${CLASS_A}', '${SUBJECT_A}');
     `);
-    const two = await db.query<{ n: number }>(
-      `select count(*)::int as n from public.staff_assignments
+    const counts = await db.query<{ class_teachers: number; subject_rows: number }>(
+      `select
+         count(*) filter (where subject_id is null and subject_name is null)::int as class_teachers,
+         count(*) filter (where subject_id is not null)::int as subject_rows
+       from public.staff_assignments
        where school_id = '${SCHOOL_A}' and class_id = '${CLASS_A}'`,
     );
-    expect(two.rows[0]?.n).toBe(2);
+    expect(counts.rows[0]).toEqual({ class_teachers: 1, subject_rows: 1 });
 
+    // The exact same class-teacher row is also a duplicate.
     await expect(
       db.exec(`
         insert into public.staff_assignments (school_id, membership_id, class_id)
@@ -127,8 +141,7 @@ describe("staff assignment isolation", () => {
     ).rejects.toThrow(/duplicate key|unique/i);
   });
 
-  it("keeps class subjects inside their school", async () => {
-    await actAsSystem(db);
+  it("keeps class subjects inside their school", async () => {    await actAsSystem(db);
     await db.exec(`
       insert into public.class_subjects (school_id, class_id, subject_id)
       values ('${SCHOOL_A}', '${CLASS_A}', '${SUBJECT_A}');
@@ -147,5 +160,58 @@ describe("staff assignment isolation", () => {
         values ('${SCHOOL_A}', '${CLASS_A}', '${SUBJECT_B}');
       `),
     ).rejects.toThrow(/foreign key|violates/i);
+  });
+
+  it("swaps two class teachers atomically and replaces both subject lists", async () => {
+    await actAsSystem(db);
+    await db.exec(`
+      insert into public.classes (id, school_id, name, ges_level)
+      values ('${CLASS_A2}', '${SCHOOL_A}', 'Basic 5', 'basic5');
+      insert into public.staff_assignments (school_id, membership_id, class_id)
+      values ('${SCHOOL_A}', '${MEMBER_TEACHER_A}', '${CLASS_A2}');
+    `);
+
+    await actAsUser(db, OWNER_A);
+    const swapped = await db.query<{ result: { swapped: number } }>(
+      `select public.switch_class_teacher(
+         '${SCHOOL_A}', '${MEMBER_OWNER_A}', '${CLASS_A}', '${CLASS_A2}',
+         '[{"subjectName":"Mathematics"}]'::jsonb,
+         '[{"subjectName":"English"}]'::jsonb
+       ) as result`,
+    );
+    expect(swapped.rows[0]?.result.swapped).toBe(1);
+
+    await actAsSystem(db);
+    const classRows = await db.query<{
+      role: string;
+      class_name: string;
+    }>(
+      `select m.role, c.name as class_name
+       from public.staff_assignments sa
+       join public.school_members m on m.id = sa.membership_id
+       join public.classes c on c.id = sa.class_id
+       where sa.school_id = '${SCHOOL_A}'
+         and sa.class_id in ('${CLASS_A}', '${CLASS_A2}')
+         and sa.subject_id is null and sa.subject_name is null
+       order by m.role`,
+    );
+    expect(classRows.rows).toEqual([
+      { role: "school_owner", class_name: "Basic 5" },
+      { role: "teacher", class_name: "Basic 4" },
+    ]);
+
+    const subjectRows = await db.query<{ role: string; subject_name: string }>(
+      `select m.role, sa.subject_name
+       from public.staff_assignments sa
+       join public.school_members m on m.id = sa.membership_id
+       where sa.school_id = '${SCHOOL_A}'
+         and sa.class_id in ('${CLASS_A}', '${CLASS_A2}')
+         and sa.subject_name is not null
+       order by m.role`,
+    );
+    expect(subjectRows.rows).toEqual([
+      { role: "school_owner", subject_name: "Mathematics" },
+      { role: "teacher", subject_name: "English" },
+    ]);
   });
 });

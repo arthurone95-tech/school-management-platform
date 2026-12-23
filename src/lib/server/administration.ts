@@ -1242,90 +1242,19 @@ export interface SubjectAssignmentInput {
   readonly subjectName: string | null;
 }
 
-/** Moves a teacher's subject rows to another class, merging duplicates. */
-async function moveSubjectRows(
-  supabase: ServerClient,
-  schoolId: string,
-  membershipId: string,
-  fromClassId: string,
-  toClassId: string,
-): Promise<void> {
-  const { data: subjectRows } = await supabase
-    .from("staff_assignments")
-    .select("id, subject_id, subject_name")
-    .eq("school_id", schoolId)
-    .eq("membership_id", membershipId)
-    .eq("class_id", fromClassId)
-    .or("subject_id.not.is.null,subject_name.not.is.null");
-
-  for (const row of (subjectRows ?? []) as {
-    id: string;
-    subject_id: string | null;
-    subject_name: string | null;
-  }[]) {
-    let existingQuery = supabase
-      .from("staff_assignments")
-      .select("id")
-      .eq("school_id", schoolId)
-      .eq("membership_id", membershipId)
-      .eq("class_id", toClassId);
-    existingQuery = row.subject_id
-      ? existingQuery.eq("subject_id", row.subject_id)
-      : existingQuery.eq("subject_name", row.subject_name);
-    const { data: existing } = await existingQuery.maybeSingle<{ id: string }>();
-    if (existing) {
-      await supabase.from("staff_assignments").delete().eq("id", row.id).eq("school_id", schoolId);
-    } else {
-      await supabase
-        .from("staff_assignments")
-        .update({ class_id: toClassId })
-        .eq("id", row.id)
-        .eq("school_id", schoolId);
-    }
-  }
-}
-
-/** Replaces a teacher's subject rows in one class with exactly `subjects`. */
-async function replaceSubjectRows(
-  supabase: ServerClient,
-  schoolId: string,
-  membershipId: string,
-  classId: string,
-  subjects: readonly SubjectAssignmentInput[],
-): Promise<void> {
-  await supabase
-    .from("staff_assignments")
-    .delete()
-    .eq("school_id", schoolId)
-    .eq("membership_id", membershipId)
-    .eq("class_id", classId)
-    .or("subject_id.not.is.null,subject_name.not.is.null");
-
-  const seen = new Set<string>();
-  const rows = subjects
-    .filter((subject) => subject.subjectId || subject.subjectName)
-    .filter((subject) => {
-      const key =
-        subject.subjectId ??
-        `name:${(subject.subjectName ?? "").trim().toLowerCase()}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .map((subject) => ({
-      school_id: schoolId,
-      membership_id: membershipId,
-      class_id: classId,
-      subject_id: subject.subjectId,
-      subject_name: subject.subjectName,
-    }));
-  if (rows.length > 0) {
-    await supabase.from("staff_assignments").insert(rows);
-  }
-}
-
 export type ClassSwitchResult =
-  | { readonly ok: true; readonly swapped: number }
+  | {
+      readonly ok: true;
+      readonly swapped: number;
+      /** Set by a preflight when the target class already has a teacher. */
+      readonly conflict?: {
+        readonly targetTeachers: ReadonlyArray<{
+          readonly membershipId: string;
+          readonly name: string;
+          readonly subjects: readonly SubjectAssignmentInput[];
+        }>;
+      };
+    }
   | {
       readonly ok: false;
       readonly reason: "not_found" | "invalid" | "other";
@@ -1346,11 +1275,16 @@ export async function switchTeacherClass(input: {
   readonly membershipId: string;
   readonly fromClassId: string;
   readonly toClassId: string;
-  readonly mode: "add" | "swap" | null;
-  /** Subjects for the new class. An empty list means "all subjects". */
+  /** True when the administrator confirmed swapping the two teachers. */
+  readonly swap: boolean;
+  /** Subjects for the moving teacher in the new class. Empty = all subjects. */
   readonly subjects?: readonly SubjectAssignmentInput[];
+  /** Subjects for the other teacher in the source class (swap only). */
+  readonly swapSubjects?: readonly SubjectAssignmentInput[];
+  /** Read-only preflight: report a target teacher without changing anything. */
+  readonly checkOnly?: boolean;
 }): Promise<ClassSwitchResult> {
-  const { supabase, schoolId, membershipId, fromClassId, toClassId, subjects } = input;
+  const { supabase, schoolId, membershipId, fromClassId, toClassId } = input;
 
   if (fromClassId === toClassId) {
     return { ok: false, reason: "invalid", message: "Choose a different class." };
@@ -1363,16 +1297,11 @@ export async function switchTeacherClass(input: {
     .eq("school_id", schoolId)
     .maybeSingle();
   if (!member) {
-    return { ok: false, reason: "not_found", message: "That staff member does not exist in your school." };
-  }
-
-  const { data: classRows } = await supabase
-    .from("classes")
-    .select("id")
-    .eq("school_id", schoolId)
-    .in("id", [fromClassId, toClassId]);
-  if ((classRows ?? []).length !== 2) {
-    return { ok: false, reason: "not_found", message: "One of the classes does not exist in your school." };
+    return {
+      ok: false,
+      reason: "not_found",
+      message: "That staff member does not exist in your school.",
+    };
   }
 
   const { data: mine } = await supabase
@@ -1383,7 +1312,7 @@ export async function switchTeacherClass(input: {
     .eq("class_id", fromClassId)
     .is("subject_id", null)
     .is("subject_name", null)
-    .maybeSingle<{ id: string }>();
+    .maybeSingle();
   if (!mine) {
     return {
       ok: false,
@@ -1392,85 +1321,84 @@ export async function switchTeacherClass(input: {
     };
   }
 
-  const { data: targetTeachers } = await supabase
+  const { data: targetRows } = await supabase
     .from("staff_assignments")
     .select("id, membership_id")
     .eq("school_id", schoolId)
     .eq("class_id", toClassId)
     .is("subject_id", null)
     .is("subject_name", null)
-    .neq("membership_id", membershipId);
-  const targets = (targetTeachers ?? []) as { id: string; membership_id: string }[];
+    .neq("membership_id", membershipId)
+    .limit(1);
+  const target = ((targetRows ?? []) as { id: string; membership_id: string }[])[0];
 
-  if (targets.length > 0 && input.mode === null) {
+  if (input.checkOnly) {
+    if (!target) return { ok: true, swapped: 0 };
+    const { data: otherMember } = await supabase
+      .from("school_members")
+      .select("first_name, last_name")
+      .eq("id", target.membership_id)
+      .eq("school_id", schoolId)
+      .maybeSingle<{ first_name: string | null; last_name: string | null }>();
+    const name =
+      [otherMember?.first_name, otherMember?.last_name]
+        .filter(Boolean)
+        .join(" ")
+        .trim() || "the other teacher";
+    const { data: otherSubjects } = await supabase
+      .from("staff_assignments")
+      .select("subject_id, subject_name")
+      .eq("school_id", schoolId)
+      .eq("membership_id", target.membership_id)
+      .eq("class_id", toClassId)
+      .or("subject_id.not.is.null,subject_name.not.is.null");
     return {
-      ok: false,
-      reason: "invalid",
-      message: "That class already has a class teacher. Choose Add or Swap.",
+      ok: true,
+      swapped: 0,
+      conflict: {
+        targetTeachers: [
+          {
+            membershipId: target.membership_id,
+            name,
+            subjects: (otherSubjects ?? []).map((row) => ({
+              subjectId: (row.subject_id as string | null) ?? null,
+              subjectName: (row.subject_name as string | null) ?? null,
+            })),
+          },
+        ],
+      },
     };
   }
 
-  if (targets.length > 0 && input.mode === "swap") {
-    for (const target of targets) {
-      const { data: alreadyThere } = await supabase
-        .from("staff_assignments")
-        .select("id")
-        .eq("school_id", schoolId)
-        .eq("membership_id", target.membership_id)
-        .eq("class_id", fromClassId)
-        .is("subject_id", null)
-        .is("subject_name", null)
-        .maybeSingle();
-      if (alreadyThere) {
-        return {
-          ok: false,
-          reason: "invalid",
-          message: "One of the target teachers already teaches the source class. Choose Add instead.",
-        };
-      }
-    }
+  if (target && !input.swap) {
+    return {
+      ok: false,
+      reason: "invalid",
+      message: "That class already has a class teacher. Confirm the swap first.",
+    };
   }
 
-  // Subjects of the source class: moved when no new selection was sent,
-  // otherwise the administrator's selection for the target replaces them.
-  if (subjects === undefined) {
-    await moveSubjectRows(supabase, schoolId, membershipId, fromClassId, toClassId);
+  const { data, error } = await supabase.rpc("switch_class_teacher", {
+    target_school_id: schoolId,
+    mover_membership_id: membershipId,
+    from_class_id: fromClassId,
+    to_class_id: toClassId,
+    mover_subjects: input.subjects ?? null,
+    other_subjects: input.swapSubjects ?? null,
+  });
+  if (error) {
+    const notPermitted = (error.message ?? "").includes("not permitted");
+    return {
+      ok: false,
+      reason: notPermitted ? "invalid" : "other",
+      message: notPermitted
+        ? "You do not have permission to change assignments."
+        : "The teacher could not be moved.",
+    };
   }
 
-  const { error: moveError } = await supabase
-    .from("staff_assignments")
-    .update({ class_id: toClassId })
-    .eq("id", mine.id)
-    .eq("school_id", schoolId);
-  if (moveError) {
-    return { ok: false, reason: "other", message: "The teacher could not be moved." };
-  }
-
-  if (subjects !== undefined) {
-    await replaceSubjectRows(supabase, schoolId, membershipId, toClassId, subjects);
-  }
-
-  let swapped = 0;
-  if (input.mode === "swap") {
-    for (const target of targets) {
-      const { error } = await supabase
-        .from("staff_assignments")
-        .update({ class_id: fromClassId })
-        .eq("id", target.id)
-        .eq("school_id", schoolId);
-      if (!error) {
-        swapped += 1;
-        await moveSubjectRows(
-          supabase,
-          schoolId,
-          target.membership_id,
-          toClassId,
-          fromClassId,
-        );
-      }
-    }
-  }
-
+  const swapped =
+    ((data as { swapped?: number } | null)?.swapped ?? 0) as number;
   return { ok: true, swapped };
 }
 

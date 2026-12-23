@@ -10,12 +10,34 @@ const UUID_PATTERN =
 
 const REASON_STATUS = { not_found: 404, invalid: 400, other: 500 } as const;
 
+type ParsedSubjects =
+  | { readonly ok: true; readonly value: SubjectAssignmentInput[] | undefined }
+  | { readonly ok: false };
+
+function parseSubjects(value: unknown): ParsedSubjects {
+  if (value === undefined) return { ok: true, value: undefined };
+  if (!Array.isArray(value)) return { ok: false };
+  const subjects: SubjectAssignmentInput[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "object" || entry === null) return { ok: false };
+    const item = entry as Record<string, unknown>;
+    const subjectId = typeof item.subjectId === "string" ? item.subjectId : null;
+    const subjectName =
+      typeof item.subjectName === "string" ? item.subjectName.trim() : null;
+    if (subjectId !== null && !UUID_PATTERN.test(subjectId)) return { ok: false };
+    if (!subjectId && !subjectName) return { ok: false };
+    subjects.push({ subjectId, subjectName: subjectName || null });
+  }
+  return { ok: true, value: subjects };
+}
+
 /**
- * Moves a teacher from one class to another (assignment.manage).
+ * Switches a class teacher to another class (assignment.manage).
  *
- * `mode` is required only when the target class already has a class teacher:
- * `add` keeps both, `swap` exchanges the two teachers. The school always comes
- * from the caller's membership, never from the request.
+ * There is exactly one class teacher per class. `checkOnly` is a read-only
+ * preflight that reports an existing target teacher so the dialog can ask for a
+ * swap and the subjects of both classes. `swap: true` performs the exchange.
+ * The school always comes from the caller's membership, never the request.
  */
 export async function POST(request: Request): Promise<NextResponse> {
   const supabase = await createSupabaseServerClient();
@@ -37,8 +59,6 @@ export async function POST(request: Request): Promise<NextResponse> {
   const membershipId = typeof record.membershipId === "string" ? record.membershipId : "";
   const fromClassId = typeof record.fromClassId === "string" ? record.fromClassId : "";
   const toClassId = typeof record.toClassId === "string" ? record.toClassId : "";
-  const mode =
-    record.mode === "add" || record.mode === "swap" ? record.mode : null;
 
   if (
     !UUID_PATTERN.test(membershipId) ||
@@ -48,30 +68,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     return json({ ok: false, error: "Invalid request." }, 400);
   }
 
-  // Optional subject selection for the target class. An empty array means
-  // "all subjects"; omitted keeps the old behaviour (move the old rows).
-  let subjects: SubjectAssignmentInput[] | undefined;
-  if (record.subjects !== undefined) {
-    if (!Array.isArray(record.subjects)) {
-      return json({ ok: false, error: "Invalid subjects." }, 400);
-    }
-    subjects = [];
-    for (const entry of record.subjects) {
-      if (typeof entry !== "object" || entry === null) {
-        return json({ ok: false, error: "Invalid subjects." }, 400);
-      }
-      const item = entry as Record<string, unknown>;
-      const subjectId = typeof item.subjectId === "string" ? item.subjectId : null;
-      const subjectName =
-        typeof item.subjectName === "string" ? item.subjectName.trim() : null;
-      if (subjectId !== null && !UUID_PATTERN.test(subjectId)) {
-        return json({ ok: false, error: "Invalid subjects." }, 400);
-      }
-      if (!subjectId && !subjectName) {
-        return json({ ok: false, error: "Invalid subjects." }, 400);
-      }
-      subjects.push({ subjectId, subjectName: subjectName || null });
-    }
+  const subjects = parseSubjects(record.subjects);
+  const swapSubjects = parseSubjects(record.swapSubjects);
+  if (!subjects.ok || !swapSubjects.ok) {
+    return json({ ok: false, error: "Invalid subjects." }, 400);
   }
 
   const result = await switchTeacherClass({
@@ -80,11 +80,19 @@ export async function POST(request: Request): Promise<NextResponse> {
     membershipId,
     fromClassId,
     toClassId,
-    mode,
-    ...(subjects !== undefined ? { subjects } : {}),
+    swap: record.swap === true,
+    checkOnly: record.checkOnly === true,
+    ...(subjects.value !== undefined ? { subjects: subjects.value } : {}),
+    ...(swapSubjects.value !== undefined
+      ? { swapSubjects: swapSubjects.value }
+      : {}),
   });
   if (!result.ok) {
     return json({ ok: false, error: result.message }, REASON_STATUS[result.reason]);
   }
-  return json({ ok: true, swapped: result.swapped });
+  return json({
+    ok: true,
+    swapped: result.swapped,
+    ...(result.conflict ? { conflict: result.conflict } : {}),
+  });
 }

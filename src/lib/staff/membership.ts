@@ -21,7 +21,10 @@ export interface SchoolMembershipRow {
 export type SignInOutcome =
   | { readonly kind: "active"; readonly membership: SchoolMembershipRow }
   | { readonly kind: "invited"; readonly membership: SchoolMembershipRow }
-  | { readonly kind: "denied" }
+  | {
+      readonly kind: "denied";
+      readonly reason: "suspended" | "revoked" | "other";
+    }
   | { readonly kind: "not-staff" };
 
 /**
@@ -48,7 +51,7 @@ export function classifySignIn(
     return { kind: "not-staff" };
   }
   if (staffRows.length > 1) {
-    return { kind: "denied" };
+    return { kind: "denied", reason: "other" };
   }
 
   const [membership] = staffRows;
@@ -58,7 +61,11 @@ export function classifySignIn(
       return { kind: "active", membership };
     case "invited":
       return { kind: "invited", membership };
+    case "suspended":
+      return { kind: "denied", reason: "suspended" };
+    case "revoked":
+      return { kind: "denied", reason: "revoked" };
     default:
-      return { kind: "denied" };
+      return { kind: "denied", reason: "other" };
   }
 }

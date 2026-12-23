@@ -358,10 +358,15 @@ function AssignmentsCard({
   } | null>(null);
   const [switchTo, setSwitchTo] = useState("");
   const [switchConflict, setSwitchConflict] = useState(false);
+  const [switchConflictName, setSwitchConflictName] = useState<string | null>(
+    null,
+  );
   const [switchSubjectMode, setSwitchSubjectMode] = useState<"all" | "some">(
     "all",
   );
   const [switchSubjectKeys, setSwitchSubjectKeys] = useState<string[]>([]);
+  const [swapSubjectMode, setSwapSubjectMode] = useState<"all" | "some">("all");
+  const [swapSubjectKeys, setSwapSubjectKeys] = useState<string[]>([]);
 
   const [subjectClassId, setSubjectClassId] = useState<string | null>(null);
   const [checkedSubjects, setCheckedSubjects] = useState<string[]>([]);
@@ -395,14 +400,30 @@ function AssignmentsCard({
         readonly error?: string;
         readonly swapped?: number;
         readonly saved?: number;
+        readonly conflict?: {
+          readonly targetTeachers: readonly {
+            readonly membershipId: string;
+            readonly name: string;
+            readonly subjects: readonly {
+              readonly subjectId: string | null;
+              readonly subjectName: string | null;
+            }[];
+          }[];
+        };
       };
       return {
         ok: response.ok && payload.ok === true,
         error: payload.error,
         saved: payload.saved,
+        conflict: payload.conflict,
       };
     } catch {
-      return { ok: false, error: NETWORK_MESSAGE, saved: undefined };
+      return {
+        ok: false,
+        error: NETWORK_MESSAGE,
+        saved: undefined,
+        conflict: undefined,
+      };
     }
   }
 
@@ -419,12 +440,39 @@ function AssignmentsCard({
   const levelFor = (classId: string) =>
     classes.find((item) => item.id === classId)?.gesLevel ?? null;
 
-  async function attemptSwitch(mode: "add" | "swap" | null) {
+  async function preflightSwitch() {
     if (!switchFrom) return;
     if (!switchTo) {
       setError("Choose a class to move to.");
       return;
     }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const result = await post("/api/staff/assignments/switch-class", {
+      membershipId: member.membershipId,
+      fromClassId: switchFrom.classId,
+      toClassId: switchTo,
+      checkOnly: true,
+    });
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error ?? "The teacher could not be moved.");
+      return;
+    }
+    const target = result.conflict?.targetTeachers[0];
+    if (target) {
+      setSwitchConflict(true);
+      setSwitchConflictName(target.name);
+      setSwapSubjectMode("all");
+      setSwapSubjectKeys([]);
+      return;
+    }
+    await applySwitch(false);
+  }
+
+  async function applySwitch(swap: boolean) {
+    if (!switchFrom) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -437,33 +485,34 @@ function AssignmentsCard({
               subjectId: option.subjectId,
               subjectName: option.subjectName,
             }));
+    const subjectsForOther =
+      !swap || sourceEarly || swapSubjectMode === "all"
+        ? []
+        : sourceSubjectOptions
+            .filter((option) => swapSubjectKeys.includes(option.key))
+            .map((option) => ({
+              subjectId: option.subjectId,
+              subjectName: option.subjectName,
+            }));
     const result = await post("/api/staff/assignments/switch-class", {
       membershipId: member.membershipId,
       fromClassId: switchFrom.classId,
       toClassId: switchTo,
-      ...(mode ? { mode } : {}),
+      swap,
       subjects: subjectsForSwitch,
+      ...(swap ? { swapSubjects: subjectsForOther } : {}),
     });
     setBusy(false);
-    if (result.ok) {
-      setNotice(
-        mode === "swap"
-          ? "Teachers swapped."
-          : mode === "add"
-            ? "The teacher was added to the class."
-            : "The teacher was moved to the new class.",
-      );
-      setSwitchFrom(null);
-      setSwitchTo("");
-      setSwitchConflict(false);
-      onChanged();
+    if (!result.ok) {
+      setError(result.error ?? "The teacher could not be moved.");
       return;
     }
-    if ((result.error ?? "").includes("already has a class teacher")) {
-      setSwitchConflict(true);
-      return;
-    }
-    setError(result.error ?? "The teacher could not be moved.");
+    setNotice(swap ? "Teachers swapped." : "The teacher was moved to the new class.");
+    setSwitchFrom(null);
+    setSwitchTo("");
+    setSwitchConflict(false);
+    setSwitchConflictName(null);
+    onChanged();
   }
 
   function openSubjects(classId: string) {
@@ -519,6 +568,30 @@ function AssignmentsCard({
   const switchSubjectOptions = switchTo
     ? switchLevel
       ? getAssessableSubjectsForLevel(switchLevel).map((name) => ({
+          key: `name:${name}`,
+          label: name,
+          subjectId: null as string | null,
+          subjectName: name as string | null,
+        }))
+      : schoolSubjects.map((subject) => ({
+          key: `id:${subject.id}`,
+          label: subject.name,
+          subjectId: subject.id as string | null,
+          subjectName: null as string | null,
+        }))
+    : [];
+
+  const sourceLevel = switchFrom ? levelFor(switchFrom.classId) : null;
+  const sourceEarly = switchFrom
+    ? sourceLevel
+      ? isEarlyYearsLevel(sourceLevel)
+      : isEarlyYearsClass(
+          classes.find((item) => item.id === switchFrom.classId)?.name ?? "",
+        )
+    : false;
+  const sourceSubjectOptions = switchFrom
+    ? sourceLevel
+      ? getAssessableSubjectsForLevel(sourceLevel).map((name) => ({
           key: `name:${name}`,
           label: name,
           subjectId: null as string | null,
@@ -740,7 +813,9 @@ function AssignmentsCard({
             ) : (
               <div className="stack stack--sm">
                 <p className="field__label" style={{ margin: 0 }}>
-                  Subjects for this class
+                  Subjects for this teacher in{" "}
+                  {classes.find((item) => item.id === switchTo)?.name ??
+                    "the new class"}
                 </p>
                 <label className="cluster" style={{ gap: 6 }}>
                   <input
@@ -787,26 +862,84 @@ function AssignmentsCard({
           {switchConflict ? (
             <div className="stack stack--sm">
               <Alert variant="warning">
-                That class already has a class teacher. Choose what should
-                happen.
+                {switchConflictName ?? "That class's teacher"} is already the
+                class teacher of{" "}
+                {classes.find((item) => item.id === switchTo)?.name ??
+                  "that class"}
+                . Swapping moves them to {switchFrom?.className ?? "this class"}.
               </Alert>
+
+              {sourceEarly ? (
+                <p className="muted" style={{ margin: 0 }}>
+                  Early years: the other teacher will cover all subjects in{" "}
+                  {switchFrom?.className}.
+                </p>
+              ) : (
+                <div className="stack stack--sm">
+                  <p className="field__label" style={{ margin: 0 }}>
+                    Subjects for {switchConflictName ?? "the other teacher"} in{" "}
+                    {switchFrom?.className}
+                  </p>
+                  <label className="cluster" style={{ gap: 6 }}>
+                    <input
+                      type="radio"
+                      name="swapSubjectsMode"
+                      checked={swapSubjectMode === "all"}
+                      onChange={() => setSwapSubjectMode("all")}
+                    />
+                    All subjects
+                  </label>
+                  <label className="cluster" style={{ gap: 6 }}>
+                    <input
+                      type="radio"
+                      name="swapSubjectsMode"
+                      checked={swapSubjectMode === "some"}
+                      onChange={() => setSwapSubjectMode("some")}
+                    />
+                    Choose subjects
+                  </label>
+                  {swapSubjectMode === "some" ? (
+                    <div className="cluster" style={{ flexWrap: "wrap" }}>
+                      {sourceSubjectOptions.map((option) => (
+                        <label key={option.key} className="cluster" style={{ gap: 6 }}>
+                          <input
+                            type="checkbox"
+                            checked={swapSubjectKeys.includes(option.key)}
+                            onChange={(event) =>
+                              setSwapSubjectKeys((current) =>
+                                event.target.checked
+                                  ? [...current, option.key]
+                                  : current.filter((key) => key !== option.key),
+                              )
+                            }
+                          />
+                          {option.label}
+                        </label>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              )}
+
               <div className="cluster">
-                <Button size="sm" loading={busy} onClick={() => void attemptSwitch("add")}>
-                  Add both teachers
+                <Button size="sm" loading={busy} onClick={() => void applySwitch(true)}>
+                  Swap teachers
                 </Button>
                 <Button
                   size="sm"
-                  variant="secondary"
-                  loading={busy}
-                  onClick={() => void attemptSwitch("swap")}
+                  variant="ghost"
+                  onClick={() => {
+                    setSwitchConflict(false);
+                    setSwitchConflictName(null);
+                  }}
                 >
-                  Swap teachers
+                  Cancel
                 </Button>
               </div>
             </div>
           ) : (
             <div className="cluster">
-              <Button size="sm" loading={busy} onClick={() => void attemptSwitch(null)}>
+              <Button size="sm" loading={busy} onClick={() => void preflightSwitch()}>
                 Continue
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setSwitchFrom(null)}>
