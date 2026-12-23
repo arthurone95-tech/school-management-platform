@@ -222,6 +222,7 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "10px 20px", marginTop: "4px", fontSize: "10pt" }}>
             <p style={{ margin: 0 }}><strong>TERM:</strong> {term ?? "-"}</p>
             <p style={{ margin: 0 }}><strong>YEAR:</strong> {academicYear ?? "-"}</p>
+            <p style={{ margin: 0 }}><strong>CLASS:</strong> {className}</p>
             <p style={{ margin: 0 }}><strong>DATE:</strong> {createdAtDisplay}</p>
           </div>
         </div>

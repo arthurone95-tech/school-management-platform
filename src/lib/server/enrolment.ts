@@ -22,6 +22,7 @@ import type {
   LearnerResultEntry,
   LearnerSummary,
 } from "@/lib/enrolment/types";
+import { isStreamCopyLevel } from "@/lib/school/subjects";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type { ClassSummary, LearnerDetail, LearnerPage, LearnerSummary };
@@ -705,7 +706,7 @@ export type ClassWriteResult =
   | { readonly ok: true; readonly klass: ClassSummary }
   | {
       readonly ok: false;
-      readonly reason: "duplicate" | "not_found" | "other";
+      readonly reason: "duplicate" | "not_found" | "invalid" | "other";
       readonly message: string;
     };
 
@@ -814,19 +815,37 @@ export async function createClass(params: {
   readonly supabase: ServerClient;
   readonly schoolId: string;
   readonly name: string;
-  /** Existing class whose level order and subject links are copied. */
+  /** Existing class whose level, order and subject links are copied. */
   readonly copyFromClassId?: string;
+  /** When the source has no stream, rename it to "<name> A" and set stream A. */
+  readonly renameOriginal?: boolean;
 }): Promise<ClassWriteResult> {
-  const { supabase, schoolId, name, copyFromClassId } = params;
+  const {
+    supabase,
+    schoolId,
+    name,
+    copyFromClassId,
+    renameOriginal = false,
+  } = params;
 
-  let source: { id: string; sort_order: number | null } | null = null;
+  interface SourceRow {
+    readonly id: string;
+    readonly name: string;
+    readonly ges_level: string | null;
+    readonly sort_order: number | null;
+    readonly stream: string | null;
+  }
+
+  let source: SourceRow | null = null;
+  let stream: string | null = null;
+
   if (copyFromClassId) {
     const { data, error } = await supabase
       .from("classes")
-      .select("id, sort_order")
+      .select("id, name, ges_level, sort_order, stream")
       .eq("id", copyFromClassId)
       .eq("school_id", schoolId)
-      .maybeSingle<{ id: string; sort_order: number | null }>();
+      .maybeSingle<SourceRow>();
     if (error) {
       return { ok: false, reason: "other", message: CLASS_WRITE_FAILED_MESSAGE };
     }
@@ -837,6 +856,37 @@ export async function createClass(params: {
         message: "The class to copy from does not exist in your school.",
       };
     }
+    if (!isStreamCopyLevel(data.ges_level)) {
+      return {
+        ok: false,
+        reason: "invalid",
+        message:
+          "Only Basic 1 to Basic 9 classes can be copied. Creche, Nursery and Kindergarten classes cannot.",
+      };
+    }
+
+    // Next free stream letter for this level: B, then C, ...
+    const { data: siblings, error: siblingsError } = await supabase
+      .from("classes")
+      .select("stream")
+      .eq("school_id", schoolId)
+      .eq("ges_level", data.ges_level)
+      .eq("is_active", true);
+    if (siblingsError) {
+      return { ok: false, reason: "other", message: CLASS_WRITE_FAILED_MESSAGE };
+    }
+    const used = new Set(
+      (siblings ?? [])
+        .map((row) =>
+          ((row.stream as string | null) ?? "").trim().toUpperCase(),
+        )
+        .filter(Boolean),
+    );
+    let letter = "B";
+    while (used.has(letter) && letter < "Z") {
+      letter = String.fromCharCode(letter.charCodeAt(0) + 1);
+    }
+    stream = letter;
     source = data;
   }
 
@@ -857,7 +907,13 @@ export async function createClass(params: {
     .insert({
       school_id: schoolId,
       name,
-      ...(source ? { sort_order: source.sort_order } : {}),
+      ...(source
+        ? {
+            ges_level: source.ges_level,
+            sort_order: source.sort_order,
+            stream,
+          }
+        : {}),
     })
     .select("id, name, is_active, ges_level")
     .single<RawClass>();
@@ -877,7 +933,8 @@ export async function createClass(params: {
   }
 
   if (source) {
-    // Same level order and offered subjects as the class it was copied from.
+    // Same offered subjects as the class it was copied from. Teachers and
+    // learners are deliberately not copied.
     const { data: links, error: linksError } = await supabase
       .from("class_subjects")
       .select("subject_id, is_compulsory")
@@ -901,6 +958,30 @@ export async function createClass(params: {
           reason: "other",
           message:
             "The class was created, but its subjects could not be copied. Edit the class to add them.",
+        };
+      }
+    }
+
+    if (renameOriginal && source.stream === null) {
+      const base = source.name.trim();
+      const renamed = `${base}${/[0-9]$/.test(base) ? "" : " "}A`;
+      const { error: renameError } = await supabase
+        .from("classes")
+        .update({ stream: "A", name: renamed })
+        .eq("id", source.id)
+        .eq("school_id", schoolId);
+      if (renameError) {
+        if (errorCode(renameError) === "23505") {
+          return {
+            ok: false,
+            reason: "duplicate",
+            message: `The new class was created, but "${renamed}" is already taken, so the original was not renamed.`,
+          };
+        }
+        return {
+          ok: false,
+          reason: "other",
+          message: "The new class was created, but the original could not be renamed.",
         };
       }
     }

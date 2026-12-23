@@ -198,6 +198,7 @@ export async function getCustomSheet(input: {
     sheet: {
       classId,
       className: klass.name,
+      gesLevel: null,
       termId: term.id,
       termName: term.name,
       academicYearName: term.academicYearName,

@@ -14,10 +14,8 @@ import {
   validateGesScores,
 } from "@/lib/school/ges-calculator";
 import {
-  getAssessableSubjectsForClass,
-  getAssessableSubjectsForLevel,
-  isEarlyYearsClass,
-  isEarlyYearsLevel,
+  resolveAssessableSubjects,
+  resolveIsEarlyYears,
 } from "@/lib/school/subjects";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -232,12 +230,9 @@ export async function getGesSheet(input: {
   }
   const roster = rosterData as RosterRow[];
 
-  const subjectNames = klass.gesLevel
-    ? getAssessableSubjectsForLevel(klass.gesLevel)
-    : getAssessableSubjectsForClass(klass.name);
-  const earlyYears = klass.gesLevel
-    ? isEarlyYearsLevel(klass.gesLevel)
-    : isEarlyYearsClass(klass.name);
+  const identity = { gesLevel: klass.gesLevel, name: klass.name };
+  const subjectNames = resolveAssessableSubjects(identity);
+  const earlyYears = resolveIsEarlyYears(identity);
 
   if (earlyYears) {
     const { data: assessmentData, error: assessmentError } = await supabase
@@ -295,6 +290,7 @@ export async function getGesSheet(input: {
       sheet: {
         classId,
         className: klass.name,
+        gesLevel: klass.gesLevel ?? null,
         termId: term.id,
         termName: term.name,
         academicYearName: term.academicYearName,
@@ -461,6 +457,7 @@ export async function getGesSheet(input: {
     sheet: {
       classId,
       className: klass.name,
+      gesLevel: klass.gesLevel ?? null,
       termId: term.id,
       termName: term.name,
       academicYearName: term.academicYearName,
@@ -518,13 +515,10 @@ export async function submitGesScores(input: {
       message: failureMessage("not_found", "Term"),
     };
   }
-  const earlyYears = klass.gesLevel
-    ? isEarlyYearsLevel(klass.gesLevel)
-    : isEarlyYearsClass(klass.name);
+  const identity = { gesLevel: klass.gesLevel, name: klass.name };
+  const earlyYears = resolveIsEarlyYears(identity);
 
-  const official = klass.gesLevel
-    ? getAssessableSubjectsForLevel(klass.gesLevel)
-    : getAssessableSubjectsForClass(klass.name);
+  const official = resolveAssessableSubjects(identity);
   const officialByKey = new Map(
     official.map((name) => [subjectKey(name), name] as const),
   );
@@ -569,9 +563,7 @@ export async function submitGesScores(input: {
 
 
   if (earlyYears) {
-    const official = klass.gesLevel
-      ? getAssessableSubjectsForLevel(klass.gesLevel)
-      : getAssessableSubjectsForClass(klass.name);
+    const official = resolveAssessableSubjects(identity);
     const officialByKey = new Map(
       official.map((name) => [subjectKey(name), name] as const),
     );

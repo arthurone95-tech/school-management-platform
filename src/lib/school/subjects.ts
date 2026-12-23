@@ -172,6 +172,59 @@ export function isEarlyYearsLevel(level: string): boolean {
   );
 }
 
+/** Human labels for the stored GES level keys. JHS keys stay for compatibility. */
+export const GES_LEVEL_LABELS: Readonly<Record<string, string>> = {
+  creche: "Creche",
+  nursery1: "Nursery 1",
+  nursery2: "Nursery 2",
+  kg1: "Kindergarten 1",
+  kg2: "Kindergarten 2",
+  basic1: "Basic 1",
+  basic2: "Basic 2",
+  basic3: "Basic 3",
+  basic4: "Basic 4",
+  basic5: "Basic 5",
+  basic6: "Basic 6",
+  jhs1: "Basic 7",
+  jhs2: "Basic 8",
+  jhs3: "Basic 9",
+};
+
+export function gesLevelLabel(level: string | null | undefined): string | null {
+  if (!level) return null;
+  return GES_LEVEL_LABELS[level] ?? level;
+}
+
+/** Levels that may be copied into a parallel stream class. */
+export function isStreamCopyLevel(level: string | null | undefined): boolean {
+  if (!level) return false;
+  return /^(basic[1-6]|jhs[1-3])$/.test(level);
+}
+
+export interface ClassIdentity {
+  readonly gesLevel?: string | null;
+  readonly name: string;
+}
+
+/** Level first, class name only as a fallback. */
+export function resolveSubjectsForClass(identity: ClassIdentity): SubjectEntry[] {
+  return identity.gesLevel
+    ? getSubjectsForLevel(identity.gesLevel)
+    : getSubjectsForClass(identity.name);
+}
+
+export function resolveAssessableSubjects(identity: ClassIdentity): string[] {
+  return resolveSubjectsForClass(identity)
+    .filter((entry) => !isHeading(entry))
+    .map((entry) => entry.name);
+}
+
+export function resolveIsEarlyYears(identity: ClassIdentity): boolean {
+  return identity.gesLevel
+    ? isEarlyYearsLevel(identity.gesLevel)
+    : isEarlyYearsClass(identity.name);
+}
+
 /**
  * Returns the standard GES subjects for a class level key (Phase 1a).
  * Used when `classes.ges_level` is set; falls back to name matching otherwise.
@@ -219,7 +272,11 @@ export function getSubjectsForClass(className: string): SubjectEntry[] {
   if (key.startsWith("kg1") || key.includes("kindergarten1")) {
     return toEntries(KG_1);
   }
-  if (key.includes("jhs")) return toEntries(JHS);
+  // Basic 7-9 keep their jhs level keys; a name-only fallback must still use
+  // the Basic 7-9 subject list rather than the lower-primary one.
+  if (/basic[789]/.test(key) || key.includes("jhs") || key.includes("juniorhigh")) {
+    return toEntries(JHS);
+  }
   if (key.includes("basic")) return toEntries(BASIC);
   // KG 2 before KG 1, because "kg" alone should not match the wrong level.
   if (key.includes("kg")) return toEntries(KG_1);

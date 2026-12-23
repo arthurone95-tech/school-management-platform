@@ -182,6 +182,21 @@ export function AssessmentModeToggle({
           <p className="muted" style={{ margin: 0 }}>
             {GES_LINE}
           </p>
+          {provisionNotice ? (
+            <Alert variant="success">{provisionNotice}</Alert>
+          ) : null}
+          {canManage ? (
+            <div className="cluster cluster--end">
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={provisioning}
+                onClick={() => void provisionGesClasses()}
+              >
+                {provisioning ? "Adding…" : "Add missing GES classes"}
+              </Button>
+            </div>
+          ) : null}
           <GesFrameworkReference />
         </CardBody>
       </Card>

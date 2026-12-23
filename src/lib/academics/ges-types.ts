@@ -59,6 +59,7 @@ export interface GesLearnerResult {
 export interface GesSheet {
   readonly classId: string;
   readonly className: string;
+  readonly gesLevel: string | null;
   readonly termId: string;
   readonly termName: string;
   readonly academicYearName: string;

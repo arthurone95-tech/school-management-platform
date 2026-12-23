@@ -22,8 +22,8 @@ import {
   formatGesPosition,
 } from "@/lib/school/ges-calculator";
 import {
-  getSubjectsForClass,
   isHeading,
+  resolveSubjectsForClass,
 } from "@/lib/school/subjects";
 import type { GesRubric } from "@/lib/academics/ges-types";
 import type { ReportCardSignOffSnapshot } from "@/lib/administration/types";
@@ -724,7 +724,7 @@ export function GesResults({
       {sheet?.earlyYears ? (
         <Alert variant="info">
           {sheet.className} is an early-years class. Crèche, Nursery and
-          Kindergarten use developmental rubrics (VG/G/NH), not the Basic/JHS
+          Kindergarten use developmental rubrics (VG/G/NH), not the Basic 1 to 9
           50 + 50 numeric sheet, so a numeric terminal report is not available
           here.
         </Alert>
@@ -981,7 +981,7 @@ export function GesResults({
               <CardBody>
                 {draftError ? <Alert variant="error">{draftError}</Alert> : null}
                 <div className="ges-rubric-list">
-                  {getSubjectsForClass(sheet.className).map((entry, index) => {
+                  {resolveSubjectsForClass({ gesLevel: sheet.gesLevel, name: sheet.className }).map((entry, index) => {
                     if (isHeading(entry)) {
                       return (
                         <div key={`heading-${entry.name}-${index}`} className="ges-rubric-heading">

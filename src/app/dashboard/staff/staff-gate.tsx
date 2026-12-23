@@ -24,8 +24,14 @@ export async function StaffGate() {
     redirect("/sign-in");
   }
 
-  const [canManageMembers, canViewClasses, canViewSubjects] = await Promise.all([
+  const [
+    canManageMembers,
+    canManageOwnership,
+    canViewClasses,
+    canViewSubjects,
+  ] = await Promise.all([
     context.hasPermission("member.manage"),
+    context.hasPermission("ownership.manage"),
     context.hasPermission("class.read"),
     context.hasPermission("subject.read"),
   ]);
@@ -33,6 +39,7 @@ export async function StaffGate() {
   return (
     <StaffClient
       canManageMembers={canManageMembers}
+      canManageOwnership={canManageOwnership}
       canViewClasses={canViewClasses}
       canViewSubjects={canViewSubjects}
     />

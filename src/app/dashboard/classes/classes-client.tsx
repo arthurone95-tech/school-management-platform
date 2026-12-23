@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { SelectField, TextField } from "@/components/ui/form";
+import { gesLevelLabel } from "@/lib/school/subjects";
 import { formatDateTime } from "@/lib/domain/display";
 import {
   parseClassCreateInput,
@@ -170,8 +171,11 @@ export function ClassesClient({
 
   const [newName, setNewName] = useState("");
   const [copyFromClassId, setCopyFromClassId] = useState("");
+  const [renameOriginal, setRenameOriginal] = useState(true);
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [provisioning, setProvisioning] = useState(false);
+  const [provisionError, setProvisionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -230,6 +234,7 @@ export function ClassesClient({
         body: JSON.stringify({
           ...parsed.value,
           ...(copyFromClassId ? { copyFromClassId } : {}),
+          ...(copyFromClassId && renameOriginal ? { renameOriginal: true } : {}),
         }),
       });
       const payload = (await response.json().catch(() => ({}))) as {
@@ -245,12 +250,38 @@ export function ClassesClient({
 
       setNewName("");
       setCopyFromClassId("");
+      setRenameOriginal(true);
       setNotice(`Created ${payload.klass.name}.`);
       reloadList();
     } catch {
       setCreateError(NETWORK_MESSAGE);
     } finally {
       setCreating(false);
+    }
+  }
+
+  async function provisionGesClasses() {
+    setProvisioning(true);
+    setProvisionError(null);
+    try {
+      const response = await fetch("/api/staff/school/provision-ges-classes", {
+        method: "POST",
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        readonly ok?: boolean;
+        readonly error?: string;
+        readonly inserted?: number;
+      };
+      if (!response.ok || payload.ok !== true) {
+        setProvisionError(payload.error ?? "The GES classes could not be added.");
+        return;
+      }
+      setNotice(`Added ${payload.inserted ?? 0} GES class(es).`);
+      reloadList();
+    } catch {
+      setProvisionError(NETWORK_MESSAGE);
+    } finally {
+      setProvisioning(false);
     }
   }
 
@@ -372,6 +403,11 @@ export function ClassesClient({
 
   const classes = listState.kind === "ready" ? listState.classes : [];
 
+  const copySource =
+    listState.kind === "ready"
+      ? (listState.classes.find((klass) => klass.id === copyFromClassId) ?? null)
+      : null;
+
   return (
     <>
       <div className="dashboard-shell stack">
@@ -417,8 +453,20 @@ export function ClassesClient({
                       label="Copy from (optional)"
                       name="copyFromClassId"
                       value={copyFromClassId}
-                      onChange={(event) => setCopyFromClassId(event.target.value)}
-                      hint="Copies the level's class subjects to a parallel class, e.g. Basic 4B."
+                      onChange={(event) => {
+                        const id = event.target.value;
+                        setCopyFromClassId(id);
+                        const base =
+                          listState.kind === "ready"
+                            ? listState.classes.find((klass) => klass.id === id)
+                            : undefined;
+                        if (base) {
+                          setNewName(
+                            `${base.name}${/[0-9]$/.test(base.name) ? "" : " "}B`,
+                          );
+                        }
+                      }}
+                      hint="Copies the level, order and subjects to a parallel class, e.g. Basic 4B."
                       options={[
                         { value: "", label: "Do not copy" },
                         ...(listState.kind === "ready"
@@ -431,6 +479,20 @@ export function ClassesClient({
                           : []),
                       ]}
                     />
+                    {copySource ? (
+                      <label className="cluster" style={{ gap: 8 }}>
+                        <input
+                          type="checkbox"
+                          checked={renameOriginal}
+                          onChange={(event) =>
+                            setRenameOriginal(event.target.checked)
+                          }
+                        />
+                        Also rename the original to{" "}
+                        {copySource.name}
+                        {/[0-9]$/.test(copySource.name) ? "" : " "}A
+                      </label>
+                    ) : null}
                     <Button type="submit" loading={creating}>
                       {creating ? "Creating…" : "Create class"}
                     </Button>
@@ -478,11 +540,26 @@ export function ClassesClient({
                   </p>
                 </CardBody>
               ) : classes.length === 0 ? (
-                <CardBody>
+                <CardBody className="stack stack--sm">
                   <p className="muted">
                     No classes yet. A student cannot be placed until a class
                     exists.
                   </p>
+                  {provisionError ? (
+                    <Alert variant="error">{provisionError}</Alert>
+                  ) : null}
+                  {canManage ? (
+                    <div>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        loading={provisioning}
+                        onClick={() => void provisionGesClasses()}
+                      >
+                        Add missing GES classes
+                      </Button>
+                    </div>
+                  ) : null}
                 </CardBody>
               ) : (
                 <ul className="record-list">
@@ -522,7 +599,16 @@ export function ClassesClient({
                           </div>
                         ) : (
                           <>
-                            <p className="record__title">{klass.name}</p>
+                            <p className="record__title">
+                              {klass.name}
+                              {klass.gesLevel &&
+                              klass.name.trim().toLowerCase() !==
+                                (gesLevelLabel(klass.gesLevel) ?? "").toLowerCase() ? (
+                                <span className="muted">
+                                  {" "}· {gesLevelLabel(klass.gesLevel)}
+                                </span>
+                              ) : null}
+                            </p>
                             <p className="record__meta">
                               <span
                                 className={`badge badge--${klass.isActive ? "active" : "inactive"}`}

@@ -413,6 +413,8 @@ export interface ClassCreateInput {
   readonly name: string;
   /** Optional existing class whose subjects are copied to the new one. */
   readonly copyFromClassId?: string;
+  /** Rename the unstreamed source to "<name> A" as part of the copy. */
+  readonly renameOriginal?: boolean;
 }
 
 export interface ClassUpdateInput {
@@ -477,7 +479,11 @@ export function parseClassCreateInput(
   }
   return {
     ok: true,
-    value: { name: name.value, ...(copyFromClassId ? { copyFromClassId } : {}) },
+    value: {
+      name: name.value,
+      ...(copyFromClassId ? { copyFromClassId } : {}),
+      ...(body["renameOriginal"] === true ? { renameOriginal: true } : {}),
+    },
   };
 }
 

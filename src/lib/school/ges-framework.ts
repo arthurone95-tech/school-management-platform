@@ -44,9 +44,9 @@ export const GES_CLASS_LEVELS = [
   "Basic 4",
   "Basic 5",
   "Basic 6",
-  "JHS 1",
-  "JHS 2",
-  "JHS 3",
+  "Basic 7",
+  "Basic 8",
+  "Basic 9",
 ] as const;
 
 export const GES_CLASS_SCORE_WEIGHT = 50;
@@ -84,11 +84,11 @@ export const GES_REFERENCE_SECTIONS: readonly GesReferenceSection[] = [
     id: "class-structure",
     title: "1. Standard class structure",
     summary:
-      "The GES preset provisions the full national class hierarchy from Crèche to JHS 3.",
+      "The GES preset provisions the full national class hierarchy from Crèche to Basic 9.",
     points: [
       "Early years: Crèche, Nursery 1–2 (preschool) and KG 1–2 (kindergarten).",
       "Primary: Basic 1–6.",
-      "Junior High: JHS 1–3, which are Basic 7–9 in the national numbering.",
+      "Basic 7 to 9: the upper basic stage (the final three basic years).",
       "The class names are fixed in GES mode. Schools cannot rename, add or remove them while the preset is active.",
     ],
   },
@@ -144,17 +144,17 @@ export const GES_REFERENCE_SECTIONS: readonly GesReferenceSection[] = [
   },
   {
     id: "jhs",
-    title: "6. Junior High subjects (JHS 1–3)",
+    title: "6. Basic 7 to 9 subjects",
     summary:
-      "JHS replaces Our World Our People and History with Career Technology and Social Studies.",
+      "At Basic 7 to 9, Career Technology and Social Studies replace Our World Our People and History.",
     points: [
-      "JHS 1–3 correspond to Basic 7–9.",
+      "Basic 7 to 9 are the final three basic years.",
       "The core subjects remain English Language, Mathematics and Integrated Science.",
-      "Career Technology and Social Studies are added at JHS.",
-      "French, Ghanaian Language, Computing, Creative Arts, RME and Physical Education continue through JHS 3.",
+      "Career Technology and Social Studies are added at Basic 7.",
+      "French, Ghanaian Language, Computing, Creative Arts, RME and Physical Education continue through Basic 9.",
       "Every subject is scored out of 100 and converted to the A1–F9 scale.",
     ],
-    subjects: subjectNames("JHS 1"),
+    subjects: subjectNames("Basic 7"),
   },
   {
     id: "weighting",

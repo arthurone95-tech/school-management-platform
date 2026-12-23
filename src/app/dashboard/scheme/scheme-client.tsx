@@ -826,8 +826,8 @@ export function SchemeClient(props: SchemeClientProps) {
 function curriculumLevelLabel(level: string): string {
   if (level === "KG1") return "Kindergarten 1 (also Crèche and Nursery)";
   if (level === "KG2") return "Kindergarten 2";
-  const jhs = /^B\d+\/JHS(\d)$/.exec(level);
-  if (jhs) return `JHS ${jhs[1]}`;
+  const upperBasic = /^B\d+\/JHS(\d)$/.exec(level);
+  if (upperBasic) return `Basic ${6 + Number(upperBasic[1])}`;
   const basic = /^B(\d)$/.exec(level);
   if (basic) return `Basic ${basic[1]}`;
   return level;

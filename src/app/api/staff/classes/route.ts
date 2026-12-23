@@ -67,6 +67,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     ...(parsed.value.copyFromClassId
       ? { copyFromClassId: parsed.value.copyFromClassId }
       : {}),
+    ...(parsed.value.renameOriginal ? { renameOriginal: true } : {}),
   });
 
   if (!result.ok) {
@@ -75,7 +76,9 @@ export async function POST(request: Request): Promise<NextResponse> {
         ? 409
         : result.reason === "not_found"
           ? 404
-          : 500;
+          : result.reason === "invalid"
+            ? 400
+            : 500;
     return json({ ok: false, error: result.message }, status);
   }
 

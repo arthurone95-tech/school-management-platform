@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { Alert } from "@/components/ui/alert";
+import { ActivationLink } from "@/components/ui/activation-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -20,6 +21,8 @@ import type { ClassSummary } from "@/lib/enrolment/types";
 import type { SubjectSummary } from "@/lib/administration/types";
 import { roleLabel } from "@/lib/staff/roles";
 import { STAFF_QUALIFICATIONS } from "@/lib/staff/requests";
+
+import { InviteAdministrator } from "./invite-administrator";
 
 const NETWORK_MESSAGE =
   "We could not reach the server. Check your connection and try again.";
@@ -108,10 +111,12 @@ const EMPTY_INVITE = {
 
 export function StaffClient({
   canManageMembers,
+  canManageOwnership,
   canViewClasses,
   canViewSubjects,
 }: {
   readonly canManageMembers: boolean;
+  readonly canManageOwnership: boolean;
   readonly canViewClasses: boolean;
   readonly canViewSubjects: boolean;
 }) {
@@ -275,18 +280,25 @@ export function StaffClient({
           title="Staff"
           description="The staff in your school. Suspending or revoking a member removes access immediately and is never a deletion."
           actions={
-            canManageMembers ? (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  setInviteOpen(true);
-                  setInviteLink(null);
-                  setInviteError(null);
-                }}
-              >
-                Invite Staff
-              </Button>
+            canManageMembers || canManageOwnership ? (
+              <>
+                {canManageMembers ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      setInviteOpen(true);
+                      setInviteLink(null);
+                      setInviteError(null);
+                    }}
+                  >
+                    Invite Staff
+                  </Button>
+                ) : null}
+                {canManageOwnership ? (
+                  <InviteAdministrator onInvited={reloadMembers} />
+                ) : null}
+              </>
             ) : null
           }
         />
@@ -476,9 +488,10 @@ export function StaffClient({
         <form className="stack" onSubmit={handleInviteSubmit}>
           {inviteError ? <Alert variant="error">{inviteError}</Alert> : null}
           {inviteLink ? (
-            <Alert variant="success">
-              Invitation link: {inviteLink}
-            </Alert>
+            <div className="stack stack--sm">
+              <Alert variant="success">Invitation created.</Alert>
+              <ActivationLink link={inviteLink} />
+            </div>
           ) : null}
           <TextField
             label="First name"

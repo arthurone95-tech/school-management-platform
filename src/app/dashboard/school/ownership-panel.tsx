@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { Alert } from "@/components/ui/alert";
+import { ActivationLink } from "@/components/ui/activation-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -282,16 +283,7 @@ export function OwnershipPanel() {
         {inviteLink ? (
           <div className="stack stack--sm">
             <Alert variant="success">Administrator invitation created.</Alert>
-            <label className="field__label" htmlFor="administrator-invite-link">
-              Activation link
-            </label>
-            <input
-              id="administrator-invite-link"
-              className="field__input"
-              readOnly
-              value={inviteLink}
-              onFocus={(event) => event.currentTarget.select()}
-            />
+            <ActivationLink link={inviteLink} />
           </div>
         ) : (
           <form className="stack stack--sm" onSubmit={handleInvite} noValidate>
