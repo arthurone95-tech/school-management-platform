@@ -39,12 +39,14 @@ export async function ResultsGate() {
     canRecordResults,
     canReadReport,
     canExportReport,
+    canApplyPromotions,
   ] = await Promise.all([
     context.hasPermission("assessment.read"),
     context.hasPermission("assessment.manage"),
     context.hasPermission("result.record"),
     context.hasPermission("report.read"),
     context.hasPermission("report.export"),
+    context.hasPermission("promotion.apply"),
   ]);
 
   if (!canReadAssessments && !canReadReport) {
@@ -67,6 +69,7 @@ export async function ResultsGate() {
       canRecordResults={canRecordResults}
       canReadReport={canReadReport}
       canExportReport={canExportReport}
+      canApplyPromotions={canApplyPromotions}
     />
   );
 }

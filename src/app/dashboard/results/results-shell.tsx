@@ -23,6 +23,7 @@ export function ResultsShell({
   canRecordResults,
   canReadReport,
   canExportReport,
+  canApplyPromotions,
 }: {
   readonly assessmentMode: AssessmentMode;
   readonly email: string;
@@ -33,6 +34,7 @@ export function ResultsShell({
   readonly canRecordResults: boolean;
   readonly canReadReport: boolean;
   readonly canExportReport: boolean;
+  readonly canApplyPromotions: boolean;
 }) {
   if (assessmentMode === "ges_standard" || assessmentMode === "custom") {
     return (
@@ -42,6 +44,7 @@ export function ResultsShell({
         canReadAssessments={canReadAssessments}
         canReadReport={canReadReport}
         canExportReport={canExportReport}
+        canApplyPromotions={canApplyPromotions}
       />
     );
   }
