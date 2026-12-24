@@ -90,7 +90,6 @@ export function GesResults({
   readonly canReadAssessments: boolean;
   readonly canReadReport?: boolean;
   readonly canApplyPromotions?: boolean;
-  /** Deep link from the dashboard's assessment card. */
   readonly initialClassId?: string;
   readonly initialTermId?: string;
 }) {
@@ -332,7 +331,6 @@ export function GesResults({
       {error ? <Alert variant="error">{error}</Alert> : null}
       {notice ? <Alert variant="success">{notice}</Alert> : null}
 
-      {/* Compact single-row controls: Class, Term, and Find a learner */}
       <Card>
         <CardBody>
           <div
@@ -590,6 +588,23 @@ export function GesResults({
               {reviewNotice ? (
                 <Alert variant="success">{reviewNotice}</Alert>
               ) : null}
+              {(() => {
+                const entry = reviewEntries.find(
+                  (item) => item.learnerId === reviewLearnerId,
+                );
+                if (
+                  entry?.status === "pending" &&
+                  reviewReport &&
+                  !reviewReport.teacherSignatureUrl
+                ) {
+                  return (
+                    <Alert variant="warning">
+                      This report card was submitted without a teacher signature.
+                    </Alert>
+                  );
+                }
+                return null;
+              })()}
               {reviewReport ? (
                 <div className="ges-report-sheet">
                   <TerminalReportCard
@@ -617,6 +632,7 @@ export function GesResults({
                       reviewSignOff?.headmasterSignatureUrl ??
                       null
                     }
+                    teacherSignatureUrl={reviewReport.teacherSignatureUrl}
                     signOffMode={reviewSignOff?.signOffMode ?? null}
                     signatoryName={reviewSignOff?.signatoryName ?? null}
                     signatoryTitle={reviewSignOff?.signatoryTitle ?? null}

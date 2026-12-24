@@ -1,6 +1,10 @@
 import "server-only";
 
 import { getGesSheet } from "./ges-results";
+import {
+  REPORT_SIGNATURE_TTL_SECONDS,
+  signedAssetUrl,
+} from "@/lib/security/private-storage";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -32,6 +36,7 @@ export interface TermReport {
   readonly teacherRemarks: string | null;
   readonly headTeacherRemarks: string | null;
   readonly reportStatus: "draft" | "confirmed" | undefined;
+  readonly teacherSignatureUrl: string | null;
   readonly promotedTo: string | null;
   readonly bills: {
     readonly arrears: number | null;
@@ -56,12 +61,7 @@ export async function getTermReport(input: {
     .eq("id", input.schoolId)
     .maybeSingle<{ name: string }>();
 
-  // Resolve the learner's name and current class. The class is not a column on
-  // `learners`; it lives in `learner_class_placements` as the open placement
-  // (ended_at is null). The previous code selected `learners.class_id`, which
-  // does not exist, so the query failed and the function returned null. That
-  // surfaced in the administrator review modal as
-  // "The report card could not be loaded."
+  // The class lives in learner_class_placements (open row), not on learners.
   const [{ data: learnerRow }, { data: placementRow }] = await Promise.all([
     input.supabase
       .from("learners")
@@ -98,7 +98,7 @@ export async function getTermReport(input: {
   const { data: reportCard } = await input.supabase
     .from("report_cards")
     .select(
-      "status, conduct, attitude, interest, teacher_remarks, headmaster_remark, promoted_to, promotion_decision, next_term_begins, attendance_present_override, attendance_total_override, fee_arrears, next_term_fee, total_balance",
+      "status, conduct, attitude, interest, teacher_remarks, headmaster_remark, promoted_to, promotion_decision, next_term_begins, attendance_present_override, attendance_total_override, fee_arrears, next_term_fee, total_balance, teacher_signature_url",
     )
     .eq("school_id", input.schoolId)
     .eq("learner_id", input.learnerId)
@@ -118,6 +118,7 @@ export async function getTermReport(input: {
       fee_arrears: number | null;
       next_term_fee: number | null;
       total_balance: number | null;
+      teacher_signature_url: string | null;
     }>();
 
   const { data: attendance } = await input.supabase.rpc("term_attendance", {
@@ -138,6 +139,12 @@ export async function getTermReport(input: {
         : reportCard?.promotion_decision === "graduate"
           ? "Graduated"
           : (reportCard?.promoted_to ?? null);
+
+  const signedTeacherSignature = await signedAssetUrl(
+    input.supabase,
+    reportCard?.teacher_signature_url ?? null,
+    REPORT_SIGNATURE_TTL_SECONDS,
+  );
 
   return {
     schoolName: school?.name ?? "School",
@@ -166,6 +173,7 @@ export async function getTermReport(input: {
     headTeacherRemarks: reportCard?.headmaster_remark ?? null,
     reportStatus:
       reportCard?.status === "confirmed" ? "confirmed" : "draft",
+    teacherSignatureUrl: signedTeacherSignature,
     promotedTo: promotedText,
     bills: {
       arrears: reportCard?.fee_arrears ?? null,

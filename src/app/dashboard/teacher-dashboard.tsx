@@ -76,6 +76,7 @@ export interface TeacherDashboardData {
   readonly scheme: TeacherSchemeSummary;
   readonly attendance: TeacherAttendanceSummary;
   readonly assessmentMode: "custom" | "ges_standard" | null;
+  readonly hasSignature: boolean;
   readonly activeTerm: string | null;
   readonly loadError: string | null;
 }
@@ -118,6 +119,24 @@ export function TeacherDashboard({
         title={`Welcome back, ${schoolName ?? "your school"}`}
         description={description}
       />
+
+      {!data.hasSignature ? (
+        <div className="setup-banner">
+          <div className="setup-banner__copy">
+            <p className="setup-banner__title">Set your report card signature</p>
+            <p className="setup-banner__text">
+              Your signature appears on every report card you submit. Set it up
+              once in your account.
+            </p>
+          </div>
+          <Link
+            href="/dashboard/account#my-signature"
+            className="btn btn--primary"
+          >
+            Set my signature
+          </Link>
+        </div>
+      ) : null}
 
       {data.loadError ? (
         <Alert variant="error" role={null}>

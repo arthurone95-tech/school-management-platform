@@ -213,6 +213,7 @@ export function PortalResultsClient() {
                   reportStatus={report.reportStatus}
                   bills={report.bills}
                   earlyYears={report.earlyYears}
+                  teacherSignatureUrl={report.teacherSignatureUrl}
                 />
                 <div className="cluster">
                   <Button size="sm" onClick={() => window.print()}>Print</Button>

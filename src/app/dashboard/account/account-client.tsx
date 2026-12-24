@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { ChangePasswordCard } from "@/components/account/change-password-card";
+import { SignaturePad } from "@/components/account/signature-pad";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { TextField } from "@/components/ui/form";
+import { Modal } from "@/components/ui/modal";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { formatDateTime } from "@/lib/domain/display";
 import type { StaffMemberSummary } from "@/lib/administration/types";
@@ -48,6 +50,7 @@ export function AccountClient({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function load() {
@@ -225,6 +228,27 @@ export function AccountClient({
 
   return (
     <div className="dashboard-shell stack">
+      {/* Modern, thin scrollbar for the assignments list */}
+      <style>{`
+        .assignments-scroll::-webkit-scrollbar {
+          width: 8px;
+        }
+        .assignments-scroll::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .assignments-scroll::-webkit-scrollbar-thumb {
+          background: rgba(0, 0, 0, 0.2);
+          border-radius: 8px;
+        }
+        .assignments-scroll::-webkit-scrollbar-thumb:hover {
+          background: rgba(0, 0, 0, 0.35);
+        }
+        .assignments-scroll {
+          scrollbar-width: thin;
+          scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
+        }
+      `}</style>
+
       {notice ? <Alert variant="success">{notice}</Alert> : null}
       {saveError ? <Alert variant="error">{saveError}</Alert> : null}
 
@@ -280,54 +304,87 @@ export function AccountClient({
       </Card>
 
       {!editing ? (
-        <div className="profile-grid">
-          <Card>
-            <CardHeader title="Personal details" />
+        <div className="profile-grid" style={{ alignItems: "stretch" }}>
+          <Card style={{ height: "100%" }}>
+            <CardHeader title="Class and subject assignments" />
             <CardBody>
-              <dl className="profile-fields">
-                <div className="profile-field">
-                  <dt className="profile-field__label">Phone</dt>
-                  <dd className="profile-field__value">
-                    {member.phone ?? "Not recorded"}
-                  </dd>
+              {member.assignments.length === 0 ? (
+                <p className="muted">No assignments recorded.</p>
+              ) : (
+                <div
+                  className="table-wrap assignments-scroll"
+                  style={{ maxHeight: "20rem", overflowY: "auto" }}
+                >
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Class</th>
+                        <th>Subject</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {member.assignments.map((assignment) => (
+                        <tr key={assignment.id}>
+                          <td>{assignment.className ?? "—"}</td>
+                          <td>{assignment.subjectName ?? "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-                <div className="profile-field">
-                  <dt className="profile-field__label">Residential address</dt>
-                  <dd className="profile-field__value">
-                    {member.residentialAddress ?? "Not recorded"}
-                  </dd>
-                </div>
-                <div className="profile-field">
-                  <dt className="profile-field__label">Health status</dt>
-                  <dd className="profile-field__value">
-                    {member.healthStatus ?? "Not recorded"}
-                  </dd>
-                </div>
-              </dl>
+              )}
             </CardBody>
           </Card>
 
-          <Card>
-            <CardHeader title="Qualification" />
-            <CardBody>
-              <dl className="profile-fields">
-                <div className="profile-field">
-                  <dt className="profile-field__label">Qualification</dt>
-                  <dd className="profile-field__value">
-                    {member.qualification ?? "Not recorded"}
-                  </dd>
-                </div>
-                <div className="profile-field">
-                  <dt className="profile-field__label">Details</dt>
-                  <dd className="profile-field__value">
-                    {member.qualificationOther ?? "Not recorded"}
-                  </dd>
-                </div>
-              </dl>
-            </CardBody>
-          </Card>
+          <div className="stack stack--sm">
+            <Card>
+              <CardHeader title="Personal details" />
+              <CardBody>
+                <dl className="profile-fields">
+                  <div className="profile-field">
+                    <dt className="profile-field__label">Phone</dt>
+                    <dd className="profile-field__value">
+                      {member.phone ?? "Not recorded"}
+                    </dd>
+                  </div>
+                  <div className="profile-field">
+                    <dt className="profile-field__label">Residential address</dt>
+                    <dd className="profile-field__value">
+                      {member.residentialAddress ?? "Not recorded"}
+                    </dd>
+                  </div>
+                  <div className="profile-field">
+                    <dt className="profile-field__label">Health status</dt>
+                    <dd className="profile-field__value">
+                      {member.healthStatus ?? "Not recorded"}
+                    </dd>
+                  </div>
+                </dl>
+              </CardBody>
+            </Card>
 
-          <Card>
+            <Card>
+              <CardHeader title="Qualification" />
+              <CardBody>
+                <dl className="profile-fields">
+                  <div className="profile-field">
+                    <dt className="profile-field__label">Qualification</dt>
+                    <dd className="profile-field__value">
+                      {member.qualification ?? "Not recorded"}
+                    </dd>
+                  </div>
+                  <div className="profile-field">
+                    <dt className="profile-field__label">Details</dt>
+                    <dd className="profile-field__value">
+                      {member.qualificationOther ?? "Not recorded"}
+                    </dd>
+                  </div>
+                </dl>
+              </CardBody>
+            </Card>
+          </div>
+
+          <Card style={{ height: "100%" }}>
             <CardHeader title="Account" />
             <CardBody>
               <dl className="profile-fields">
@@ -360,6 +417,17 @@ export function AccountClient({
                   </dd>
                 </div>
               </dl>
+              <div style={{ marginTop: "0.75rem" }}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setPasswordModalOpen(true)}
+                  style={{ borderWidth: "2px", fontWeight: 600 }}
+                >
+                  Change password
+                </Button>
+              </div>
             </CardBody>
           </Card>
         </div>
@@ -417,38 +485,32 @@ export function AccountClient({
         </Card>
       )}
 
-      <ChangePasswordCard
-        endpoint="/api/staff/account/password"
-        audience="staff"
-      />
+      {/* NEW: My Signature (teachers only) */}
+      {member.role === "teacher" ? <SignaturePad /> : null}
 
-      <Card>
-        <CardHeader title="Class and subject assignments" />
-        <CardBody>
-          {member.assignments.length === 0 ? (
-            <p className="muted">No assignments recorded.</p>
-          ) : (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Class</th>
-                    <th>Subject</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {member.assignments.map((assignment) => (
-                    <tr key={assignment.id}>
-                      <td>{assignment.className ?? "—"}</td>
-                      <td>{assignment.subjectName ?? "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardBody>
-      </Card>
+      <Modal
+        open={passwordModalOpen}
+        onClose={() => setPasswordModalOpen(false)}
+        title="Change password"
+        size="md"
+      >
+        <div className="stack stack--sm">
+          <ChangePasswordCard
+            endpoint="/api/staff/account/password"
+            audience="staff"
+          />
+          <div className="cluster" style={{ justifyContent: "flex-end" }}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setPasswordModalOpen(false)}
+            >
+              Close
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

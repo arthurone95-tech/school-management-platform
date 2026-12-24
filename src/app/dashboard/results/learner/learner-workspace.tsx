@@ -133,6 +133,9 @@ export function LearnerWorkspace({
     useState<ReportWorkflowInfo>(EMPTY_REPORT_WORKFLOW);
   const [reportSignOff, setReportSignOff] =
     useState<ReportCardSignOffSnapshot | null>(null);
+  const [teacherSignaturePreview, setTeacherSignaturePreview] = useState<
+    string | null
+  >(null);
   const [reportDetailsSaving, setReportDetailsSaving] = useState(false);
   const [reportSubmitting, setReportSubmitting] = useState(false);
 
@@ -216,6 +219,30 @@ export function LearnerWorkspace({
       cancelled = true;
     };
   }, [initialLearnerId, termId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch("/api/staff/account/signature", {
+          headers: { Accept: "application/json" },
+        });
+        const body = (await response.json().catch(() => ({}))) as {
+          readonly ok?: boolean;
+          readonly signatureUrl?: string | null;
+        };
+        if (cancelled) return;
+        if (response.ok && body.ok === true) {
+          setTeacherSignaturePreview(body.signatureUrl ?? null);
+        }
+      } catch {
+        // Leave null; the report card still renders.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -1318,6 +1345,7 @@ export function LearnerWorkspace({
                         reportSignOff?.headmasterSignatureUrl ??
                         null
                       }
+                      teacherSignatureUrl={teacherSignaturePreview}
                       signOffMode={reportSignOff?.signOffMode ?? null}
                       signatoryName={reportSignOff?.signatoryName ?? null}
                       signatoryTitle={reportSignOff?.signatoryTitle ?? null}

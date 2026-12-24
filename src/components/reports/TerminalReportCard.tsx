@@ -44,6 +44,7 @@ export interface TerminalReportCardProps {
   readonly headTeacherRemarks?: string | null;
   readonly reportStatus?: "draft" | "confirmed";
   readonly headmasterSignatureUrl?: string | null;
+  readonly teacherSignatureUrl?: string | null;
   readonly signOffMode?: SignOffMode | null;
   readonly signatoryName?: string | null;
   readonly signatoryTitle?: string | null;
@@ -98,6 +99,7 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
     headTeacherRemarks,
     reportStatus,
     headmasterSignatureUrl,
+    teacherSignatureUrl,
     signOffMode,
     signatoryName,
     signatoryTitle,
@@ -335,6 +337,7 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
               </div>
             ) : headmasterSignatureUrl ? (
               <div className="report-card-signoff" style={{ textAlign: "right", margin: "8px 0" }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={headmasterSignatureUrl}
                   alt="Headmaster signature"
@@ -396,9 +399,31 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
               <td style={{ border: "none", width: "50%", textAlign: "center", paddingTop: "20px" }}>
                 <strong>CLASS TEACHER:</strong>
                 <br />
-                ____________________
-                <br />
-                <small>Signature &amp; Stamp</small>
+                {teacherSignatureUrl ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={teacherSignatureUrl}
+                      alt="Class teacher signature"
+                      className="report-card-signoff-image"
+                      style={{
+                        maxHeight: "48px",
+                        maxWidth: "160px",
+                        objectFit: "contain",
+                        display: "inline-block",
+                        margin: "4px auto",
+                      }}
+                    />
+                    <br />
+                    <small>Signature &amp; Stamp</small>
+                  </>
+                ) : (
+                  <>
+                    ____________________
+                    <br />
+                    <small>Signature &amp; Stamp</small>
+                  </>
+                )}
               </td>
               <td style={{ border: "none", width: "50%", textAlign: "center", paddingTop: "20px" }}>
                 <strong>HEADMASTER:</strong>

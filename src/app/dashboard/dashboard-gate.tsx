@@ -71,11 +71,11 @@ async function loadTeacherData(
   // teach. It returns no other member's data.
   const { data: membership } = await supabase
     .from("school_members")
-    .select("id")
+    .select("id, signature_url")
     .eq("user_id", teacherId)
     .eq("school_id", schoolId)
     .eq("status", "active")
-    .maybeSingle<{ id: string }>();
+    .maybeSingle<{ id: string; signature_url: string | null }>();
 
   let subjectEntries: TeacherSubjectSummary[] = [];
   let assignmentsFailed = false;
@@ -321,6 +321,7 @@ async function loadTeacherData(
       notPresent: markedAbsentToday,
     },
     assessmentMode: mode,
+    hasSignature: Boolean(membership?.signature_url),
     // A teacher has no `academic.read`, so the academic-year table is not a
     // permitted source for a term label here. The screen uses a neutral
     // description instead of showing a guessed term.
