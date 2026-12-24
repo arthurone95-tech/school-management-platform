@@ -1270,13 +1270,15 @@ export function GesResults({
                       >
                         Enter scores
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => openReport(learner.learnerId)}
-                      >
-                        Report card
-                      </Button>
+                      {!sheet.earlyYears ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openReport(learner.learnerId)}
+                        >
+                          Report card
+                        </Button>
+                      ) : null}
                     </div>
                   </li>
                 );
