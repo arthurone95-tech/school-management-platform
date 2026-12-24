@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { Alert } from "@/components/ui/alert";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
@@ -12,6 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Modal } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { SelectField, TextField } from "@/components/ui/form";
+import { EXAM_SLOT_MAX_CLASSES } from "@/lib/administration/requests";
 
 const NETWORK_MESSAGE =
   "We could not reach the server. Check your connection and try again.";
@@ -92,6 +94,13 @@ interface ExamSlot {
   readonly endTime: string;
   readonly roomName: string | null;
   readonly supervisorId: string | null;
+}
+
+/** A subject choice for one class, in the encoded form used by the API. */
+interface ExamSubjectChoice {
+  readonly id: string | null;
+  readonly name: string;
+  readonly value: string;
 }
 
 interface StaffOption {
@@ -1297,6 +1306,104 @@ function AcademicYearsTab({
 // Examinations
 // ---------------------------------------------------------------------------
 
+interface ExamClassMultiSelectProps {
+  readonly label: string;
+  readonly required?: boolean;
+  readonly classOptions: readonly {
+    readonly id: string;
+    readonly name: string;
+  }[];
+  readonly selectedIds: readonly string[];
+  readonly onSelect: (classId: string) => void;
+  readonly hint?: string | null;
+}
+
+/**
+ * Multi-class picker for exam timetable slots: click the trigger to open a
+ * dropdown, then check the classes that should share the slot. Each checked
+ * class gets its own subject choice below the picker.
+ */
+function ExamClassMultiSelect({
+  label,
+  required,
+  classOptions,
+  selectedIds,
+  onSelect,
+  hint,
+}: ExamClassMultiSelectProps) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  // Close the dropdown when clicking outside of it.
+  useEffect(() => {
+    if (!open) return;
+    function handlePointerDown(event: MouseEvent | TouchEvent) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+    };
+  }, [open]);
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor="exam-class-multi-toggle">
+        {label}
+        {required ? (
+          <span className="field__required" aria-hidden="true">
+            {" *"}
+          </span>
+        ) : null}
+      </label>
+      <div className="exam-class-multi" ref={containerRef}>
+        <button
+          id="exam-class-multi-toggle"
+          type="button"
+          className="field__input exam-class-multi-toggle"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span>
+            {selectedIds.length > 0
+              ? `${selectedIds.length} class${selectedIds.length === 1 ? "" : "es"} selected`
+              : "Choose classes"}
+          </span>
+          {open ? (
+            <ChevronUp aria-hidden="true" />
+          ) : (
+            <ChevronDown aria-hidden="true" />
+          )}
+        </button>
+        {open ? (
+          <div className="exam-class-picker">
+            <div className="exam-class-picker__options">
+              {classOptions.map((option) => (
+                <label key={option.id} className="exam-class-picker__option">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(option.id)}
+                    onChange={() => onSelect(option.id)}
+                  />
+                  {option.name}
+                </label>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+      {hint ? <p className="field__hint">{hint}</p> : null}
+    </div>
+  );
+}
+
 function ExaminationsTab({
   canRead,
   canManage,
@@ -1309,11 +1416,13 @@ function ExaminationsTab({
   const [selectedTermId, setSelectedTermId] = useState("");
 
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
-  const [subjects, setSubjects] = useState<
-    { id: string | null; name: string }[]
-  >([]);
-  const [subjectsLoading, setSubjectsLoading] = useState(false);
-  const [subjectsError, setSubjectsError] = useState<string | null>(null);
+  const [subjectsByClass, setSubjectsByClass] = useState<
+    Record<string, readonly ExamSubjectChoice[]>
+  >({});
+  const [subjectsByClassLoading, setSubjectsByClassLoading] = useState(false);
+  const [subjectsByClassError, setSubjectsByClassError] = useState<
+    string | null
+  >(null);
   const [staff, setStaff] = useState<StaffOption[]>([]);
   const [staffError, setStaffError] = useState<string | null>(null);
   const [slots, setSlots] = useState<ExamSlot[] | null>(null);
@@ -1343,8 +1452,10 @@ function ExaminationsTab({
     }, 0);
   }
   const [selectedScheduleId, setSelectedScheduleId] = useState("");
-  const [slotSubjectValue, setSlotSubjectValue] = useState("");
-  const [slotClassId, setSlotClassId] = useState("");
+  const [slotClassIds, setSlotClassIds] = useState<string[]>([]);
+  const [slotSubjectValues, setSlotSubjectValues] = useState<
+    Record<string, string>
+  >({});
   const [slotSupervisorId, setSlotSupervisorId] = useState("");
   const [slotDate, setSlotDate] = useState("");
   const [slotStart, setSlotStart] = useState("");
@@ -1436,36 +1547,58 @@ function ExaminationsTab({
     };
   }, [canRead]);
 
-  // Subject choices belong to the selected class, so the class comes first in
-  // the form and changing it clears any stale subject. The previous version
-  // showed every school subject (and an empty list when the school had none),
-  // which made the field look broken.
+  // Subject choices belong to the selected classes, so the classes are
+  // chosen first and each checked class gets its own subject choice below
+  // the picker.
   useEffect(() => {
-    if (!canRead || slotClassId === "") return;
+    if (!canRead || slotClassIds.length === 0) return;
 
     let cancelled = false;
     void (async () => {
-      setSubjectsLoading(true);
-      setSubjectsError(null);
+      setSubjectsByClassLoading(true);
+      setSubjectsByClassError(null);
       const result = await getJson(
-        `/api/staff/exam-timetable-slots/options?classId=${encodeURIComponent(
-          slotClassId,
+        `/api/staff/exam-timetable-slots/options?classIds=${encodeURIComponent(
+          slotClassIds.join(","),
         )}`,
-        (p) => (p["subjects"] as { id: string | null; name: string }[]) ?? null,
+        (p) => {
+          const byClass = (p["byClass"] ?? {}) as Record<
+            string,
+            readonly ExamSubjectChoice[]
+          >;
+          return byClass;
+        },
       );
       if (cancelled) return;
-      setSubjectsLoading(false);
+      setSubjectsByClassLoading(false);
       if (result.ok) {
-        setSubjects(result.value);
+        setSubjectsByClass(result.value);
       } else {
-        setSubjects([]);
-        setSubjectsError(result.message);
+        setSubjectsByClass({});
+        setSubjectsByClassError(result.message);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [canRead, slotClassId]);
+  }, [canRead, slotClassIds]);
+
+  function toggleClass(classId: string) {
+    setSlotClassIds((prev) => {
+      if (prev.includes(classId)) {
+        return prev.filter((id) => id !== classId);
+      }
+      if (prev.length >= EXAM_SLOT_MAX_CLASSES) return prev;
+      return [...prev, classId];
+    });
+    // Unchecking a class also drops its subject choice.
+    setSlotSubjectValues((prev) => {
+      if (!(classId in prev)) return prev;
+      const next = { ...prev };
+      delete next[classId];
+      return next;
+    });
+  }
 
   async function handlePublish(scheduleId: string) {
     if (!canManage) return;
@@ -1488,20 +1621,34 @@ function ExaminationsTab({
     if (!canManage || !selectedTermId) return;
     setError(null);
     setNotice(null);
+    if (slotClassIds.length === 0 || slotClassIds.length > EXAM_SLOT_MAX_CLASSES) {
+      setError(`Choose between 1 and ${EXAM_SLOT_MAX_CLASSES} classes.`);
+      return;
+    }
+    // Each selected class needs its own subject choice.
+    const selections = [];
+    for (const classId of slotClassIds) {
+      const subjectValue = slotSubjectValues[classId];
+      if (!subjectValue) {
+        setError("Choose a subject for each selected class.");
+        return;
+      }
+      let subjectId: string | null = null;
+      let subjectName: string | null = null;
+      if (subjectValue.startsWith("id:")) {
+        subjectId = subjectValue.slice(3);
+      } else if (subjectValue.startsWith("name:")) {
+        subjectName = subjectValue.slice(5);
+      } else {
+        setError("Choose a subject for each selected class.");
+        return;
+      }
+      selections.push({ classId, subjectId, subjectName });
+    }
     setCreatingSlot(true);
-    // The picker encodes a school subject as `id:<uuid>` and a GES/NaCCA
-    // subject with no `subjects` row as `name:<name>`.
-    const subjectId = slotSubjectValue.startsWith("id:")
-      ? slotSubjectValue.slice(3)
-      : null;
-    const subjectName = slotSubjectValue.startsWith("name:")
-      ? slotSubjectValue.slice(5)
-      : null;
     const result = await postJson("/api/staff/exam-timetable-slots", {
       termId: selectedTermId,
-      subjectId,
-      subjectName,
-      classId: slotClassId,
+      selections,
       examDate: slotDate,
       startTime: slotStart,
       endTime: slotEnd,
@@ -1516,16 +1663,14 @@ function ExaminationsTab({
     setNotice(
       "Timetable slot created. You can now assign or change its supervisor.",
     );
-    setSlotSubjectValue("");
-    setSlotClassId("");
-    setSubjects([]);
-    setSubjectsError(null);
-    setSubjectsLoading(false);
+    setSlotClassIds([]);
+    setSlotSubjectValues({});
     setSlotSupervisorId("");
     setSlotDate("");
     setSlotStart("");
     setSlotEnd("");
     setSlotRoom("");
+    setSubjectsByClass({});
     const refreshed = await refreshSchedules();
     const schedule = refreshed?.find((item) => item.termId === selectedTermId);
     if (schedule) {
@@ -1626,60 +1771,46 @@ function ExaminationsTab({
                 classOptions={classes.map((c) => ({
                   id: c.id,
                   name: c.name,
-                  gesLevel: null,
                 }))}
                 selectedIds={slotClassIds}
                 onSelect={toggleClass}
-                hint={subjectsError ?? undefined}
+                hint={subjectsByClassError ?? undefined}
               />
-              {subjectsLoading ? (
+              {subjectsByClassLoading ? (
                 <p className="field__hint" role="status">
                   Loading subjects…
                 </p>
-              ) : subjectGroups.length === 0 ? (
-                <p className="field__hint">
-                  Check a class above to choose its subject.
-                </p>
-              ) : subjectGroups.length === 1 ? (
-                subjectSelect(
-                  subjectGroups[0] as ExamSubjectGroup,
-                  "Subject",
-                  subjectsError ?? undefined,
-                )
-              ) : (
-                subjectGroups.map((group) =>
-                  subjectSelect(
-                    group,
-                    `Subject — ${group.names.join(", ")}`,
-                    subjectsError ??
-                      "These classes offer different subjects. Choose the right subject for each group.",
-                  ),
-                )
-              )}
-              {subjectsLoading ? (
-                <p className="field__hint" role="status">
-                  Loading subjects…
-                </p>
-              ) : subjectGroups.length === 0 ? (
-                <p className="field__hint">
-                  Check a class above to choose its subject.
-                </p>
-              ) : subjectGroups.length === 1 ? (
-                subjectSelect(
-                  subjectGroups[0] as ExamSubjectGroup,
-                  "Subject",
-                  subjectsError ?? undefined,
-                )
-              ) : (
-                subjectGroups.map((group) =>
-                  subjectSelect(
-                    group,
-                    `Subject — ${group.names.join(", ")}`,
-                    subjectsError ??
-                      "These classes offer different subjects. Choose the right subject for each group.",
-                  ),
-                )
-              )}              <SelectField
+              ) : null}
+              {slotClassIds.map((classId) => {
+                const className =
+                  classes.find((c) => c.id === classId)?.name ?? classId;
+                const options = subjectsByClass[classId] ?? [];
+                return (
+                  <SelectField
+                    key={classId}
+                    label={`Subject — ${className}`}
+                    required
+                    value={slotSubjectValues[classId] ?? ""}
+                    onChange={(e) => {
+                      setSlotSubjectValues((prev) => ({
+                        ...prev,
+                        [classId]: e.target.value,
+                      }));
+                    }}
+                    options={[
+                      { value: "", label: "Choose a subject" },
+                      ...options.map((option) => ({
+                        value: option.value,
+                        label: option.name,
+                      })),
+                    ]}
+                  />
+                );
+              })}
+              {subjectsByClassError ? (
+                <p className="field__hint">{subjectsByClassError}</p>
+              ) : null}
+              <SelectField
                 label="Supervisor"
                 value={slotSupervisorId}
                 onChange={(e) => setSlotSupervisorId(e.target.value)}
@@ -1703,7 +1834,7 @@ function ExaminationsTab({
                 hint={
                   selectedTerm?.examStart && selectedTerm?.examEnd
                     ? `Within the term's exams: ${selectedTerm.examStart} to ${selectedTerm.examEnd}.`
-                    : "Set the examination dates on the term first."
+                    : undefined
                 }
                 required
               />
@@ -1729,7 +1860,12 @@ function ExaminationsTab({
               <Button
                 type="submit"
                 loading={creatingSlot}
-                disabled={!selectedTermId || !slotClassId || !slotSubjectValue}
+                disabled={
+                  !selectedTermId ||
+                  slotClassIds.length === 0 ||
+                  slotClassIds.length > EXAM_SLOT_MAX_CLASSES ||
+                  slotClassIds.some((classId) => !slotSubjectValues[classId])
+                }
               >
                 Add slot
               </Button>

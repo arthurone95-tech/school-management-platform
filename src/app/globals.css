@@ -594,6 +594,23 @@ a {
   color: var(--muted-foreground);
 }
 
+/* The "Open report →" action shares the meta line and is pushed to the
+   far right, so each learner row stays compact. When the row is too
+   narrow the meta wraps and the action drops below the meta, as before. */
+.record__meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.record__meta-row .record__meta {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.record__meta-row .record__actions {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
 .invitation__actions,
 .record__actions {
   display: flex;
@@ -619,14 +636,33 @@ a {
   flex: 1 1 16rem;
 }
 
-/* Multi-class checkbox picker for examination timetable slots. */
+/* Multi-class checkbox picker for examination timetable slots. The picker
+   overlays the form (like a native select popup) instead of pushing the
+   layout down. */
+.exam-class-multi {
+  position: relative;
+}
+
+/* The class picker trigger looks like the other form inputs, with a chevron
+   on the right that flips up when the dropdown is open. */
+.exam-class-multi-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 .exam-class-picker {
-  flex: 1 1 22rem;
-  min-width: 0;
-  margin: 0;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 50;
+  min-width: 100%;
   padding: 0.5rem 0.75rem 0.75rem;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm, 0 4px 16px rgb(0 0 0 / 12%));
 }
 
 .exam-class-picker legend {
@@ -635,8 +671,8 @@ a {
 
 .exam-class-picker__options {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem 0.875rem;
+  flex-direction: column;
+  gap: 0.25rem;
   margin-top: 0.375rem;
   max-height: 14rem;
   overflow-y: auto;

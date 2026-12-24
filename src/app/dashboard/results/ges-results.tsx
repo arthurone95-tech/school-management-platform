@@ -508,6 +508,8 @@ export function GesResults({
                     >
                       <div className="record__main">
                         <p className="record__title">{learner.fullName}</p>
+                      </div>
+                      <div className="record__meta-row">
                         <p className="record__meta">
                           <span>{learner.registrationNumber}</span>
                           <span className={reportStatusBadgeClass(workflow.status)}>
@@ -530,16 +532,16 @@ export function GesResults({
                             subjects marked
                           </span>
                         </p>
-                        {workflow.status === "declined" &&
-                        workflow.declinedReason ? (
-                          <p className="record__meta">
-                            <span>
-                              Decline reason: {workflow.declinedReason}
-                            </span>
-                          </p>
-                        ) : null}
+                        <div className="record__actions">Open report →</div>
                       </div>
-                      <div className="record__actions">Open report →</div>
+                      {workflow.status === "declined" &&
+                      workflow.declinedReason ? (
+                        <p className="record__meta">
+                          <span>
+                            Decline reason: {workflow.declinedReason}
+                          </span>
+                        </p>
+                      ) : null}
                     </Link>
                   </li>
                 );

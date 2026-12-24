@@ -1,0 +1,168 @@
+warning: in the working copy of 'src/app/dashboard/results/ges-results.tsx', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/src/app/dashboard/academics/academics-client.tsx b/src/app/dashboard/academics/academics-client.tsx[m
+[1mindex 946ca38..93b4dfe 100644[m
+[1m--- a/src/app/dashboard/academics/academics-client.tsx[m
+[1m+++ b/src/app/dashboard/academics/academics-client.tsx[m
+[36m@@ -1,7 +1,8 @@[m
+ "use client";[m
+ [m
+[31m-import { useEffect, useState, type FormEvent } from "react";[m
+[32m+[m[32mimport { useEffect, useRef, useState, type FormEvent } from "react";[m
+ import { useRouter, useSearchParams } from "next/navigation";[m
+[32m+[m[32mimport { ChevronDown, ChevronUp } from "lucide-react";[m
+ [m
+ import { Alert } from "@/components/ui/alert";[m
+ import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";[m
+[36m@@ -12,6 +13,7 @@[m [mimport { EmptyState } from "@/components/ui/empty-state";[m
+ import { Modal } from "@/components/ui/modal";[m
+ import { PageHeader } from "@/components/ui/page-header";[m
+ import { SelectField, TextField } from "@/components/ui/form";[m
+[32m+[m[32mimport { EXAM_SLOT_MAX_CLASSES } from "@/lib/administration/requests";[m
+ [m
+ const NETWORK_MESSAGE =[m
+   "We could not reach the server. Check your connection and try again.";[m
+[36m@@ -94,6 +96,13 @@[m [minterface ExamSlot {[m
+   readonly supervisorId: string | null;[m
+ }[m
+ [m
+[32m+[m[32m/** A subject choice for one class, in the encoded form used by the API. */[m
+[32m+[m[32minterface ExamSubjectChoice {[m
+[32m+[m[32m  readonly id: string | null;[m
+[32m+[m[32m  readonly name: string;[m
+[32m+[m[32m  readonly value: string;[m
+[32m+[m[32m}[m
+[32m+[m
+ interface StaffOption {[m
+   readonly membershipId: string;[m
+   readonly role: string;[m
+[36m@@ -1297,6 +1306,104 @@[m [mfunction AcademicYearsTab({[m
+ // Examinations[m
+ // ---------------------------------------------------------------------------[m
+ [m
+[32m+[m[32minterface ExamClassMultiSelectProps {[m
+[32m+[m[32m  readonly label: string;[m
+[32m+[m[32m  readonly required?: boolean;[m
+[32m+[m[32m  readonly classOptions: readonly {[m
+[32m+[m[32m    readonly id: string;[m
+[32m+[m[32m    readonly name: string;[m
+[32m+[m[32m  }[];[m
+[32m+[m[32m  readonly selectedIds: readonly string[];[m
+[32m+[m[32m  readonly onSelect: (classId: string) => void;[m
+[32m+[m[32m  readonly hint?: string | null;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m/**[m
+[32m+[m[32m * Multi-class picker for exam timetable slots: click the trigger to open a[m
+[32m+[m[32m * dropdown, then check the classes that should share the slot. Each checked[m
+[32m+[m[32m * class gets its own subject choice below the picker.[m
+[32m+[m[32m */[m
+[32m+[m[32mfunction ExamClassMultiSelect({[m
+[32m+[m[32m  label,[m
+[32m+[m[32m  required,[m
+[32m+[m[32m  classOptions,[m
+[32m+[m[32m  selectedIds,[m
+[32m+[m[32m  onSelect,[m
+[32m+[m[32m  hint,[m
+[32m+[m[32m}: ExamClassMultiSelectProps) {[m
+[32m+[m[32m  const [open, setOpen] = useState(false);[m
+[32m+[m[32m  const containerRef = useRef<HTMLDivElement | null>(null);[m
+[32m+[m
+[32m+[m[32m  // Close the dropdown when clicking outside of it.[m
+[32m+[m[32m  useEffect(() => {[m
+[32m+[m[32m    if (!open) return;[m
+[32m+[m[32m    function handlePointerDown(event: MouseEvent | TouchEvent) {[m
+[32m+[m[32m      if ([m
+[32m+[m[32m        containerRef.current &&[m
+[32m+[m[32m        !containerRef.current.contains(event.target as Node)[m
+[32m+[m[32m      ) {[m
+[32m+[m[32m        setOpen(false);[m
+[32m+[m[32m      }[m
+[32m+[m[32m    }[m
+[32m+[m[32m    document.addEventListener("mousedown", handlePointerDown);[m
+[32m+[m[32m    document.addEventListener("touchstart", handlePointerDown);[m
+[32m+[m[32m    return () => {[m
+[32m+[m[32m      document.removeEventListener("mousedown", handlePointerDown);[m
+[32m+[m[32m      document.removeEventListener("touchstart", handlePointerDown);[m
+[32m+[m[32m    };[m
+[32m+[m[32m  }, [open]);[m
+[32m+[m[32m  return ([m
+[32m+[m[32m    <div className="field">[m
+[32m+[m[32m      <label className="field__label" htmlFor="exam-class-multi-toggle">[m
+[32m+[m[32m        {label}[m
+[32m+[m[32m        {required ? ([m
+[32m+[m[32m          <span className="field__required" aria-hidden="true">[m
+[32m+[m[32m            {" *"}[m
+[32m+[m[32m          </span>[m
+[32m+[m[32m        ) : null}[m
+[32m+[m[32m      </label>[m
+[32m+[m[32m      <div className="exam-class-multi" ref={containerRef}>[m
+[32m+[m[32m        <button[m
+[32m+[m[32m          id="exam-class-multi-toggle"[m
+[32m+[m[32m          type="button"[m
+[32m+[m[32m          className="field__input exam-class-multi-toggle"[m
+[32m+[m[32m          aria-haspopup="listbox"[m
+[32m+[m[32m          aria-expanded={open}[m
+[32m+[m[32m          onClick={() => setOpen((value) => !value)}[m
+[32m+[m[32m        >[m
+[32m+[m[32m          <span>[m
+[32m+[m[32m            {selectedIds.length > 0[m
+[32m+[m[32m              ? `${selectedIds.length} class${selectedIds.length === 1 ? "" : "es"} selected`[m
+[32m+[m[32m              : "Choose classes"}[m
+[32m+[m[32m          </span>[m
+[32m+[m[32m          {open ? ([m
+[32m+[m[32m            <ChevronUp aria-hidden="true" />[m
+[32m+[m[32m          ) : ([m
+[32m+[m[32m            <ChevronDown aria-hidden="true" />[m
+[32m+[m[32m          )}[m
+[32m+[m[32m        </button>[m
+[32m+[m[32m        {open ? ([m
+[32m+[m[32m          <div className="exam-class-picker">[m
+[32m+[m[32m            <div className="exam-class-picker__options">[m
+[32m+[m[32m              {classOptions.map((option) => ([m
+[32m+[m[32m                <label key={option.id} className="exam-class-picker__option">[m
+[32m+[m[32m                  <input[m
+[32m+[m[32m                    type="checkbox"[m
+[32m+[m[32m                    checked={selectedIds.includes(option.id)}[m
+[32m+[m[32m                    onChange={() => onSelect(option.id)}[m
+[32m+[m[32m                  />[m
+[32m+[m[32m                  {option.name}[m
+[32m+[m[32m                </label>[m
+[32m+[m[32m              ))}[m
+[32m+[m[32m            </div>[m
+[32m+[m[32m          </div>[m
+[32m+[m[32m        ) : null}[m
+[32m+[m[32m      </div>[m
+[32m+[m[32m      {hint ? <p className="field__hint">{hint}</p> : null}[m
+[32m+[m[32m    </div>[m
+[32m+[m[32m  );[m
+[32m+[m[32m}[m
+[32m+[m
+ function ExaminationsTab({[m
+   canRead,[m
+   canManage,[m
+[36m@@ -1309,11 +1416,13 @@[m [mfunction ExaminationsTab({[m
+   const [selectedTermId, setSelectedTermId] = useState("");[m
+ [m
+   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);[m
+[31m-  const [subjects, setSubjects] = useState<[m
+[31m-    { id: string | null; name: string }[][m
+[31m-  >([]);[m
+[31m-  const [subjectsLoading, setSubjectsLoading] = useState(false);[m
+[31m-  const [subjectsError, setSubjectsError] = useState<string | null>(null);[m
+[32m+[m[32m  const [subjectsByClass, setSubjectsByClass] = useState<[m
+[32m+[m[32m    Record<string, readonly ExamSubjectChoice[]>[m
+[32m+[m[32m  >({});[m
+[32m+[m[32m  const [subjectsByClassLoading, setSubjectsByClassLoading] = useState(false);[m
+[32m+[m[32m  const [subjectsByClassError, setSubjectsByClassError] = useState<[m
+[32m+[m[32m    string | null[m
+[32m+[m[32m  >(null);[m
+   const [staff, setStaff] = useState<StaffOption[]>([]);[m
+   const [staffError, setStaffError] = useState<string | null>(null);[m
+   const [slots, setSlots] = useState<ExamSlot[] | null>(null);[m
+[36m@@ -1343,8 +1452,10 @@[m [mfunction ExaminationsTab({[m
+     }, 0);[m
+   }[m
+   const [selectedScheduleId, setSelectedScheduleId] = useState("");[m
+[31m-  const [slotSubjectValue, setSlotSubjectValue] = useState("");[m
+[31m-  const [slotClassId, setSlotClassId] = useState("");[m
+[32m+[m[32m  co
