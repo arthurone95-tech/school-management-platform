@@ -63,6 +63,7 @@ describe("dashboard route access matrix", () => {
       { path: "school/school-gate.tsx", permission: "school.manage" },
       { path: "history/history-gate.tsx", permission: "audit.read" },
       { path: "results/results-gate.tsx", permission: "report.read" },
+      { path: "results/learner/learner-gate.tsx", permission: "result.record" },
       { path: "academics/academics-gate.tsx", permission: "academic.read" },
       { path: "events/events-gate.tsx", permission: "academic.read" },
     ];

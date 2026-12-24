@@ -192,9 +192,7 @@ async function loadTeacherData(
     });
     if (sheetResult.ok) {
       const { sheet } = sheetResult;
-      const base = `/dashboard/results?class=${encodeURIComponent(
-        sheet.classId,
-      )}&term=${encodeURIComponent(sheet.termId)}`;
+      const query = `class=${encodeURIComponent(sheet.classId)}&term=${encodeURIComponent(sheet.termId)}`;
       const partial = sheet.learners.filter(
         (learner) => learner.markedSubjects > 0 && !learner.isComplete,
       );
@@ -203,9 +201,9 @@ async function loadTeacherData(
         learnerName: learner.fullName,
         markedSubjects: learner.markedSubjects,
         totalSubjects: learner.subjects.length,
-        href: `${base}&learner=${encodeURIComponent(learner.learnerId)}`,
+        href: `/dashboard/results/learner?${query}&learner=${encodeURIComponent(learner.learnerId)}`,
       }));
-      resultsHref = base;
+      resultsHref = `/dashboard/results?${query}`;
     }
   }
 

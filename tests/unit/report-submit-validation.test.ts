@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { missingSubmitFields } from "@/lib/reports/submit-validation";
+import {
+  missingSubmitFieldDetails,
+  missingSubmitFields,
+} from "@/lib/reports/submit-validation";
 import {
   reportStatusBadgeClass,
   reportStatusLabel,
@@ -41,6 +44,30 @@ describe("pre-submission missing-field prompt", () => {
       "Mathematics — class score",
       "Conduct",
       "Class teacher remarks",
+    ]);
+  });
+
+  it("returns tab and field identifiers for jumping straight to each empty input", () => {
+    const missing = missingSubmitFieldDetails({
+      isCustom: false,
+      earlyYears: false,
+      subjects: [
+        { subjectName: "English", classScore: 30, examScore: null },
+      ],
+      details: { ...FULL_DETAILS, conduct: "", teacherRemarks: null },
+    });
+    expect(missing).toEqual([
+      {
+        id: "examScore:English",
+        label: "English — exam score",
+        tab: "scores",
+      },
+      { id: "detail:conduct", label: "Conduct", tab: "details" },
+      {
+        id: "detail:teacherRemarks",
+        label: "Class teacher remarks",
+        tab: "details",
+      },
     ]);
   });
 

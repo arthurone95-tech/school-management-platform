@@ -26,7 +26,6 @@ export function ResultsShell({
   canApplyPromotions,
   initialClassId,
   initialTermId,
-  initialLearnerId,
 }: {
   readonly assessmentMode: AssessmentMode;
   readonly email: string;
@@ -40,19 +39,16 @@ export function ResultsShell({
   readonly canApplyPromotions: boolean;
   readonly initialClassId?: string;
   readonly initialTermId?: string;
-  readonly initialLearnerId?: string;
 }) {
   if (assessmentMode === "ges_standard" || assessmentMode === "custom") {
     return (
       <GesResults
         assessmentMode={assessmentMode}
-        schoolName={schoolName}
         canReadAssessments={canReadAssessments}
         canReadReport={canReadReport}
         canApplyPromotions={canApplyPromotions}
         initialClassId={initialClassId}
         initialTermId={initialTermId}
-        initialLearnerId={initialLearnerId}
       />
     );
   }

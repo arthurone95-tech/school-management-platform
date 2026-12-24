@@ -3301,6 +3301,207 @@ body.sidebar-collapsed .sidebar__account-caret {
   align-items: center;
 }
 
+/* ---------- GES terminal report sheets (shared by Results list & learner workspace) ---------- */
+
+.ges-report-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+.ges-report-sheet th,
+.ges-report-sheet td {
+  border: 1px solid currentColor;
+  padding: 0.4rem 0.5rem;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.ges-report-sheet th:first-child,
+.ges-report-sheet td:first-child {
+  text-align: left;
+  width: 22%;
+}
+.ges-report-sheet th:not(:first-child):not(:last-child),
+.ges-report-sheet td:not(:first-child):not(:last-child) {
+  text-align: center;
+  width: 11%;
+}
+.ges-report-sheet th:last-child,
+.ges-report-sheet td:last-child {
+  text-align: center;
+  width: 23%;
+  white-space: nowrap;
+}
+.ges-bills-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.ges-bills-table th,
+.ges-bills-table td {
+  border: 1px solid currentColor;
+  padding: 0.4rem 0.6rem;
+  vertical-align: middle;
+}
+.ges-bills-table th:first-child,
+.ges-bills-table td:first-child {
+  text-align: left;
+  width: 65%;
+}
+.ges-bills-table th:last-child,
+.ges-bills-table td:last-child {
+  text-align: center;
+  width: 35%;
+}
+
+/* ---------- Dedicated learner report workspace (three horizontal tabs) ---------- */
+
+.learner-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 0.875rem 1rem;
+}
+.learner-row:hover,
+.learner-row:focus-visible {
+  border-color: var(--primary);
+  background: var(--surface-muted);
+}
+.learner-row .record__actions {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.learner-sticky-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 0.75rem 1rem;
+  box-shadow: 0 0.25rem 0.75rem rgb(0 0 0 / 8%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.learner-sticky-bar__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.875rem;
+}
+
+.learner-sticky-bar__title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.learner-feedback {
+  border: 1px solid var(--danger, #b91c1c);
+  border-radius: var(--radius-md, 0.5rem);
+  background: var(--danger-surface, #fef2f2);
+  padding: 0.625rem 0.75rem;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.learner-feedback__title {
+  margin: 0 0 0.375rem 0;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+.learner-feedback__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.learner-feedback__item {
+  border: 1px solid var(--danger, #b91c1c);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--danger, #b91c1c);
+  font: inherit;
+  font-size: 0.875rem;
+  padding: 0.25rem 0.625rem;
+  cursor: pointer;
+  text-align: left;
+}
+.learner-feedback__item:hover,
+.learner-feedback__item:focus-visible {
+  background: var(--danger, #b91c1c);
+  color: #fff;
+}
+
+.learner-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.learner-tab {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.learner-tab:hover {
+  background: var(--surface-muted);
+}
+.learner-tab--active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground, #fff);
+  font-weight: 600;
+}
+
+.learner-tab__number {
+  display: inline-block;
+  min-width: 1.5rem;
+  margin-right: 0.375rem;
+  text-align: center;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.learner-tab--active .learner-tab__number {
+  background: rgb(255 255 255 / 22%);
+  color: #fff;
+}
+
+.learner-field--missing {
+  border-color: var(--danger, #b91c1c) !important;
+  box-shadow: 0 0 0 2px rgb(185 28 28 / 15%);
+}
+
+@media (min-width: 48rem) {
+  .learner-sticky-bar__title {
+    font-size: 1.25rem;
+  }
+}
+
 .scheme__btn {
   min-height: 2.5rem;
   padding: 0.5rem 1rem;

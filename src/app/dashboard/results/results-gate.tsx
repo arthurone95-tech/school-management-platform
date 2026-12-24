@@ -44,7 +44,6 @@ export async function ResultsGate({
     typeof value === "string" && value.length > 0 ? value : undefined;
   const initialClassId = first(params.class);
   const initialTermId = first(params.term);
-  const initialLearnerId = first(params.learner);
 
   const [
     canReadAssessments,
@@ -85,7 +84,6 @@ export async function ResultsGate({
       canApplyPromotions={canApplyPromotions}
       initialClassId={initialClassId}
       initialTermId={initialTermId}
-      initialLearnerId={initialLearnerId}
     />
   );
 }
