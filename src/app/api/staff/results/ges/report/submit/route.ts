@@ -1,6 +1,6 @@
 import type { NextResponse } from "next/server";
 
-import { missingSubmitFields } from "@/lib/reports/submit-validation";
+import { missingReportDetailLabels } from "@/lib/reports/submit-validation";
 import { getAssessmentMode } from "@/lib/server/assessment-mode";
 import { getCustomSheet } from "@/lib/server/custom-results";
 import { getGesSheet } from "@/lib/server/ges-results";
@@ -115,18 +115,16 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const missing = missingSubmitFields({
-    isCustom: mode === "custom",
-    earlyYears: sheetResult.sheet.earlyYears,
-    subjects: learnerEntry.subjects,
-    details: {
-      conduct: card?.conduct ?? null,
-      attitude: card?.attitude ?? null,
-      interest: card?.interest ?? null,
-      teacherRemarks: card?.teacher_remarks ?? null,
-      promotionDecision: card?.promotion_decision ?? null,
-      nextTermBegins: card?.next_term_begins ?? null,
-    },
+  // Empty subject scores are allowed: a school may not offer every subject and
+  // the teacher already acknowledged skipped scores in the Scores step. Only
+  // the mandatory Report details are checked here and by submit_report_card.
+  const missing = missingReportDetailLabels({
+    conduct: card?.conduct ?? null,
+    attitude: card?.attitude ?? null,
+    interest: card?.interest ?? null,
+    teacherRemarks: card?.teacher_remarks ?? null,
+    promotionDecision: card?.promotion_decision ?? null,
+    nextTermBegins: card?.next_term_begins ?? null,
   });
 
   if (missing.length > 0) {

@@ -251,9 +251,7 @@ const navLinks = [
 /* ------------------------------- Page ---------------------------------- */
 
 export default function HomePage() {
-  const demoMessage =
-    "Hello, I would like to request a video showing how the School Management Platform works, please.";
-  const whatsappUrl = `https://wa.me/${site.whatsappNumber.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(demoMessage)}`;
+  const whatsappUrl = `${site.whatsappUrl}`;
 
   return (
     <main className="page">

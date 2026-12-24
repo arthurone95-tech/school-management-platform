@@ -1108,11 +1108,18 @@ export function parseAcademicEventCreateInput(body: unknown): ParseResult<{
 // Exam timetable slots
 // ---------------------------------------------------------------------------
 
+export interface ExamSlotSubjectSelection {
+  readonly classId: string;
+  readonly subjectId: string | null;
+  readonly subjectName: string | null;
+}
+
+/** Guard the size of a multi-class slot creation request. */
+export const EXAM_SLOT_MAX_CLASSES = 30;
+
 export function parseExamTimetableSlotCreateInput(body: unknown): ParseResult<{
   termId: string;
-  subjectId: string | null;
-  subjectName: string | null;
-  classId: string;
+  selections: ExamSlotSubjectSelection[];
   examDate: string;
   startTime: string;
   endTime: string;
@@ -1128,29 +1135,61 @@ export function parseExamTimetableSlotCreateInput(body: unknown): ParseResult<{
     return { ok: false, message: "Choose a term." };
   }
 
-  const subjectIdRaw = readString(body, "subjectId");
-  const subjectId =
-    subjectIdRaw === null || !UUID_PATTERN.test(subjectIdRaw.trim())
-      ? null
-      : subjectIdRaw.trim();
-
-  const subjectNameRaw = readString(body, "subjectName");
-  const subjectName =
-    subjectNameRaw === null ||
-    subjectNameRaw.trim().length === 0 ||
-    subjectNameRaw.trim().length > 120
-      ? null
-      : subjectNameRaw.trim();
-
-  // A slot names either a school-defined subject (subjectId) or a GES/NaCCA
-  // subject that has no row in public.subjects (subjectName).
-  if ((subjectId === null) === (subjectName === null)) {
-    return { ok: false, message: "Choose a subject." };
+  function parseSelection(entry: unknown): ParseResult<ExamSlotSubjectSelection> {
+    if (!isRecord(entry)) {
+      return { ok: false, message: "Invalid class selection." };
+    }
+    const classIdRaw = readString(entry, "classId");
+    if (classIdRaw === null || !UUID_PATTERN.test(classIdRaw.trim())) {
+      return { ok: false, message: "Choose a class." };
+    }
+    const subjectIdRaw = readString(entry, "subjectId");
+    const subjectId =
+      subjectIdRaw === null || !UUID_PATTERN.test(subjectIdRaw.trim())
+        ? null
+        : subjectIdRaw.trim();
+    const subjectNameRaw = readString(entry, "subjectName");
+    const subjectName =
+      subjectNameRaw === null ||
+      subjectNameRaw.trim().length === 0 ||
+      subjectNameRaw.trim().length > 120
+        ? null
+        : subjectNameRaw.trim();
+    // A slot names either a school-defined subject (subjectId) or a GES/NaCCA
+    // subject that has no row in public.subjects (subjectName).
+    if ((subjectId === null) === (subjectName === null)) {
+      return { ok: false, message: "Choose a subject for each selected class." };
+    }
+    return {
+      ok: true,
+      value: { classId: classIdRaw.trim(), subjectId, subjectName },
+    };
   }
 
-  const classIdRaw = readString(body, "classId");
-  if (classIdRaw === null || !UUID_PATTERN.test(classIdRaw.trim())) {
-    return { ok: false, message: "Choose a class." };
+  let selections: ExamSlotSubjectSelection[];
+  if (has(body, "selections")) {
+    const raw = body["selections"];
+    if (!Array.isArray(raw) || raw.length === 0 || raw.length > EXAM_SLOT_MAX_CLASSES) {
+      return {
+        ok: false,
+        message: `Choose between 1 and ${EXAM_SLOT_MAX_CLASSES} classes.`,
+      };
+    }
+    selections = [];
+    const seen = new Set<string>();
+    for (const entry of raw) {
+      const parsed = parseSelection(entry);
+      if (!parsed.ok) return parsed;
+      if (seen.has(parsed.value.classId)) {
+        return { ok: false, message: "A class was selected more than once." };
+      }
+      seen.add(parsed.value.classId);
+      selections.push(parsed.value);
+    }
+  } else {
+    const single = parseSelection(body);
+    if (!single.ok) return single;
+    selections = [single.value];
   }
 
   const examDate = readString(body, "examDate");
@@ -1200,9 +1239,7 @@ export function parseExamTimetableSlotCreateInput(body: unknown): ParseResult<{
     ok: true,
     value: {
       termId: termIdRaw.trim(),
-      subjectId,
-      subjectName,
-      classId: classIdRaw.trim(),
+      selections,
       examDate,
       startTime,
       endTime,

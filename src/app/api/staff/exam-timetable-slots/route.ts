@@ -2,7 +2,7 @@ import type { NextResponse } from "next/server";
 
 import { parseExamTimetableSlotCreateInput } from "@/lib/administration/requests";
 import {
-  createExamTimetableSlot,
+  createExamTimetableSlots,
   ensureExamScheduleForTerm,
   listExamTimetableSlots,
 } from "@/lib/server/academics-exams";
@@ -94,13 +94,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const result = await createExamTimetableSlot({
+  const result = await createExamTimetableSlots({
     supabase,
     schoolId: access.schoolId,
     examScheduleId: schedule.schedule.id,
-    subjectId: parsed.value.subjectId,
-    subjectName: parsed.value.subjectName,
-    classId: parsed.value.classId,
+    selections: parsed.value.selections,
     examDate: parsed.value.examDate,
     startTime: parsed.value.startTime,
     endTime: parsed.value.endTime,
@@ -115,5 +113,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  return json({ ok: true, slot: result.slot }, 201);
+  return json(
+    { ok: true, slots: result.slots, slot: result.slots[0] },
+    201,
+  );
 }

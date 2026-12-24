@@ -374,6 +374,35 @@ a {
   border-color: var(--danger);
 }
 
+/* Selects that look like .field__input so dropdown fields match the other
+   inputs (used for the promotion decision in the report details tab). */
+.field__select {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.625rem;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  color: var(--foreground);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+/* Number inputs (attendance overrides, fee arrears, next term fee,
+   total balance) accept typed values; the spinner arrows are removed so
+   the teacher types the amounts themselves. */
+.field__input--number[type="number"]::-webkit-outer-spin-button,
+.field__input--number[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+}
+.field__input--number[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 .field__error {
   font-size: 0.8125rem;
   color: var(--danger);
@@ -588,6 +617,43 @@ a {
 
 .inline-form .field {
   flex: 1 1 16rem;
+}
+
+/* Multi-class checkbox picker for examination timetable slots. */
+.exam-class-picker {
+  flex: 1 1 22rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.exam-class-picker legend {
+  padding: 0 0.25rem;
+}
+
+.exam-class-picker__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.875rem;
+  margin-top: 0.375rem;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.exam-class-picker__option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.exam-class-picker__option input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  cursor: pointer;
 }
 
 /* ---------- Enrolment form grid ---------- */

@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { TextField } from "@/components/ui/form";
+import { Modal } from "@/components/ui/modal";
 import { TerminalReportCard } from "@/components/reports/TerminalReportCard";
 import type { GesRubric } from "@/lib/academics/ges-types";
 import type { ReportCardSignOffSnapshot } from "@/lib/administration/types";
@@ -19,6 +20,7 @@ import {
   type ReportWorkflowInfo,
 } from "@/lib/reports/workflow";
 import {
+  missingReportDetailFields,
   missingSubmitFieldDetails,
   type MissingSubmitField,
 } from "@/lib/reports/submit-validation";
@@ -44,12 +46,11 @@ type TabId = "scores" | "details" | "report";
 
 const TABS: ReadonlyArray<{
   readonly id: TabId;
-  readonly number: string;
   readonly label: string;
 }> = [
-  { id: "scores", number: "1", label: "Scores" },
-  { id: "details", number: "2", label: "Report details" },
-  { id: "report", number: "3", label: "Report card" },
+  { id: "scores", label: "Scores" },
+  { id: "details", label: "Report details" },
+  { id: "report", label: "Report card" },
 ];
 
 const BACK_LABEL = "← Back to class results";
@@ -139,6 +140,8 @@ export function LearnerWorkspace({
     readonly message: string;
     readonly showChecklist: boolean;
   } | null>(null);
+  const [scoreSkipPrompt, setScoreSkipPrompt] =
+    useState<readonly MissingSubmitField[] | null>(null);
 
   const initialisedTerm = useRef(Boolean(initialTermId));
   const initialisedDraftFor = useRef("");
@@ -392,11 +395,24 @@ export function LearnerWorkspace({
     });
   }, [draft, isCustom, learner, reportDetails, rubricDraft, sheet]);
 
-  // Derived rather than stored: the sticky checklist updates live as the
-  // teacher fills each field and disappears once everything is complete.
+  const currentMissingDetails = useCallback(
+    (): MissingSubmitField[] =>
+      missingReportDetailFields({
+        conduct: reportDetails.conduct || null,
+        attitude: reportDetails.attitude || null,
+        interest: reportDetails.interest || null,
+        teacherRemarks: reportDetails.teacherRemarks || null,
+        promotionDecision: reportDetails.promotionDecision || null,
+        nextTermBegins: reportDetails.nextTermBegins || null,
+      }),
+    [reportDetails],
+  );
+
+  // Only Report details appear in the sticky checklist: empty subject scores
+  // are handled separately by the acknowledgement pop-up on the Scores tab.
   const displayedMissing = useMemo(
-    () => (feedback?.showChecklist ? currentMissingFields() : []),
-    [currentMissingFields, feedback],
+    () => (feedback?.showChecklist ? currentMissingDetails() : []),
+    [currentMissingDetails, feedback],
   );
   const feedbackMessage =
     feedback && (!feedback.showChecklist || displayedMissing.length > 0)
@@ -409,10 +425,23 @@ export function LearnerWorkspace({
     setError(null);
   }
 
-  function goToDetails() {
+  function confirmDetails() {
+    setScoreSkipPrompt(null);
     setActiveTab("details");
     setFocusTarget(null);
     setError(null);
+  }
+
+  /** Tab 1 Next: ask before continuing when any subject score is still empty. */
+  function goToDetails() {
+    const missingScores = currentMissingFields().filter(
+      (item) => item.tab === "scores",
+    );
+    if (missingScores.length > 0) {
+      setScoreSkipPrompt(missingScores);
+      return;
+    }
+    confirmDetails();
   }
 
   async function persistScores(announce = false): Promise<boolean> {
@@ -485,7 +514,7 @@ export function LearnerWorkspace({
     return true;
   }
 
-  /** Tab 2 Next and direct jumps to tab 3: nothing missing means done. */
+  /** Tab 2 Next: only Report details are required to reach the Report card. */
   async function goToReport() {
     if (!sheet || !learner) return;
     setError(null);
@@ -494,17 +523,22 @@ export function LearnerWorkspace({
       setFocusTarget(null);
       return;
     }
-    const missing = currentMissingFields();
+    const missing = currentMissingDetails();
     if (missing.length > 0) {
       showFeedback("Complete these before continuing:", true);
       setActiveTab("details");
       setFocusTarget(null);
       return;
     }
-    if (!(await persistScores())) return;
     clearFeedback();
     setActiveTab("report");
     setFocusTarget(null);
+  }
+
+  function optionalNumber(value: string): number | null {
+    if (value.trim() === "") return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
   }
 
   function reportDetailsPayload() {
@@ -517,26 +551,11 @@ export function LearnerWorkspace({
       teacherRemarks: reportDetails.teacherRemarks || null,
       promotionDecision: reportDetails.promotionDecision || null,
       nextTermBegins: reportDetails.nextTermBegins || null,
-      attendancePresentOverride:
-        reportDetails.attendancePresent === ""
-          ? null
-          : Number(reportDetails.attendancePresent),
-      attendanceTotalOverride:
-        reportDetails.attendanceTotal === ""
-          ? null
-          : Number(reportDetails.attendanceTotal),
-      feeArrears:
-        reportDetails.feeArrears === ""
-          ? null
-          : Number(reportDetails.feeArrears),
-      nextTermFee:
-        reportDetails.nextTermFee === ""
-          ? null
-          : Number(reportDetails.nextTermFee),
-      totalBalance:
-        reportDetails.totalBalance === ""
-          ? null
-          : Number(reportDetails.totalBalance),
+      attendancePresentOverride: optionalNumber(reportDetails.attendancePresent),
+      attendanceTotalOverride: optionalNumber(reportDetails.attendanceTotal),
+      feeArrears: optionalNumber(reportDetails.feeArrears),
+      nextTermFee: optionalNumber(reportDetails.nextTermFee),
+      totalBalance: optionalNumber(reportDetails.totalBalance),
     };
   }
 
@@ -556,7 +575,9 @@ export function LearnerWorkspace({
   async function submit() {
     if (!sheet || !learner || reportLocked) return;
     setError(null);
-    const missing = currentMissingFields();
+    // Skipped subject scores were already acknowledged on the Scores tab and
+    // never block submission.
+    const missing = currentMissingDetails();
     if (missing.length > 0) {
       showFeedback("Complete these before submitting:", true);
       return;
@@ -607,7 +628,7 @@ export function LearnerWorkspace({
     : [];
 
   const missingByTab = (tab: TabId) =>
-    displayedMissing.filter((item) => item.tab === tab).length;
+    currentMissingFields().filter((item) => item.tab === tab).length;
 
   return (
     <div className="dashboard-shell stack">
@@ -640,6 +661,43 @@ export function LearnerWorkspace({
             Correct the scores or report details and submit again.
           </Alert>
         ) : null}
+        {scoreSkipPrompt && (
+          <Modal
+            open={true}
+            onClose={() => setScoreSkipPrompt(null)}
+            title="You have not finished the Scores tab"
+            description="These subjects have no score entered. You can continue and fill them later."
+            size="sm"
+          >
+            <div className="stack stack--sm">
+              <ul className="learner-feedback__list" style={{ display: "block" }}>
+                {scoreSkipPrompt.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className="learner-feedback__item"
+                      onClick={() => {
+                        setScoreSkipPrompt(null);
+                        jumpToField(item);
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="cluster" style={{ justifyContent: "space-between" }}>
+                <Button
+                  variant="ghost"
+                  onClick={() => setScoreSkipPrompt(null)}
+                >
+                  Cancel
+                </Button>
+                <Button onClick={confirmDetails}>Continue</Button>
+              </div>
+            </div>
+          </Modal>
+        )}
         {feedbackMessage ? (
           displayedMissing.length > 0 ? (
             <div className="learner-feedback" role="alert">
@@ -709,7 +767,6 @@ export function LearnerWorkspace({
                   setError(null);
                 }}
               >
-                <span className="learner-tab__number">{tab.number}</span>
                 {tab.label}
                 {missingByTab(tab.id) > 0 ? ` (${missingByTab(tab.id)})` : ""}
               </button>
@@ -1039,17 +1096,24 @@ export function LearnerWorkspace({
                         }))
                       }
                     />
-                    <label>
-                      <span>Promotion decision</span>
+                    <div className="field">
+                      <label className="field__label" htmlFor="promotion-decision">
+                        Promotion decision
+                      </label>
                       <select
+                        id="promotion-decision"
                         data-field-id="detail:promotionDecision"
-                        className={
+                        className={[
+                          "field__input",
+                          "field__select",
                           displayedMissing.some(
                             (item) => item.id === "detail:promotionDecision",
                           )
                             ? "learner-field--missing"
-                            : ""
-                        }
+                            : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
                         value={reportDetails.promotionDecision}
                         onChange={(e) =>
                           setReportDetails((p) => ({
@@ -1063,7 +1127,7 @@ export function LearnerWorkspace({
                         <option value="repeat">Repeat</option>
                         <option value="graduate">Graduate</option>
                       </select>
-                    </label>
+                    </div>
                     <TextField
                       label="Next term begins"
                       type="date"
@@ -1086,6 +1150,8 @@ export function LearnerWorkspace({
                     <TextField
                       label="Attendance present (override)"
                       type="number"
+                      inputMode="numeric"
+                      className="field__input--number"
                       value={reportDetails.attendancePresent}
                       onChange={(e) =>
                         setReportDetails((p) => ({
@@ -1097,6 +1163,8 @@ export function LearnerWorkspace({
                     <TextField
                       label="Attendance total (override)"
                       type="number"
+                      inputMode="numeric"
+                      className="field__input--number"
                       value={reportDetails.attendanceTotal}
                       onChange={(e) =>
                         setReportDetails((p) => ({
@@ -1108,6 +1176,8 @@ export function LearnerWorkspace({
                     <TextField
                       label="Fee arrears"
                       type="number"
+                      inputMode="numeric"
+                      className="field__input--number"
                       value={reportDetails.feeArrears}
                       onChange={(e) =>
                         setReportDetails((p) => ({
@@ -1119,6 +1189,8 @@ export function LearnerWorkspace({
                     <TextField
                       label="Next term fee"
                       type="number"
+                      inputMode="numeric"
+                      className="field__input--number"
                       value={reportDetails.nextTermFee}
                       onChange={(e) =>
                         setReportDetails((p) => ({
@@ -1130,6 +1202,8 @@ export function LearnerWorkspace({
                     <TextField
                       label="Total balance"
                       type="number"
+                      inputMode="numeric"
+                      className="field__input--number"
                       value={reportDetails.totalBalance}
                       onChange={(e) =>
                         setReportDetails((p) => ({
@@ -1139,26 +1213,20 @@ export function LearnerWorkspace({
                       }
                     />
                   </fieldset>
-                  <div className="cluster" style={{ justifyContent: "space-between" }}>
-                    <div className="cluster">
-                      <Button
-                        onClick={() => void saveReport()}
-                        loading={reportDetailsSaving}
-                        disabled={reportLocked || reportSubmitting}
-                      >
-                        Save report details
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        onClick={goToDetails}
-                        disabled={reportDetailsSaving || reportSubmitting}
-                      >
-                        Back
-                      </Button>
-                    </div>
+                  <div
+                    className="cluster"
+                    style={{ justifyContent: "space-between" }}
+                  >
+                    <Button
+                      onClick={() => void saveReport()}
+                      loading={reportDetailsSaving}
+                      disabled={reportLocked || reportSubmitting}
+                    >
+                      Save report details
+                    </Button>
                     <Button
                       variant="secondary"
-                      loading={saving}
+                      loading={reportDetailsSaving}
                       disabled={reportDetailsSaving}
                       onClick={() => void goToReport()}
                     >

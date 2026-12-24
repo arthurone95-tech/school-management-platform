@@ -1620,59 +1620,66 @@ function ExaminationsTab({
                   })),
                 ]}
               />
-              <SelectField
-                label="Class"
+              <ExamClassMultiSelect
+                label="Classes"
                 required
-                value={slotClassId}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setSlotClassId(next);
-                  setSlotSubjectValue("");
-                  setSubjects([]);
-                  setSubjectsError(null);
-                  setSubjectsLoading(next !== "");
-                }}
-                options={[
-                  { value: "", label: "Choose a class" },
-                  ...classes.map((c) => ({ value: c.id, label: c.name })),
-                ]}
-                hint="Choose the class first; its subjects load next."
+                classOptions={classes.map((c) => ({
+                  id: c.id,
+                  name: c.name,
+                  gesLevel: null,
+                }))}
+                selectedIds={slotClassIds}
+                onSelect={toggleClass}
+                hint={subjectsError ?? undefined}
               />
-              <SelectField
-                label="Subject"
-                required
-                value={slotSubjectValue}
-                onChange={(e) => setSlotSubjectValue(e.target.value)}
-                disabled={slotClassId === "" || subjectsLoading}
-                options={[
-                  {
-                    value: "",
-                    label:
-                      slotClassId === ""
-                        ? "Choose a class first"
-                        : subjectsLoading
-                          ? "Loading subjects…"
-                          : subjects.length === 0
-                            ? "No subjects available"
-                            : "Choose a subject",
-                  },
-                  ...(slotClassId === ""
-                    ? []
-                    : subjects.map((s) => ({
-                        value: s.id ? `id:${s.id}` : `name:${s.name}`,
-                        label: s.name,
-                      }))),
-                ]}
-                hint={
-                  subjectsError ??
-                  (slotClassId !== "" &&
-                  !subjectsLoading &&
-                  subjects.length === 0
-                    ? "No subjects are available for this class. Set the class's GES level or add subjects in School settings under Assessment and Grading Framework, then reload this page."
-                    : undefined)
-                }
-              />
-              <SelectField
+              {subjectsLoading ? (
+                <p className="field__hint" role="status">
+                  Loading subjects…
+                </p>
+              ) : subjectGroups.length === 0 ? (
+                <p className="field__hint">
+                  Check a class above to choose its subject.
+                </p>
+              ) : subjectGroups.length === 1 ? (
+                subjectSelect(
+                  subjectGroups[0] as ExamSubjectGroup,
+                  "Subject",
+                  subjectsError ?? undefined,
+                )
+              ) : (
+                subjectGroups.map((group) =>
+                  subjectSelect(
+                    group,
+                    `Subject — ${group.names.join(", ")}`,
+                    subjectsError ??
+                      "These classes offer different subjects. Choose the right subject for each group.",
+                  ),
+                )
+              )}
+              {subjectsLoading ? (
+                <p className="field__hint" role="status">
+                  Loading subjects…
+                </p>
+              ) : subjectGroups.length === 0 ? (
+                <p className="field__hint">
+                  Check a class above to choose its subject.
+                </p>
+              ) : subjectGroups.length === 1 ? (
+                subjectSelect(
+                  subjectGroups[0] as ExamSubjectGroup,
+                  "Subject",
+                  subjectsError ?? undefined,
+                )
+              ) : (
+                subjectGroups.map((group) =>
+                  subjectSelect(
+                    group,
+                    `Subject — ${group.names.join(", ")}`,
+                    subjectsError ??
+                      "These classes offer different subjects. Choose the right subject for each group.",
+                  ),
+                )
+              )}              <SelectField
                 label="Supervisor"
                 value={slotSupervisorId}
                 onChange={(e) => setSlotSupervisorId(e.target.value)}

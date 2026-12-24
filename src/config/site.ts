@@ -7,6 +7,8 @@ export const site = {
   tagline: "One platform for the whole school community",
   // WhatsApp number for contact (format: country code + number, e.g. +233244123456)
   whatsappNumber: "+233509970363",
+  // Prefilled WhatsApp video request URL
+  whatsappUrl: "https://wa.me/+233509970363?text=Hello%2C%20I%20would%20like%20to%20request%20a%20video%20showing%20how%20the%20School%20Management%20Platform%20works%2C%20please.",
   // Contact email
   contactEmail: "contact@schoolplatform.edu",
   // Contact phone (format: country code + number)

@@ -1,7 +1,10 @@
 /**
- * Pre-submission checks shared by the teacher's Results workspace and the
- * submit API. The goal is to show the class teacher exactly which column or
- * detail is still empty before a report card is sent to the administrator.
+ * Checks used by the teacher's Results workspace and the submit API.
+ *
+ * Subject scores are advisory: a school may not offer every subject (for
+ * example UCMAS or Physical Education), so the class teacher can acknowledge
+ * and continue past empty scores on the Scores tab. Only Report details are
+ * mandatory before a report card can be submitted to the administrator.
  */
 
 export interface SubmitCheckSubject {
@@ -93,6 +96,24 @@ export function missingSubmitFieldDetails(input: {
   }
 
   return missing;
+}
+
+/** Mandatory Report details fields required to leave tab 2 and to submit. */
+export function missingReportDetailFields(
+  details: SubmitCheckDetails,
+): MissingSubmitField[] {
+  return missingSubmitFieldDetails({
+    isCustom: false,
+    earlyYears: false,
+    subjects: [],
+    details,
+  }).filter((item) => item.tab === "details");
+}
+
+export function missingReportDetailLabels(
+  details: SubmitCheckDetails,
+): string[] {
+  return missingReportDetailFields(details).map((item) => item.label);
 }
 
 export function missingSubmitFields(input: {

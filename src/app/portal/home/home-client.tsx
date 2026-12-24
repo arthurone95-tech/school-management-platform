@@ -47,6 +47,11 @@ interface SlotRow {
   readonly supervisor_name: string | null;
 }
 
+/** Supabase returns `time` as HH:MM:SS; the timetable only needs HH:MM. */
+function shortTime(value: string): string {
+  return value.slice(0, 5);
+}
+
 interface HomeData {
   readonly schoolCode: string | null;
   readonly learner: HomeLearner;
@@ -235,23 +240,23 @@ export function PortalHomeClient() {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Subject</th>
                     <th>Date</th>
                     <th>Time</th>
-                    <th>Supervisor</th>
+                    <th>Subject</th>
                     <th>Room</th>
+                    <th>Supervisor</th>
                   </tr>
                 </thead>
                 <tbody>
                   {slots.map((slot) => (
                     <tr key={slot.id}>
-                      <td>{slot.subject_name}</td>
                       <td>{slot.exam_date}</td>
                       <td>
-                        {slot.start_time} - {slot.end_time}
+                        {shortTime(slot.start_time)} - {shortTime(slot.end_time)}
                       </td>
-                      <td>{slot.supervisor_name ?? "Not assigned"}</td>
+                      <td>{slot.subject_name}</td>
                       <td>{slot.room_name ?? "—"}</td>
+                      <td>{slot.supervisor_name ?? "Not assigned"}</td>
                     </tr>
                   ))}
                 </tbody>

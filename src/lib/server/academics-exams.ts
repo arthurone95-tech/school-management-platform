@@ -4,8 +4,9 @@ import type {
   ExamScheduleSummary,
   ExamTimetableSlotSummary,
 } from "@/lib/administration/types";
-import { getAssessableSubjectsForLevel } from "@/lib/school/subjects";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
+
+import { examSubjectKey, examSubjectOptionsForClasses } from "./exam-subjects";
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -311,16 +312,6 @@ function toExamTimetableSlot(
   };
 }
 
-/** Normalises a subject name for case/spacing-insensitive curriculum checks. */
-function subjectKey(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-}
-
 export async function listExamTimetableSlots(
   supabase: ServerClient,
   schoolId: string,
@@ -328,9 +319,7 @@ export async function listExamTimetableSlots(
 ): Promise<ExamTimetableSlotSummary[] | null> {
   const { data, error } = await supabase
     .from("exam_timetable_slots")
-    .select(
-      "id, exam_schedule_id, subject_id, subject_name, subjects ( name ), class_id, classes ( name ), exam_date, start_time, end_time, room_name, supervisor_id",
-    )
+    .select(SLOT_SELECT_COLUMNS)
     .eq("school_id", schoolId)
     .eq("exam_schedule_id", examScheduleId)
     .order("exam_date", { ascending: true })
@@ -342,63 +331,83 @@ export async function listExamTimetableSlots(
   return (data as unknown as ExamTimetableSlotRow[]).map(toExamTimetableSlot);
 }
 
-export async function createExamTimetableSlot(input: {
+export interface ExamSlotSelectionInput {
+  readonly classId: string;
+  readonly subjectId: string | null;
+  readonly subjectName: string | null;
+}
+
+const SLOT_SELECT_COLUMNS =
+  "id, exam_schedule_id, subject_id, subject_name, subjects ( name ), class_id, classes ( name ), exam_date, start_time, end_time, room_name, supervisor_id";
+
+/**
+ * Creates one slot per selected class in a single insert, so several classes
+ * sitting the same exam in the same period are saved together while remaining
+ * separate class-scoped rows for the student timetable.
+ *
+ * Each subject is validated against the specific class's eligible options on
+ * the server: a Basic 1 class cannot be given Career Technology, and a Creche
+ * class cannot be given Mathematics.
+ */
+export async function createExamTimetableSlots(input: {
   readonly supabase: ServerClient;
   readonly schoolId: string;
   readonly examScheduleId: string;
-  readonly subjectId: string | null;
-  readonly subjectName: string | null;
-  readonly classId: string;
+  readonly selections: readonly ExamSlotSelectionInput[];
   readonly examDate: string;
   readonly startTime: string;
   readonly endTime: string;
   readonly roomName: string | null;
   readonly supervisorId: string | null;
 }): Promise<
-  | { readonly ok: true; readonly slot: ExamTimetableSlotSummary }
-  | {
-      readonly ok: false;
-      readonly reason: FailureReason;
-      readonly message: string;
-    }
+  | { readonly ok: true; readonly slots: ExamTimetableSlotSummary[] }
+  | Failure
 > {
-  let subjectName = input.subjectName;
+  const classCheck = await examSubjectOptionsForClasses(
+    input.supabase,
+    input.schoolId,
+    input.selections.map((selection) => selection.classId),
+  );
+  if (!classCheck.ok) {
+    return classCheck;
+  }
 
-  // A named subject is a GES/NaCCA subject with no row in public.subjects, so
-  // it must match the selected class's official curriculum. This rejects
-  // arbitrary text while still allowing GES-only schools to timetable exams.
-  if (subjectName !== null) {
-    const { data: klass, error: classError } = await input.supabase
-      .from("classes")
-      .select("ges_level")
-      .eq("id", input.classId)
-      .eq("school_id", input.schoolId)
-      .maybeSingle<{ ges_level: string | null }>();
-
-    if (classError) {
-      return {
-        ok: false,
-        reason: "other",
-        message: failureMessage("other", "Exam timetable slot"),
-      };
-    }
-    const curriculum = klass?.ges_level
-      ? getAssessableSubjectsForLevel(klass.ges_level)
-      : [];
-    const official = curriculum.find(
-      (name) => subjectKey(name) === subjectKey(subjectName as string),
+  const optionsByClass = new Map(
+    classCheck.classes.map((klass) => [klass.id, klass.subjects]),
+  );
+  const rows: Record<string, unknown>[] = [];
+  for (const selection of input.selections) {
+    const options = optionsByClass.get(selection.classId) ?? [];
+    const match = options.find((option) =>
+      selection.subjectId !== null
+        ? option.id === selection.subjectId
+        : examSubjectKey(option.name) ===
+          examSubjectKey(selection.subjectName ?? ""),
     );
-    if (!official) {
+    if (!match) {
       return {
         ok: false,
         reason: "invalid",
-        message: "That subject is not part of this class's GES curriculum.",
+        message:
+          "A chosen subject is not offered for one of the selected classes. Pick a subject from each class's own list.",
       };
     }
-    subjectName = official;
+    rows.push({
+      school_id: input.schoolId,
+      exam_schedule_id: input.examScheduleId,
+      subject_id: match.id,
+      subject_name: match.id ? null : match.name,
+      class_id: selection.classId,
+      exam_date: input.examDate,
+      start_time: input.startTime,
+      end_time: input.endTime,
+      room_name: input.roomName,
+      supervisor_id: input.supervisorId,
+    });
   }
 
-  // Check for room/supervisor overlap
+  // Rooms and supervisors cannot be double-booked against existing sittings.
+  // Classes created together in one combined sitting may share a room/supervisor.
   if (input.roomName !== null) {
     const { data: roomConflict } = await input.supabase
       .from("exam_timetable_slots")
@@ -441,22 +450,8 @@ export async function createExamTimetableSlot(input: {
 
   const { data, error } = await input.supabase
     .from("exam_timetable_slots")
-    .insert({
-      school_id: input.schoolId,
-      exam_schedule_id: input.examScheduleId,
-      subject_id: input.subjectId,
-      subject_name: subjectName,
-      class_id: input.classId,
-      exam_date: input.examDate,
-      start_time: input.startTime,
-      end_time: input.endTime,
-      room_name: input.roomName,
-      supervisor_id: input.supervisorId,
-    })
-    .select(
-      "id, exam_schedule_id, subject_id, subject_name, subjects ( name ), class_id, classes ( name ), exam_date, start_time, end_time, room_name, supervisor_id",
-    )
-    .maybeSingle();
+    .insert(rows)
+    .select(SLOT_SELECT_COLUMNS);
 
   if (error || !data) {
     const reason = classify(error);
@@ -468,8 +463,34 @@ export async function createExamTimetableSlot(input: {
   }
   return {
     ok: true,
-    slot: toExamTimetableSlot(data as unknown as ExamTimetableSlotRow),
+    slots: (data as unknown as ExamTimetableSlotRow[]).map(toExamTimetableSlot),
   };
+}
+
+/** Single-class convenience wrapper around {@link createExamTimetableSlots}. */
+export async function createExamTimetableSlot(input: {
+  readonly supabase: ServerClient;
+  readonly schoolId: string;
+  readonly examScheduleId: string;
+  readonly subjectId: string | null;
+  readonly subjectName: string | null;
+  readonly classId: string;
+  readonly examDate: string;
+  readonly startTime: string;
+  readonly endTime: string;
+  readonly roomName: string | null;
+  readonly supervisorId: string | null;
+}): Promise<
+  | { readonly ok: true; readonly slot: ExamTimetableSlotSummary }
+  | Failure
+> {
+  const { classId, subjectId, subjectName, ...rest } = input;
+  const result = await createExamTimetableSlots({
+    ...rest,
+    selections: [{ classId, subjectId, subjectName }],
+  });
+  if (!result.ok) return result;
+  return { ok: true, slot: result.slots[0] as ExamTimetableSlotSummary };
 }
 
 export async function updateExamTimetableSlot(input: {
