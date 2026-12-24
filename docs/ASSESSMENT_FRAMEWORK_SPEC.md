@@ -25,8 +25,8 @@ two mutually exclusive modes:
   1–2, KG 1–2, Basic 1–6, JHS 1–3.
 - Official NaCCA subject groupings per class (`getSubjectsForClass`).
 - Grading: 50% Class Score + 50% Exam Score; 9-point scale A1–F9; proficiency
-  descriptors (High Proficiency 80–100, Proficient 70–79, Approaching Proficient
-  50–69, Emerging 0–49); Creche developmental rubrics.
+  levels (see section 4: Basic 1–6 and Basic 7–9 differ); Creche developmental
+  rubrics.
 - Admins may "View" the read-only GES report card and grading structure but
   cannot modify core GES parameters.
 
@@ -47,10 +47,10 @@ subjects. `isHeading` marks categorized section headers.
 
 ## 4. Proficiency Remarks (exact boundaries)
 
-- 80–100%: High Proficiency
-- 70–79%: Proficient
-- 50–69%: Approaching Proficient
-- 0–49%: Emerging
+- Basic 1–6: 80%+ Highly Proficient (HP); 66–79% Proficient (P); 50–65%
+  Approaching Proficiency (AP); 49% and below Developing (D).
+- Basic 7–9: 80%+ Highly Proficient (HP); 68–79% Proficient (P); 54–67%
+  Approaching Proficiency (AP); 40–53% Developing (D); 39% and below Emerging (E).
 
 ## 5. Rankings
 

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Modal } from "@/components/ui/modal";
 import { TerminalReportCard } from "@/components/reports/TerminalReportCard";
 import type { TermReport } from "@/lib/server/term-report";
 
@@ -178,18 +179,24 @@ export function PortalResultsClient() {
         </CardBody>
       </Card>
 
-      {selectedTermId ? (
-        <div className="modal-backdrop" onClick={() => setSelectedTermId(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            {reportLoading ? (
-              <p className="muted" role="status">Loading report card…</p>
-            ) : report ? (
-              <>
+      <Modal
+        open={Boolean(selectedTermId)}
+        onClose={() => setSelectedTermId(null)}
+        title={report ? `Report card — ${report.learnerName}` : "Report card"}
+        size="lg"
+      >
+        <div className="stack stack--sm">
+          {reportLoading ? (
+            <p className="muted" role="status">Loading report card…</p>
+          ) : report ? (
+            <div className="ges-report-sheet">
                 <TerminalReportCard
                   schoolName={report.schoolName}
                   studentName={report.learnerName}
                   className={report.className}
+                  gesLevel={report.gesLevel}
                   positionInClass={report.positionInClass}
+                  numberOnRoll={report.numberOnRoll}
                   nextTermBegins={report.nextTermBegins}
                   term={report.term}
                   academicYear={report.academicYear}
@@ -215,29 +222,23 @@ export function PortalResultsClient() {
                   earlyYears={report.earlyYears}
                   teacherSignatureUrl={report.teacherSignatureUrl}
                 />
-                <div className="cluster">
-                  <Button size="sm" onClick={() => window.print()}>Print</Button>
-                  <Button size="sm" variant="ghost" onClick={() => setSelectedTermId(null)}>
-                    Close
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <div className="stack stack--sm">
-                <Alert variant="error">
-                  The report card could not be loaded. Close this window and try
-                  again.
-                </Alert>
-                <div className="cluster">
-                  <Button size="sm" variant="ghost" onClick={() => setSelectedTermId(null)}>
-                    Close
-                  </Button>
-                </div>
-              </div>
-            )}
+            </div>
+          ) : (
+            <Alert variant="error">
+              The report card could not be loaded. Close this window and try
+              again.
+            </Alert>
+          )}
+          <div className="cluster">
+            <Button size="sm" variant="secondary" disabled={!report || reportLoading} onClick={() => window.print()}>
+              Print report card
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setSelectedTermId(null)}>
+              Close
+            </Button>
           </div>
         </div>
-      ) : null}
+      </Modal>
     </div>
   );
 }

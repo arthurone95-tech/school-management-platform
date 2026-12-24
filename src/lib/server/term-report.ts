@@ -23,10 +23,12 @@ export interface TermReport {
   readonly schoolName: string;
   readonly learnerName: string;
   readonly className: string;
+  readonly gesLevel: string | null;
   readonly term: string | null;
   readonly academicYear: string | null;
   readonly nextTermBegins: string | null;
   readonly positionInClass: number | null;
+  readonly numberOnRoll: number;
   readonly subjects: readonly TermReportSubject[];
   readonly attendance: number | null;
   readonly totalDays: number | null;
@@ -129,7 +131,7 @@ export async function getTermReport(input: {
 
     if (!classResult.data || !termsResult.data) return null;
 
-    const termRows = termsResult.data as Array<{
+    const termRows = termsResult.data as unknown as Array<{
       id: string;
       name: string;
       starts_on: string;
@@ -169,7 +171,7 @@ export async function getTermReport(input: {
       } | null;
     };
 
-    roster = ((placementResult.data ?? []) as PlacementRow[])
+    roster = ((placementResult.data ?? []) as unknown as PlacementRow[])
       .filter((row) => row.learners && row.learners.status === "active")
       .map((row) => ({
         learner_id: row.learner_id,
@@ -250,10 +252,12 @@ export async function getTermReport(input: {
     schoolName: school?.name ?? "School",
     learnerName: `${learnerRow.first_name} ${learnerRow.last_name}`.trim(),
     className: sheet.className,
+    gesLevel: sheet.gesLevel ?? null,
     term: sheet.termName,
     academicYear: sheet.academicYearName,
     nextTermBegins: reportCard?.next_term_begins ?? sheet.nextTermBegins,
     positionInClass: learner.position,
+    numberOnRoll: sheet.learners.length,
     subjects: learner.subjects.map((subject) => ({
       name: subject.subjectName,
       classScore: subject.classScore,

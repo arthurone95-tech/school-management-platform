@@ -1235,34 +1235,10 @@ body.sidebar-collapsed .sidebar,
   }
 }
 
-.terminal-report-card {
-  width: 100%;
-  padding: 1.5rem;
-  overflow-x: auto;
-  color: #000;
-  background: #fff;
-  border: 1px solid var(--border);
-}
-
+/* Report card styles live in components/reports/report-card.css. */
 @media print {
   body * {
     visibility: hidden;
-  }
-
-  .terminal-report-card,
-  .terminal-report-card * {
-    visibility: visible;
-  }
-
-  .terminal-report-card {
-    position: absolute;
-    inset: 0 auto auto 0;
-    width: 100%;
-    border: none;
-    padding: 10px 15px;
-    color: #000;
-    background: #fff;
-    overflow: visible;
   }
 }
 
@@ -3405,35 +3381,6 @@ body.sidebar-collapsed .sidebar__account-caret {
 
 /* ---------- GES terminal report sheets (shared by Results list & learner workspace) ---------- */
 
-.ges-report-sheet table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-variant-numeric: tabular-nums;
-}
-.ges-report-sheet th,
-.ges-report-sheet td {
-  border: 1px solid currentColor;
-  padding: 0.4rem 0.5rem;
-  vertical-align: middle;
-  overflow-wrap: anywhere;
-}
-.ges-report-sheet th:first-child,
-.ges-report-sheet td:first-child {
-  text-align: left;
-  width: 22%;
-}
-.ges-report-sheet th:not(:first-child):not(:last-child),
-.ges-report-sheet td:not(:first-child):not(:last-child) {
-  text-align: center;
-  width: 11%;
-}
-.ges-report-sheet th:last-child,
-.ges-report-sheet td:last-child {
-  text-align: center;
-  width: 23%;
-  white-space: nowrap;
-}
 .ges-bills-table {
   width: 100%;
   border-collapse: collapse;

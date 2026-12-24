@@ -1,0 +1,156 @@
+/* Terminal report card: one layout for every class, on screen and in print.
+   Change sizes here. --rc-row is the height of a subject row. */
+.terminal-report-card {
+  width: 100%;
+  min-width: 0;
+}
+.rc-page {
+  box-sizing: border-box;
+  width: 210mm;
+  margin: 0 auto;
+  padding: 8mm;
+  background: #fff;
+  border: 1px solid var(--border, #d4d4d4);
+}
+.rc-sheet {
+  --rc-line: 1px solid #000;
+  --rc-row: 6.2mm;
+  display: flow-root;
+  box-sizing: border-box;
+  padding: 0 0.5mm 0.5mm; /* keeps the outer table borders visible */
+  color: #000;
+  background: #fff;
+  font-family: "Times New Roman", Tinos, Times, serif;
+  font-size: 10.5pt;
+  line-height: 1.25;
+}
+
+/* Header: logo, school name, logo */
+.rc-header {
+  display: grid;
+  grid-template-columns: 20mm 1fr 20mm;
+  gap: 3mm;
+  align-items: center;
+  margin-bottom: 2mm;
+  text-align: center;
+}
+.rc-logo { width: 20mm; height: 20mm; }
+.rc-logo img { width: 100%; height: 100%; object-fit: contain; }
+.rc-school {
+  margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 17pt;
+  font-weight: 700;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+.rc-title { margin: 1mm 0 0; font-weight: 700; font-size: 11pt; }
+
+/* "LABEL: ______" lines */
+.rc-row { display: flex; gap: 3mm; margin-top: 1.4mm; }
+.rc-field { display: flex; flex: 1 1 0; align-items: flex-end; gap: 1.5mm; min-width: 0; }
+.rc-field__label { font-weight: 700; white-space: nowrap; }
+.rc-field__value {
+  flex: 1;
+  min-width: 8mm;
+  min-height: 1.25em;
+  padding: 0 1mm;
+  border-bottom: var(--rc-line);
+  overflow-wrap: anywhere;
+}
+
+/* Tables */
+.rc-sheet .rc-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+.rc-sheet .rc-table th,
+.rc-sheet .rc-table td {
+  border: var(--rc-line);
+  padding: 0.6mm 2mm;
+  vertical-align: middle;
+  overflow-wrap: break-word;
+  text-align: center;
+}
+.rc-sheet .rc-table th { font-weight: 700; background: #fff; }
+
+.rc-sheet .rc-subjects { margin: 3mm 0 3.5mm; } /* space under NEXT TERM BEGINS */
+.rc-sheet .rc-subjects td { height: var(--rc-row); }
+.rc-sheet .rc-subjects th:first-child { width: 29%; }
+.rc-sheet .rc-subjects th:nth-child(2),
+.rc-sheet .rc-subjects th:nth-child(3),
+.rc-sheet .rc-subjects th:nth-child(4) { width: 10%; }
+.rc-sheet .rc-subjects th:nth-child(5) { width: 13%; }
+.rc-sheet .rc-subjects th:nth-child(6) { width: 28%; }
+.rc-sheet .rc-subjects td:first-child { text-align: left; text-transform: uppercase; }
+.rc-sheet .rc-subjects--early th:first-child { width: 40%; }
+.rc-sheet .rc-subjects--early th:nth-child(2),
+.rc-sheet .rc-subjects--early th:nth-child(3),
+.rc-sheet .rc-subjects--early th:nth-child(4) { width: 9%; }
+.rc-sheet .rc-subjects--early th:nth-child(5) { width: 33%; }
+.rc-total td { font-weight: 700; }
+.rc-empty { margin: 3mm 0; }
+
+/* Signatures */
+.rc-signatures-title {
+  margin: 3mm 0 0;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: underline;
+}
+.rc-signatures { gap: 14mm; margin-bottom: 3.5mm; } /* space above the two boxes */
+.rc-signatures .rc-field__value { display: flex; height: 11mm; align-items: flex-end; justify-content: center; }
+.rc-signature { max-width: 100%; max-height: 10.5mm; object-fit: contain; }
+.rc-signature--head { filter: grayscale(1) contrast(2); }
+.rc-stamp { font-size: 8.5pt; font-weight: 700; text-align: center; }
+
+/* Remarks key and bills, side by side */
+.rc-boxes { display: grid; grid-template-columns: 49% 51%; align-items: stretch; }
+.rc-boxes .rc-table { height: 100%; }
+.rc-boxes .rc-bills { width: calc(100% + 1px); margin-left: -1px; } /* one shared line */
+.rc-sheet .rc-key th { height: 5mm; }
+.rc-sheet .rc-key td { text-align: left; }
+.rc-key dl { margin: 0; padding: 0 2mm; font-size: 11.5pt; }
+.rc-key dl div { display: flex; gap: 2mm; line-height: 1.6; }
+.rc-key dt { width: 27mm; flex: none; }
+.rc-key dd { margin: 0; }
+.rc-sheet .rc-bills td { text-align: left; }
+.rc-sheet .rc-bills td:last-child { text-align: right; }
+
+/* The printed copy waits off-screen so that it can be measured. */
+.rc-print-root {
+  position: absolute;
+  top: 0;
+  left: -10000px;
+  width: 194mm;
+  visibility: hidden;
+}
+
+@media print {
+  html:has(.rc-print-root),
+  body:has(.rc-print-root) {
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  /* Print the report only: no sidebar, modal or page behind it. */
+  body:has(.rc-print-root) > *:not(.rc-print-root) {
+    display: none !important;
+  }
+  .rc-print-root,
+  .rc-print-root * {
+    visibility: visible !important;
+  }
+  .rc-print-root {
+    position: static;
+    height: 275mm;
+    margin: 0 auto;
+    overflow: hidden;
+    break-inside: avoid;
+  }
+}

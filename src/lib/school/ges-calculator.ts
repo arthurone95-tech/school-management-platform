@@ -16,10 +16,45 @@ export const GES_EXAM_SCORE_MAX = 50;
 export const GES_TOTAL_MAX = 100;
 
 export type Proficiency =
-  | "High Proficiency"
+  | "Highly Proficient"
   | "Proficient"
-  | "Approaching Proficient"
+  | "Approaching Proficiency"
+  | "Developing"
   | "Emerging";
+
+export interface ProficiencyBand {
+  /** Lowest total (out of 100) that earns this level. */
+  readonly min: number;
+  readonly range: string;
+  readonly descriptor: Proficiency;
+  readonly code: "HP" | "P" | "AP" | "D" | "E";
+}
+
+/** Basic 1 to 6: four levels. */
+export const PRIMARY_BANDS: readonly ProficiencyBand[] = [
+  { min: 80, range: "80% +", descriptor: "Highly Proficient", code: "HP" },
+  { min: 66, range: "66–79%", descriptor: "Proficient", code: "P" },
+  { min: 50, range: "50–65%", descriptor: "Approaching Proficiency", code: "AP" },
+  { min: 0, range: "49% and below", descriptor: "Developing", code: "D" },
+];
+
+/** Basic 7 to 9: five levels. */
+export const JHS_BANDS: readonly ProficiencyBand[] = [
+  { min: 80, range: "80% +", descriptor: "Highly Proficient", code: "HP" },
+  { min: 68, range: "68–79%", descriptor: "Proficient", code: "P" },
+  { min: 54, range: "54–67%", descriptor: "Approaching Proficiency", code: "AP" },
+  { min: 40, range: "40–53%", descriptor: "Developing", code: "D" },
+  { min: 0, range: "39% and below", descriptor: "Emerging", code: "E" },
+];
+
+/** The stored level decides; the class name is only a fallback. */
+export function isJuniorHigh(
+  gesLevel: string | null | undefined,
+  className: string,
+): boolean {
+  if (gesLevel) return /^jhs[1-3]$/.test(gesLevel);
+  return /jhs|junior high|(basic|\bb\.?)\s*[789](?!\d)/i.test(className);
+}
 
 /** Qualitative rating used by Crèche, Nursery and Kindergarten. */
 export type GesRubric = "VG" | "G" | "NH";
@@ -85,11 +120,13 @@ export function gesGradeForPercentage(percentage: number): GesGrade {
 }
 
 /** The GES proficiency descriptor for a percentage (or 100-point total). */
-export function proficiencyForPercentage(percentage: number): Proficiency {
-  if (percentage >= 80) return "High Proficiency";
-  if (percentage >= 70) return "Proficient";
-  if (percentage >= 50) return "Approaching Proficient";
-  return "Emerging";
+export function proficiencyForPercentage(
+  percentage: number,
+  juniorHigh = false,
+): Proficiency {
+  const bands = juniorHigh ? JHS_BANDS : PRIMARY_BANDS;
+  const band = bands.find((entry) => percentage >= entry.min);
+  return (band ?? bands[bands.length - 1]).descriptor;
 }
 
 /**
@@ -167,6 +204,7 @@ export function calculateGesTotal(
 export function calculateGesResult(
   classScore: number | null | undefined,
   examScore: number | null | undefined,
+  juniorHigh = false,
 ): GesCalculatedScore {
   const total = calculateGesTotal(classScore, examScore);
   return {
@@ -174,7 +212,7 @@ export function calculateGesResult(
     examScore: typeof examScore === "number" ? roundScore(examScore) : null,
     totalScore: total,
     grade: total === null ? null : gesGradeForPercentage(total),
-    proficiency: total === null ? null : proficiencyForPercentage(total),
+    proficiency: total === null ? null : proficiencyForPercentage(total, juniorHigh),
   };
 }
 

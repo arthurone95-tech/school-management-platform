@@ -1293,7 +1293,9 @@ export function LearnerWorkspace({
                       schoolName={schoolName ?? "School"}
                       studentName={learner.fullName}
                       className={sheet.className}
+                      gesLevel={sheet.gesLevel}
                       positionInClass={learner.position}
+                      numberOnRoll={sheet.learners.length}
                       nextTermBegins={
                         reportDetails.nextTermBegins || sheet.nextTermBegins
                       }

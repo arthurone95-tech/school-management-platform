@@ -305,7 +305,7 @@ export function AccountClient({
 
       {!editing ? (
         <div className="profile-grid" style={{ alignItems: "stretch" }}>
-          <Card style={{ height: "100%" }}>
+          <Card>
             <CardHeader title="Class and subject assignments" />
             <CardBody>
               {member.assignments.length === 0 ? (
@@ -384,7 +384,7 @@ export function AccountClient({
             </Card>
           </div>
 
-          <Card style={{ height: "100%" }}>
+          <Card>
             <CardHeader title="Account" />
             <CardBody>
               <dl className="profile-fields">

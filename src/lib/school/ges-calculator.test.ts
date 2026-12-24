@@ -29,7 +29,7 @@ describe("ges-calculator", () => {
     expect(calculateGesResult(40, 45)).toMatchObject({
       totalScore: 85,
       grade: "A1",
-      proficiency: "High Proficiency",
+      proficiency: "Highly Proficient",
     });
   });
 
@@ -44,10 +44,14 @@ describe("ges-calculator", () => {
   });
 
   it("maps proficiency boundaries", () => {
-    expect(proficiencyForPercentage(80)).toBe("High Proficiency");
-    expect(proficiencyForPercentage(70)).toBe("Proficient");
-    expect(proficiencyForPercentage(50)).toBe("Approaching Proficient");
-    expect(proficiencyForPercentage(49)).toBe("Emerging");
+    expect(proficiencyForPercentage(80)).toBe("Highly Proficient");
+    expect(proficiencyForPercentage(66)).toBe("Proficient");
+    expect(proficiencyForPercentage(65)).toBe("Approaching Proficiency");
+    expect(proficiencyForPercentage(49)).toBe("Developing");
+    expect(proficiencyForPercentage(68, true)).toBe("Proficient");
+    expect(proficiencyForPercentage(67, true)).toBe("Approaching Proficiency");
+    expect(proficiencyForPercentage(53, true)).toBe("Developing");
+    expect(proficiencyForPercentage(39, true)).toBe("Emerging");
   });
 
   it("maps the nine-point grade scale", () => {

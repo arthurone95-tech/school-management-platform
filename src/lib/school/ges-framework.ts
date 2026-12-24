@@ -9,6 +9,8 @@
 
 import { getSubjectsForClass, isHeading } from "./subjects";
 
+import { JHS_BANDS, PRIMARY_BANDS } from "./ges-calculator";
+
 export interface GesGradeRow {
   readonly grade: string;
   readonly range: string;
@@ -67,10 +69,14 @@ export const GES_GRADE_SCALE: readonly GesGradeRow[] = [
 
 /** Proficiency descriptors used for terminal remarks. */
 export const GES_PROFICIENCY: readonly GesProficiencyRow[] = [
-  { range: "80–100%", descriptor: "High Proficiency" },
-  { range: "70–79%", descriptor: "Proficient" },
-  { range: "50–69%", descriptor: "Approaching Proficient" },
-  { range: "0–49%", descriptor: "Emerging" },
+  ...PRIMARY_BANDS.map((band) => ({
+    range: `Basic 1–6: ${band.range}`,
+    descriptor: `${band.descriptor} (${band.code})`,
+  })),
+  ...JHS_BANDS.map((band) => ({
+    range: `Basic 7–9: ${band.range}`,
+    descriptor: `${band.descriptor} (${band.code})`,
+  })),
 ];
 
 function subjectNames(className: string): string[] {
@@ -190,7 +196,7 @@ export const GES_REFERENCE_SECTIONS: readonly GesReferenceSection[] = [
     id: "proficiency",
     title: "9. Proficiency remarks",
     summary:
-      "The terminal report card describes each subject with one of four proficiency bands.",
+      "The terminal report card describes each subject with a proficiency level: four for Basic 1 to 6, five for Basic 7 to 9.",
     points: [
       "Proficiency is derived from the subject total out of 100.",
       "The bands are fixed for the GES preset.",

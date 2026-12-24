@@ -10,6 +10,7 @@ import type {
 } from "@/lib/academics/ges-types";
 import {
   calculateGesResult,
+  isJuniorHigh,
   rankScores,
   validateGesScores,
 } from "@/lib/school/ges-calculator";
@@ -425,6 +426,7 @@ export async function getGesSheet(input: {
       const calculated = calculateGesResult(
         result?.classScore ?? null,
         result?.examScore ?? null,
+        isJuniorHigh(klass.gesLevel, klass.name),
       );
       return {
         subjectName: name,
@@ -470,6 +472,8 @@ export async function getGesSheet(input: {
     };
   });
 
+  // Rank each subject across the class, then rank the aggregate totals. The
+  // helper omits unmarked entries, which is why a null position is possible.
   const subjectRanks = subjectNames.map((name) =>
     rankScores(
       learners.map((learner) => ({
@@ -511,6 +515,8 @@ export async function getGesSheet(input: {
     },
   };
 }
+
+
 
 /**
  * Saves one learner's GES subject scores.

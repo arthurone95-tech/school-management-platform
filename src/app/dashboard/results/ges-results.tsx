@@ -611,7 +611,9 @@ export function GesResults({
                     schoolName={reviewReport.schoolName}
                     studentName={reviewReport.learnerName}
                     className={reviewReport.className}
+                    gesLevel={reviewReport.gesLevel}
                     positionInClass={reviewReport.positionInClass}
+                    numberOnRoll={reviewReport.numberOnRoll}
                     nextTermBegins={reviewReport.nextTermBegins}
                     term={reviewReport.term}
                     academicYear={reviewReport.academicYear}
