@@ -223,7 +223,17 @@ export function PortalResultsClient() {
                 </div>
               </>
             ) : (
-              <p className="muted" role="status">Loading report card…</p>
+              <div className="stack stack--sm">
+                <Alert variant="error">
+                  The report card could not be loaded. Close this window and try
+                  again.
+                </Alert>
+                <div className="cluster">
+                  <Button size="sm" variant="ghost" onClick={() => setSelectedTermId(null)}>
+                    Close
+                  </Button>
+                </div>
+              </div>
             )}
           </div>
         </div>

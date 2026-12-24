@@ -54,11 +54,15 @@ export async function POST(request: Request): Promise<NextResponse> {
     return json({ ok: false, error: "That report is not available." }, 404);
   }
 
+  // Trusted path: getTermReport reads the class and roster directly because the
+  // admin client has no auth.uid() to satisfy accessible_classes and
+  // class_roster. Authorization was already verified above by portal_my_report.
   const report = await getTermReport({
     supabase: admin as unknown as Parameters<typeof getTermReport>[0]["supabase"],
     schoolId: learner.school_id,
     learnerId: learner.id,
     termId,
+    trusted: true,
   });
 
   if (!report) {

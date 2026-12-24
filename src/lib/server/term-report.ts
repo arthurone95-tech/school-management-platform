@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getGesSheet } from "./ges-results";
+import { getGesSheet, type GesOptions, type RosterRow } from "./ges-results";
 import {
   REPORT_SIGNATURE_TTL_SECONDS,
   signedAssetUrl,
@@ -46,14 +46,26 @@ export interface TermReport {
   readonly earlyYears: boolean;
 }
 
+/**
+ * Builds the report card data for one learner and term.
+ *
+ * `trusted: true` is for callers that already authorized the read through a
+ * separate check (the portal route uses `portal_my_report` first) and that run
+ * with a service-role client where `auth.uid()` is null. In that mode the
+ * options and roster are fetched directly instead of through the gated
+ * `accessible_classes` and `class_roster` functions, which would otherwise
+ * return nothing. The staff routes keep the default path where auth is live.
+ */
 export async function getTermReport(input: {
   readonly supabase: ServerClient;
   readonly schoolId: string;
   readonly learnerId: string;
   readonly termId: string;
   readonly today?: string;
+  readonly trusted?: boolean;
 }): Promise<TermReport | null> {
   const today = input.today ?? new Date().toISOString().slice(0, 10);
+  const trusted = input.trusted ?? false;
 
   const { data: school } = await input.supabase
     .from("schools")
@@ -79,14 +91,102 @@ export async function getTermReport(input: {
   ]);
 
   if (!learnerRow || !placementRow?.class_id) return null;
+  const classId = placementRow.class_id;
+
+  let options: GesOptions | undefined;
+  let roster: RosterRow[] | undefined;
+
+  if (trusted) {
+    // Fetch the class, the school's terms and the class roster directly. The
+    // admin client bypasses RLS, so this works even though auth.uid() is null.
+    const [classResult, termsResult, placementResult] = await Promise.all([
+      input.supabase
+        .from("classes")
+        .select("id, name, is_active, ges_level")
+        .eq("id", classId)
+        .eq("school_id", input.schoolId)
+        .maybeSingle<{
+          id: string;
+          name: string;
+          is_active: boolean;
+          ges_level: string | null;
+        }>(),
+      input.supabase
+        .from("terms")
+        .select(
+          "id, name, starts_on, ends_on, academic_year_id, is_current, academic_years ( name, is_current )",
+        )
+        .eq("school_id", input.schoolId),
+      input.supabase
+        .from("learner_class_placements")
+        .select(
+          "learner_id, learners ( registration_number, first_name, last_name, status )",
+        )
+        .eq("school_id", input.schoolId)
+        .eq("class_id", classId)
+        .is("ended_at", null),
+    ]);
+
+    if (!classResult.data || !termsResult.data) return null;
+
+    const termRows = termsResult.data as Array<{
+      id: string;
+      name: string;
+      starts_on: string;
+      ends_on: string;
+      academic_year_id: string;
+      is_current: boolean;
+      academic_years: { name: string; is_current: boolean } | null;
+    }>;
+
+    options = {
+      classes: [
+        {
+          id: classResult.data.id,
+          name: classResult.data.name,
+          isActive: classResult.data.is_active,
+          gesLevel: classResult.data.ges_level,
+        },
+      ],
+      terms: termRows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        startsOn: row.starts_on,
+        endsOn: row.ends_on,
+        academicYearId: row.academic_year_id,
+        academicYearName: row.academic_years?.name ?? "",
+        isCurrent: row.academic_years?.is_current ?? false,
+      })),
+    };
+
+    type PlacementRow = {
+      learner_id: string;
+      learners: {
+        registration_number: string;
+        first_name: string;
+        last_name: string;
+        status: string;
+      } | null;
+    };
+
+    roster = ((placementResult.data ?? []) as PlacementRow[])
+      .filter((row) => row.learners && row.learners.status === "active")
+      .map((row) => ({
+        learner_id: row.learner_id,
+        registration_number: row.learners!.registration_number,
+        full_name: `${row.learners!.first_name} ${row.learners!.last_name}`.trim(),
+      }));
+  }
 
   const result = await getGesSheet({
     supabase: input.supabase,
     schoolId: input.schoolId,
-    classId: placementRow.class_id,
+    classId,
     termId: input.termId,
     mayRecord: false,
     today,
+    options,
+    roster,
   });
 
   if (!result || !result.ok) return null;

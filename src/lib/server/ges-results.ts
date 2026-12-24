@@ -61,7 +61,7 @@ interface AssessmentRow {
     | null;
 }
 
-interface RosterRow {
+export interface RosterRow {
   readonly learner_id: string;
   readonly registration_number: string;
   readonly full_name: string;
@@ -182,6 +182,11 @@ function getSubject(
  * and the class position is a competition rank by the learner's aggregate total.
  * A learner with no mark in a subject (or no marks at all) has no position rather
  * than being placed last.
+ *
+ * Optional `options` and `roster` let a trusted caller (the portal route, which
+ * uses the admin client and has no auth.uid()) provide the lists directly so the
+ * auth-checking `accessible_classes` and `class_roster` functions are skipped.
+ * The staff routes keep the default path.
  */
 export async function getGesSheet(input: {
   readonly supabase: ServerClient;
@@ -191,6 +196,7 @@ export async function getGesSheet(input: {
   readonly mayRecord: boolean;
   readonly today: string;
   readonly options?: GesOptions;
+  readonly roster?: RosterRow[];
 }): Promise<{ readonly ok: true; readonly sheet: GesSheet } | WriteFailure> {
   const { supabase, schoolId, classId } = input;
   const options = input.options ?? (await getGesOptions(supabase, schoolId));
@@ -225,18 +231,23 @@ export async function getGesSheet(input: {
     };
   }
 
-  const { data: rosterData, error: rosterError } = await supabase.rpc(
-    "class_roster",
-    { target_school_id: schoolId, target_class_id: classId },
-  );
-  if (rosterError || !rosterData) {
-    return {
-      ok: false,
-      reason: "other",
-      message: "The GES score sheet could not be loaded.",
-    };
+  let roster: RosterRow[];
+  if (input.roster) {
+    roster = input.roster;
+  } else {
+    const { data: rosterData, error: rosterError } = await supabase.rpc(
+      "class_roster",
+      { target_school_id: schoolId, target_class_id: classId },
+    );
+    if (rosterError || !rosterData) {
+      return {
+        ok: false,
+        reason: "other",
+        message: "The GES score sheet could not be loaded.",
+      };
+    }
+    roster = rosterData as RosterRow[];
   }
-  const roster = rosterData as RosterRow[];
 
   const { data: cardData } = await supabase
     .from("report_cards")
@@ -459,8 +470,6 @@ export async function getGesSheet(input: {
     };
   });
 
-  // Rank each subject across the class, then rank the aggregate totals. The
-  // helper omits unmarked entries, which is why a null position is possible.
   const subjectRanks = subjectNames.map((name) =>
     rankScores(
       learners.map((learner) => ({
@@ -502,8 +511,6 @@ export async function getGesSheet(input: {
     },
   };
 }
-
-
 
 /**
  * Saves one learner's GES subject scores.
