@@ -56,20 +56,34 @@ export async function getTermReport(input: {
     .eq("id", input.schoolId)
     .maybeSingle<{ name: string }>();
 
-  // Resolve the learner's class first.
-  const { data: learnerRow } = await input.supabase
-    .from("learners")
-    .select("id, first_name, last_name, class_id")
-    .eq("id", input.learnerId)
-    .eq("school_id", input.schoolId)
-    .maybeSingle<{ id: string; first_name: string; last_name: string; class_id: string | null }>();
+  // Resolve the learner's name and current class. The class is not a column on
+  // `learners`; it lives in `learner_class_placements` as the open placement
+  // (ended_at is null). The previous code selected `learners.class_id`, which
+  // does not exist, so the query failed and the function returned null. That
+  // surfaced in the administrator review modal as
+  // "The report card could not be loaded."
+  const [{ data: learnerRow }, { data: placementRow }] = await Promise.all([
+    input.supabase
+      .from("learners")
+      .select("id, first_name, last_name")
+      .eq("id", input.learnerId)
+      .eq("school_id", input.schoolId)
+      .maybeSingle<{ id: string; first_name: string; last_name: string }>(),
+    input.supabase
+      .from("learner_class_placements")
+      .select("class_id")
+      .eq("school_id", input.schoolId)
+      .eq("learner_id", input.learnerId)
+      .is("ended_at", null)
+      .maybeSingle<{ class_id: string }>(),
+  ]);
 
-  if (!learnerRow || !learnerRow.class_id) return null;
+  if (!learnerRow || !placementRow?.class_id) return null;
 
   const result = await getGesSheet({
     supabase: input.supabase,
     schoolId: input.schoolId,
-    classId: learnerRow.class_id,
+    classId: placementRow.class_id,
     termId: input.termId,
     mayRecord: false,
     today,

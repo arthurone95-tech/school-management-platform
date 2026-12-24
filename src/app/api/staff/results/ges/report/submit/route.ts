@@ -42,14 +42,16 @@ export async function POST(request: Request): Promise<NextResponse> {
   const cleanLearnerId = learnerId.trim();
   const cleanTermId = termId.trim();
 
-  const [{ data: placement }, { data: card }] = await Promise.all([
-    supabase
-      .from("learner_class_placements")
-      .select("class_id")
-      .eq("school_id", access.schoolId)
-      .eq("learner_id", cleanLearnerId)
-      .is("ended_at", null)
-      .maybeSingle<{ class_id: string }>(),
+  // Read the learner's active class through a narrowly-gated database function.
+  // The teacher cannot read learner_class_placements directly (RLS requires
+  // learner.read, which teachers deliberately do not hold), so a direct select
+  // returned no row and produced a false "not currently in a class" error. The
+  // function checks result.record and class-teacher assignment internally.
+  const [placementResult, cardResult] = await Promise.all([
+    supabase.rpc("current_class_for_report", {
+      target_school_id: access.schoolId,
+      target_learner_id: cleanLearnerId,
+    }),
     supabase
       .from("report_cards")
       .select(
@@ -68,12 +70,27 @@ export async function POST(request: Request): Promise<NextResponse> {
       }>(),
   ]);
 
-  if (!placement?.class_id) {
+  if (placementResult.error) {
+    return json(
+      { ok: false, error: "The learner's class could not be read." },
+      500,
+    );
+  }
+
+  const classId =
+    typeof placementResult.data === "string" &&
+    placementResult.data.trim().length > 0
+      ? placementResult.data
+      : null;
+
+  if (!classId) {
     return json(
       { ok: false, error: "That learner is not currently in a class." },
       400,
     );
   }
+
+  const card = cardResult.data;
 
   const mode = await getAssessmentMode(supabase, access.schoolId);
   if (mode === null) {
@@ -88,14 +105,14 @@ export async function POST(request: Request): Promise<NextResponse> {
       ? await getCustomSheet({
           supabase,
           schoolId: access.schoolId,
-          classId: placement.class_id,
+          classId,
           termId: cleanTermId,
           mayRecord: false,
         })
       : await getGesSheet({
           supabase,
           schoolId: access.schoolId,
-          classId: placement.class_id,
+          classId,
           termId: cleanTermId,
           mayRecord: false,
           today: utcToday(),
