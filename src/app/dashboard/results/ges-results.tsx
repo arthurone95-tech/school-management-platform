@@ -29,6 +29,14 @@ import {
 import type { GesRubric } from "@/lib/academics/ges-types";
 import type { ReportCardSignOffSnapshot } from "@/lib/administration/types";
 import { readSignOffSnapshot } from "@/lib/reports/sign-off";
+import {
+  EMPTY_REPORT_WORKFLOW,
+  reportStatusBadgeClass,
+  reportStatusLabel,
+  submissionCountLabel,
+  type ReportWorkflowInfo,
+} from "@/lib/reports/workflow";
+import { missingSubmitFields } from "@/lib/reports/submit-validation";
 import { PromotionPreviewModal } from "./promotion-preview-modal";
 
 const NETWORK_MESSAGE =
@@ -190,12 +198,96 @@ async function saveReportDetails(body: unknown): Promise<{ ok: true } | ApiFailu
   return { ok: true };
 }
 
+type SubmitResult =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly error: string;
+      readonly missingFields?: readonly string[];
+    };
+
+async function submitReportCard(body: unknown): Promise<SubmitResult> {
+  let response: Response;
+  try {
+    response = await fetch("/api/staff/results/ges/report/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return { ok: false, error: NETWORK_MESSAGE };
+  }
+  const payload = (await response.json().catch(() => ({}))) as {
+    readonly ok?: boolean;
+    readonly error?: string;
+    readonly missingFields?: readonly string[];
+  };
+  if (!response.ok || payload.ok !== true) {
+    return {
+      ok: false,
+      error:
+        typeof payload.error === "string"
+          ? payload.error
+          : "The report card could not be submitted.",
+      ...(Array.isArray(payload.missingFields)
+        ? { missingFields: payload.missingFields }
+        : {}),
+    };
+  }
+  return { ok: true };
+}
+
+interface ReviewPayload {
+  readonly ok: true;
+  readonly status: "approved" | "declined";
+}
+
+async function reviewReportCard(body: unknown): Promise<ReviewPayload | ApiFailure> {
+  let response: Response;
+  try {
+    response = await fetch("/api/staff/reports/review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return { ok: false, error: NETWORK_MESSAGE };
+  }
+  const payload = (await response.json().catch(() => ({}))) as {
+    readonly ok?: boolean;
+    readonly error?: string;
+    readonly status?: "approved" | "declined";
+  };
+  if (!response.ok || payload.ok !== true) {
+    return {
+      ok: false,
+      error:
+        typeof payload.error === "string"
+          ? payload.error
+          : "The report card could not be reviewed.",
+    };
+  }
+  return { ok: true, status: payload.status ?? "approved" };
+}
+
+interface ReviewEntry {
+  readonly learnerId: string;
+  readonly fullName: string;
+  readonly registrationNumber: string;
+  readonly status: ReportWorkflowInfo["status"];
+  readonly statusLabel: string;
+  readonly submissionCount: number;
+  readonly submissionLabel: string | null;
+  readonly declinedReason: string | null;
+  readonly submittedAt: string | null;
+  readonly confirmedAt: string | null;
+}
+
 export function GesResults({
   assessmentMode,
   schoolName,
   canReadAssessments,
   canReadReport = false,
-  canExportReport = false,
   canApplyPromotions = false,
   initialClassId,
   initialTermId,
@@ -205,7 +297,6 @@ export function GesResults({
   readonly schoolName: string | null;
   readonly canReadAssessments: boolean;
   readonly canReadReport?: boolean;
-  readonly canExportReport?: boolean;
   readonly canApplyPromotions?: boolean;
   /** Deep link from the dashboard's assessment card. */
   readonly initialClassId?: string;
@@ -213,6 +304,7 @@ export function GesResults({
   readonly initialLearnerId?: string;
 }) {
   const isCustom = assessmentMode === "custom";
+  const isReviewer = canReadReport;
   const [classes, setClasses] = useState<readonly GesClassOption[]>([]);
   const [terms, setTerms] = useState<readonly GesTermOption[]>([]);
   const [classId, setClassId] = useState(initialClassId ?? "");
@@ -244,87 +336,117 @@ export function GesResults({
     nextTermFee: "",
     totalBalance: "",
   });
+  const [reportWorkflow, setReportWorkflow] =
+    useState<ReportWorkflowInfo>(EMPTY_REPORT_WORKFLOW);
   const [reportDetailsSaving, setReportDetailsSaving] = useState(false);
   const [reportDetailsError, setReportDetailsError] = useState<string | null>(null);
   const [reportDetailsNotice, setReportDetailsNotice] = useState<string | null>(null);
-  const [reportCards, setReportCards] = useState<Array<Record<string, unknown>>>([]);
-  const [rcLoading, setRcLoading] = useState(false);
+  const [submitMissing, setSubmitMissing] = useState<readonly string[]>([]);
+  const [reportSubmitting, setReportSubmitting] = useState(false);
   const [promotionOpen, setPromotionOpen] = useState(false);
-  const [rcClassId, setRcClassId] = useState("");
-  const [rcTermId, setRcTermId] = useState("");
-  const [rcStatus, setRcStatus] = useState("");
-  const [rcSearch, setRcSearch] = useState("");
-  const [rcViewLearnerId, setRcViewLearnerId] = useState("");
-  const [rcViewTermId, setRcViewTermId] = useState("");
-  const [rcReport, setRcReport] = useState<TermReport | null>(null);
+
+  const [reviewEntries, setReviewEntries] = useState<readonly ReviewEntry[]>([]);
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewLearnerId, setReviewLearnerId] = useState("");
+  const [reviewReport, setReviewReport] = useState<TermReport | null>(null);
+  const [reviewSignOff, setReviewSignOff] =
+    useState<ReportCardSignOffSnapshot | null>(null);
+  const [reviewLoadingReport, setReviewLoadingReport] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewNotice, setReviewNotice] = useState<string | null>(null);
+  const [declining, setDeclining] = useState(false);
+  const [declineReason, setDeclineReason] = useState("");
+  const [reviewing, setReviewing] = useState(false);
+
   const [draft, setDraft] = useState<ScoreDraft>({});
   const [rubricDraft, setRubricDraft] = useState<Record<string, GesRubric | null>>({});
   const [draftError, setDraftError] = useState<string | null>(null);
 
   const initialisedTerm = useRef(Boolean(initialTermId));
 
-  const loadReportCards = useCallback(async () => {
-    if (!canReadReport) return;
-    setRcLoading(true);
+  const loadReviewReport = useCallback(async (learnerId: string, reviewTermId: string) => {
+    if (!isReviewer || !learnerId || !reviewTermId) return;
+    setReviewLoadingReport(true);
+    setReviewError(null);
+    setReviewNotice(null);
+    setReviewReport(null);
+    setReviewSignOff(null);
+    setDeclining(false);
+    setDeclineReason("");
     try {
-      const params = new URLSearchParams();
-      if (rcClassId) params.set("classId", rcClassId);
-      if (rcTermId) params.set("termId", rcTermId);
-      if (rcStatus) params.set("status", rcStatus);
-      if (rcSearch) params.set("search", rcSearch);
-      const response = await fetch(`/api/staff/reports/cards?${params.toString()}`, {
-        headers: { Accept: "application/json" },
-      });
-      const payload = (await response.json().catch(() => ({}))) as {
-        ok?: boolean;
-        reportCards?: Array<Record<string, unknown>>;
-      };
-      if (response.ok && payload.ok && payload.reportCards) {
-        setReportCards(payload.reportCards);
-      } else {
-        setReportCards([]);
-      }
-    } catch {
-      setReportCards([]);
-    } finally {
-      setRcLoading(false);
-    }
-  }, [canReadReport, rcClassId, rcTermId, rcStatus, rcSearch]);
-
-  useEffect(() => {
-    if (!canReadReport) return;
-    void (async () => {
-      await loadReportCards();
-    })();
-  }, [canReadReport, loadReportCards]);
-
-  useEffect(() => {
-    if (!rcViewLearnerId || !rcViewTermId) {
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      try {
-        const response = await fetch("/api/staff/reports/card", {
+      const [cardResponse, signOffResponse] = await Promise.all([
+        fetch("/api/staff/reports/card", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ learnerId: rcViewLearnerId, termId: rcViewTermId }),
-        });
-        const payload = (await response.json().catch(() => ({}))) as {
-          ok?: boolean;
-          report?: TermReport;
-        };
-        if (!cancelled && response.ok && payload.ok && payload.report) {
-          setRcReport(payload.report);
-        }
-      } catch {
-        // ignore
+          body: JSON.stringify({ learnerId, termId: reviewTermId }),
+        }),
+        fetch("/api/staff/reports/confirm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ learnerId, termId: reviewTermId }),
+        }),
+      ]);
+      const [cardPayload, signOffPayload] = await Promise.all([
+        cardResponse.json().catch(() => ({})),
+        signOffResponse.json().catch(() => ({})),
+      ]);
+      if (cardResponse.ok && cardPayload.ok === true && cardPayload.report) {
+        setReviewReport(cardPayload.report as TermReport);
+      } else {
+        setReviewError("The report card could not be loaded.");
       }
+      if (signOffResponse.ok && signOffPayload.ok === true) {
+        setReviewSignOff(readSignOffSnapshot(signOffPayload.reportCard));
+      }
+    } catch {
+      setReviewError(NETWORK_MESSAGE);
+    } finally {
+      setReviewLoadingReport(false);
+    }
+  }, [isReviewer]);
+
+  useEffect(() => {
+    if (!reviewLearnerId || !termId) return;
+    void (async () => {
+      await loadReviewReport(reviewLearnerId, termId);
     })();
-    return () => {
-      cancelled = true;
-    };
-  }, [rcViewLearnerId, rcViewTermId]);
+  }, [reviewLearnerId, termId, loadReviewReport]);
+
+  const loadReviewQueue = useCallback(async () => {
+    if (!isReviewer || !classId || !termId) {
+      setReviewEntries([]);
+      return;
+    }
+    setReviewLoading(true);
+    try {
+      const params = new URLSearchParams({ classId, termId });
+      if (search.trim()) params.set("search", search.trim());
+      const response = await fetch(
+        `/api/staff/reports/review?${params.toString()}`,
+        { headers: { Accept: "application/json" } },
+      );
+      const payload = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        entries?: readonly ReviewEntry[];
+      };
+      setReviewEntries(
+        response.ok && payload.ok === true && Array.isArray(payload.entries)
+          ? payload.entries
+          : [],
+      );
+    } catch {
+      setReviewEntries([]);
+    } finally {
+      setReviewLoading(false);
+    }
+  }, [classId, isReviewer, search, termId]);
+
+  useEffect(() => {
+    if (!isReviewer) return;
+    void (async () => {
+      await loadReviewQueue();
+    })();
+  }, [isReviewer, loadReviewQueue]);
 
   const load = useCallback(async () => {
     if (!canReadAssessments) {
@@ -379,7 +501,7 @@ export function GesResults({
         const response = await fetch("/api/staff/reports/confirm", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ learnerId: reportLearnerId }),
+          body: JSON.stringify({ learnerId: reportLearnerId, termId }),
         });
         const payload = (await response.json().catch(() => ({}))) as Record<
           string,
@@ -398,7 +520,7 @@ export function GesResults({
     return () => {
       cancelled = true;
     };
-  }, [reportLearnerId]);
+  }, [reportLearnerId, termId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -430,16 +552,20 @@ export function GesResults({
             next_term_fee?: number | null;
             total_balance?: number | null;
           } | null;
+          workflow?: ReportWorkflowInfo;
         };
         if (cancelled || !response.ok || payload.ok !== true) return;
         const d = payload.details;
+        setReportWorkflow(payload.workflow ?? EMPTY_REPORT_WORKFLOW);
+        setSubmitMissing([]);
         setReportDetails({
           conduct: d?.conduct ?? "",
           attitude: d?.attitude ?? "",
           interest: d?.interest ?? "",
           teacherRemarks: d?.teacher_remarks ?? "",
           promotionDecision: d?.promotion_decision ?? "",
-          nextTermBegins: d?.next_term_begins ?? "",
+          nextTermBegins:
+            d?.next_term_begins ?? sheet?.nextTermBegins ?? "",
           attendancePresent:
             d?.attendance_present_override === null ||
             d?.attendance_present_override === undefined
@@ -470,7 +596,7 @@ export function GesResults({
     return () => {
       cancelled = true;
     };
-  }, [reportLearnerId, termId]);
+  }, [reportLearnerId, sheet?.nextTermBegins, termId]);
 
   const visibleLearners = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -484,10 +610,21 @@ export function GesResults({
     );
   }, [sheet, search]);
 
+  const refreshSheet = useCallback(async () => {
+    if (!canReadAssessments || !classId || !termId) return;
+    const result = await loadOptions(assessmentMode, classId, termId);
+    if (result.ok) {
+      setSheet(result.sheet);
+    }
+  }, [assessmentMode, canReadAssessments, classId, termId]);
+
   function chooseClass(value: string) {
     setClassId(value);
     setSelectedLearnerId("");
     setReportLearnerId("");
+    setReviewLearnerId("");
+    setReviewReport(null);
+    setReviewSignOff(null);
     setReportSignOff(null);
     setSheet(null);
     setDraft({});
@@ -501,6 +638,9 @@ export function GesResults({
     setTermId(value);
     setSelectedLearnerId("");
     setReportLearnerId("");
+    setReviewLearnerId("");
+    setReviewReport(null);
+    setReviewSignOff(null);
     setReportSignOff(null);
     setSheet(null);
     setDraft({});
@@ -544,16 +684,175 @@ export function GesResults({
   }
 
   function openReport(learnerId: string) {
+    const learner =
+      sheet?.learners.find((entry) => entry.learnerId === learnerId) ?? null;
     setSelectedLearnerId("");
     setReportLearnerId(learnerId);
+    setReportWorkflow(learner?.reportStatus ?? EMPTY_REPORT_WORKFLOW);
     setReportSignOff(null);
     setReportDetailsError(null);
     setReportDetailsNotice(null);
+    setSubmitMissing([]);
     setNotice(null);
+  }
+
+  function openReview(learnerId: string) {
+    setReviewLearnerId(learnerId);
+  }
+
+  function closeReview() {
+    setReviewLearnerId("");
+    setReviewReport(null);
+    setReviewSignOff(null);
+    setReviewError(null);
+    setReviewNotice(null);
+    setDeclining(false);
+    setDeclineReason("");
+  }
+
+  function reportDetailsPayload() {
+    return {
+      learnerId: reportLearnerId,
+      termId,
+      conduct: reportDetails.conduct || null,
+      attitude: reportDetails.attitude || null,
+      interest: reportDetails.interest || null,
+      teacherRemarks: reportDetails.teacherRemarks || null,
+      promotionDecision: reportDetails.promotionDecision || null,
+      nextTermBegins: reportDetails.nextTermBegins || null,
+      attendancePresentOverride:
+        reportDetails.attendancePresent === ""
+          ? null
+          : Number(reportDetails.attendancePresent),
+      attendanceTotalOverride:
+        reportDetails.attendanceTotal === ""
+          ? null
+          : Number(reportDetails.attendanceTotal),
+      feeArrears:
+        reportDetails.feeArrears === ""
+          ? null
+          : Number(reportDetails.feeArrears),
+      nextTermFee:
+        reportDetails.nextTermFee === "" ? null : Number(reportDetails.nextTermFee),
+      totalBalance:
+        reportDetails.totalBalance === ""
+          ? null
+          : Number(reportDetails.totalBalance),
+    };
+  }
+
+  async function saveReport() {
+    setReportDetailsSaving(true);
+    setReportDetailsError(null);
+    setReportDetailsNotice(null);
+    const result = await saveReportDetails(reportDetailsPayload());
+    setReportDetailsSaving(false);
+    if (result.ok) {
+      setReportDetailsNotice("Report details saved.");
+    } else {
+      setReportDetailsError(result.error);
+    }
+  }
+
+  async function submitSelectedReport() {
+    if (!sheet || !reportLearner) return;
+    setReportDetailsError(null);
+    setReportDetailsNotice(null);
+    setSubmitMissing([]);
+
+    const missing = missingSubmitFields({
+      isCustom,
+      earlyYears: sheet.earlyYears,
+      subjects: reportLearner.subjects,
+      details: {
+        conduct: reportDetails.conduct || null,
+        attitude: reportDetails.attitude || null,
+        interest: reportDetails.interest || null,
+        teacherRemarks: reportDetails.teacherRemarks || null,
+        promotionDecision: reportDetails.promotionDecision || null,
+        nextTermBegins: reportDetails.nextTermBegins || null,
+      },
+    });
+    if (missing.length > 0) {
+      setSubmitMissing(missing);
+      setReportDetailsError(
+        "Some columns or report details are still empty. Complete them before submitting.",
+      );
+      return;
+    }
+
+    setReportSubmitting(true);
+    const saveResult = await saveReportDetails(reportDetailsPayload());
+    if (!saveResult.ok) {
+      setReportSubmitting(false);
+      setReportDetailsError(saveResult.error);
+      return;
+    }
+
+    const result = await submitReportCard({
+      learnerId: reportLearner.learnerId,
+      termId,
+    });
+    setReportSubmitting(false);
+    if (!result.ok) {
+      if ("missingFields" in result && result.missingFields) {
+        setSubmitMissing(result.missingFields);
+      }
+      setReportDetailsError(result.error);
+      return;
+    }
+
+    setReportDetailsNotice("Submitted to the administrator.");
+    setReportLearnerId("");
+    setNotice(
+      `${reportLearner.fullName}'s report card was submitted to the administrator.`,
+    );
+    setError(null);
+    await refreshSheet();
+  }
+
+  async function decideReview(decision: "approve" | "decline") {
+    if (!reviewLearnerId || !termId) return;
+    if (decision === "decline" && declineReason.trim().length === 0) {
+      setReviewError("Type a reason for declining this report card.");
+      return;
+    }
+    setReviewing(true);
+    setReviewError(null);
+    setReviewNotice(null);
+    const result = await reviewReportCard({
+      learnerId: reviewLearnerId,
+      termId,
+      decision,
+      reason: decision === "decline" ? declineReason.trim() : null,
+    });
+    setReviewing(false);
+    if (!result.ok) {
+      setReviewError(result.error);
+      return;
+    }
+    setReviewNotice(
+      decision === "approve"
+        ? "Approved. The headmaster signature is now endorsed on this report card."
+        : "Declined and returned to the class teacher with your reason.",
+    );
+    setDeclining(false);
+    setDeclineReason("");
+    await loadReviewQueue();
+    await loadReviewReport(reviewLearnerId, termId);
   }
 
   async function saveSelectedLearner() {
     if (!sheet || !selectedLearner) {
+      return;
+    }
+    if (
+      selectedLearner.reportStatus.status === "pending" ||
+      selectedLearner.reportStatus.status === "approved"
+    ) {
+      setDraftError(
+        "This report card has already been submitted and cannot be edited until the administrator declines it.",
+      );
       return;
     }
 
@@ -621,6 +920,15 @@ export function GesResults({
     if (!sheet || !selectedLearner) {
       return;
     }
+    if (
+      selectedLearner.reportStatus.status === "pending" ||
+      selectedLearner.reportStatus.status === "approved"
+    ) {
+      setDraftError(
+        "This report card has already been submitted and cannot be edited until the administrator declines it.",
+      );
+      return;
+    }
 
     setSaving(true);
     setDraftError(null);
@@ -661,6 +969,11 @@ export function GesResults({
   }
 
   const activeClasses = classes.filter((klass) => klass.isActive);
+  const reportLocked =
+    reportWorkflow.status === "pending" || reportWorkflow.status === "approved";
+  const scoreLocked =
+    selectedLearner?.reportStatus.status === "pending" ||
+    selectedLearner?.reportStatus.status === "approved";
   const reportSubjects = reportLearner
     ? reportLearner.subjects.map((subject) => ({
         name: subject.subjectName,
@@ -679,9 +992,9 @@ export function GesResults({
       <div className="stack stack--sm">
         <h1>GES terminal results</h1>
         <p className="muted">
-          Class score out of 50 and an exam score out of 50. The total, grade,
-          proficiency remark and class positions are calculated from the saved
-          marks. Only the classes you are assigned to appear here.
+          {isReviewer
+            ? "Review report cards submitted by class teachers. Open a learner's report card to approve it with the headmaster signature or decline it with a reason."
+            : "Enter subject scores and report details, then submit each learner's report card to the school administrator for review. Only your assigned class appears here."}
         </p>
       </div>
 
@@ -793,6 +1106,16 @@ export function GesResults({
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Name or reg. no."
             />
+            {isReviewer && canApplyPromotions ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={!termId}
+                onClick={() => setPromotionOpen(true)}
+              >
+                Apply promotions
+              </Button>
+            ) : null}
           </div>
           {terms.length === 0 ? (
             <p className="muted" style={{ marginTop: "0.75rem" }}>
@@ -818,13 +1141,67 @@ export function GesResults({
       {sheet?.earlyYears ? (
         <Alert variant="info">
           {sheet.className} is an early-years class. Crèche, Nursery and
-          Kindergarten use developmental rubrics (VG/G/NH), not the Basic 1 to 9
-          50 + 50 numeric sheet, so a numeric terminal report is not available
-          here.
+          Kindergarten use developmental rubrics (VG/G/NH) instead of the Basic 1
+          to 9 50 + 50 numeric sheet.
         </Alert>
       ) : null}
 
-      {sheet && !sheet.earlyYears ? (
+      {isReviewer && sheet ? (
+        <Card>
+          <CardHeader
+            title={`${sheet.className} — ${sheet.termName}`}
+            description={`${sheet.academicYearName}. ${reviewEntries.length} learner${reviewEntries.length === 1 ? "" : "s"} in this class. Open a report card to approve or decline it.`}
+          />
+          {reviewLoading ? (
+            <CardBody>
+              <p className="muted">Loading review queue…</p>
+            </CardBody>
+          ) : (
+            <ul className="record-list">
+              {reviewEntries.length === 0 ? (
+                <li className="record">
+                  <div className="record__main">
+                    <p className="record__title">No learners match.</p>
+                  </div>
+                </li>
+              ) : (
+                reviewEntries.map((entry) => (
+                  <li className="record" key={entry.learnerId}>
+                    <div className="record__main">
+                      <p className="record__title">{entry.fullName}</p>
+                      <p className="record__meta">
+                        <span>{entry.registrationNumber}</span>
+                        <span className={reportStatusBadgeClass(entry.status)}>
+                          {entry.statusLabel}
+                        </span>
+                        {entry.submissionLabel ? (
+                          <span>{entry.submissionLabel}</span>
+                        ) : null}
+                      </p>
+                      {entry.status === "declined" && entry.declinedReason ? (
+                        <p className="record__meta">
+                          <span>Decline reason: {entry.declinedReason}</span>
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="record__actions">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => openReview(entry.learnerId)}
+                      >
+                        View
+                      </Button>
+                    </div>
+                  </li>
+                ))
+              )}
+            </ul>
+          )}
+        </Card>
+      ) : null}
+
+      {!isReviewer && sheet ? (
         <Card>
           <CardHeader
             title={`${sheet.className} — ${sheet.termName}`}
@@ -842,43 +1219,57 @@ export function GesResults({
                 </div>
               </li>
             ) : (
-              visibleLearners.map((learner) => (
-                <li className="record" key={learner.learnerId}>
-                  <div className="record__main">
-                    <p className="record__title">{learner.fullName}</p>
-                    <p className="record__meta">
-                      <span>{learner.registrationNumber}</span>
-                      <span>
-                        Total:{" "}
-                        {learner.totalScore === null
-                          ? "–"
-                          : learner.totalScore.toFixed(1)}
-                      </span>
-                      <span>Position: {formatGesPosition(learner.position)}</span>
-                      <span>
-                        {learner.markedSubjects}/{learner.subjects.length}{" "}
-                        subjects marked
-                      </span>
-                      {learner.isComplete ? (
-                        <span className="badge badge--accepted">Complete</span>
-                      ) : (
-                        <span className="badge badge--pending">In progress</span>
-                      )}
-                    </p>
-                  </div>
-                  <div className="record__actions">
-                    <Button
-                      size="sm"
-                      variant={
-                        selectedLearnerId === learner.learnerId
-                          ? "primary"
-                          : "secondary"
-                      }
-                      onClick={() => openLearner(learner.learnerId)}
-                    >
-                      Enter scores
-                    </Button>
-                    {!sheet.earlyYears ? (
+              visibleLearners.map((learner) => {
+                const workflow = learner.reportStatus;
+                const submissionLabel = submissionCountLabel(
+                  workflow.submissionCount,
+                );
+                return (
+                  <li className="record" key={learner.learnerId}>
+                    <div className="record__main">
+                      <p className="record__title">{learner.fullName}</p>
+                      <p className="record__meta">
+                        <span>{learner.registrationNumber}</span>
+                        <span className={reportStatusBadgeClass(workflow.status)}>
+                          {reportStatusLabel(workflow.status)}
+                        </span>
+                        {submissionLabel ? (
+                          <span>{submissionLabel}</span>
+                        ) : null}
+                        <span>
+                          Total:{" "}
+                          {learner.totalScore === null
+                            ? "–"
+                            : learner.totalScore.toFixed(1)}
+                        </span>
+                        <span>
+                          Position: {formatGesPosition(learner.position)}
+                        </span>
+                        <span>
+                          {learner.markedSubjects}/{learner.subjects.length}{" "}
+                          subjects marked
+                        </span>
+                      </p>
+                      {workflow.status === "declined" && workflow.declinedReason ? (
+                        <p className="record__meta">
+                          <span>
+                            Decline reason: {workflow.declinedReason}
+                          </span>
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="record__actions">
+                      <Button
+                        size="sm"
+                        variant={
+                          selectedLearnerId === learner.learnerId
+                            ? "primary"
+                            : "secondary"
+                        }
+                        onClick={() => openLearner(learner.learnerId)}
+                      >
+                        Enter scores
+                      </Button>
                       <Button
                         size="sm"
                         variant="ghost"
@@ -886,10 +1277,10 @@ export function GesResults({
                       >
                         Report card
                       </Button>
-                    ) : null}
-                  </div>
-                </li>
-              ))
+                    </div>
+                  </li>
+                );
+              })
             )}
           </ul>
         </Card>
@@ -918,6 +1309,12 @@ export function GesResults({
         {selectedLearner && sheet ? (
           <div className="stack stack--sm">
             {draftError ? <Alert variant="error">{draftError}</Alert> : null}
+            {scoreLocked ? (
+              <Alert variant="info">
+                This report card has been submitted and its scores cannot be
+                edited until the administrator declines it.
+              </Alert>
+            ) : null}
             <div className="ges-score-table-wrap">
               <table className="ges-score-table">
                 <thead>
@@ -987,7 +1384,7 @@ export function GesResults({
                             }
                             aria-label={`${subject.subjectName} class score`}
                             aria-invalid={classResult.error ? true : undefined}
-                            disabled={!sheet.isEditable || saving}
+                            disabled={!sheet.isEditable || scoreLocked || saving}
                           />
                           {classResult.error ? (
                             <span className="field__error">
@@ -1018,7 +1415,7 @@ export function GesResults({
                               }
                               aria-label={`${subject.subjectName} exam score`}
                               aria-invalid={examResult.error ? true : undefined}
-                              disabled={!sheet.isEditable || saving}
+                              disabled={!sheet.isEditable || scoreLocked || saving}
                             />
                             {examResult.error ? (
                               <span className="field__error">
@@ -1043,7 +1440,7 @@ export function GesResults({
                 <Button
                   onClick={() => void saveSelectedLearner()}
                   loading={saving}
-                  disabled={!sheet.isEditable}
+                  disabled={!sheet.isEditable || scoreLocked}
                 >
                   Save learner scores
                 </Button>
@@ -1092,6 +1489,12 @@ export function GesResults({
         {selectedLearner && sheet ? (
           <div className="stack stack--sm">
             {draftError ? <Alert variant="error">{draftError}</Alert> : null}
+            {scoreLocked ? (
+              <Alert variant="info">
+                This report card has been submitted and its ratings cannot be
+                edited until the administrator declines it.
+              </Alert>
+            ) : null}
             <div className="ges-rubric-list">
               {resolveSubjectsForClass({
                 gesLevel: sheet.gesLevel,
@@ -1124,7 +1527,7 @@ export function GesResults({
                                 [entry.name]: option,
                               }))
                             }
-                            disabled={!sheet.isEditable || saving}
+                            disabled={!sheet.isEditable || scoreLocked || saving}
                           />
                           <span>{option}</span>
                         </label>
@@ -1138,7 +1541,7 @@ export function GesResults({
                             [entry.name]: null,
                           }))
                         }
-                        disabled={!sheet.isEditable || saving}
+                        disabled={!sheet.isEditable || scoreLocked || saving}
                       >
                         Clear
                       </button>
@@ -1151,7 +1554,7 @@ export function GesResults({
               <Button
                 onClick={() => void saveEarlyYearsLearner()}
                 loading={saving}
-                disabled={!sheet.isEditable}
+                disabled={!sheet.isEditable || scoreLocked}
               >
                 Save qualitative ratings
               </Button>
@@ -1181,11 +1584,45 @@ export function GesResults({
             ? `Report card — ${reportLearner.fullName}`
             : "Report card"
         }
-        description="Edit report details and preview or print the official GES terminal report sheet."
+        description="Enter the report details, check the filled portrait report card, then submit it to the administrator."
         size="lg"
       >
         {reportLearner && sheet ? (
           <div className="stack stack--md">
+            <div className="cluster">
+              <span className={reportStatusBadgeClass(reportWorkflow.status)}>
+                {reportStatusLabel(reportWorkflow.status)}
+              </span>
+              {submissionCountLabel(reportWorkflow.submissionCount) ? (
+                <span className="muted">
+                  {submissionCountLabel(reportWorkflow.submissionCount)}
+                </span>
+              ) : null}
+            </div>
+            {reportWorkflow.status === "declined" &&
+            reportWorkflow.declinedReason ? (
+              <Alert variant="error">
+                Declined by the administrator: {reportWorkflow.declinedReason}.
+                Correct the scores or report details and submit again.
+              </Alert>
+            ) : null}
+            {reportLocked ? (
+              <Alert variant="info">
+                This report card is {reportStatusLabel(reportWorkflow.status).toLowerCase()} and cannot be edited until the administrator declines it.
+              </Alert>
+            ) : null}
+            {submitMissing.length > 0 ? (
+              <Alert variant="warning">
+                <p style={{ margin: "0 0 0.4rem 0" }}>
+                  Complete these columns or details before submitting:
+                </p>
+                <ul style={{ margin: 0, paddingLeft: "1.25rem" }}>
+                  {submitMissing.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </Alert>
+            ) : null}
             <Card>
               <CardHeader
                 title="Report details"
@@ -1198,7 +1635,11 @@ export function GesResults({
                 {reportDetailsNotice ? (
                   <Alert variant="success">{reportDetailsNotice}</Alert>
                 ) : null}
-                <div className="form-grid">
+                <fieldset
+                  disabled={reportLocked || reportDetailsSaving}
+                  className="form-grid"
+                  style={{ border: 0, margin: 0, padding: 0 }}
+                >
                   <TextField
                     label="Conduct"
                     value={reportDetails.conduct}
@@ -1316,56 +1757,26 @@ export function GesResults({
                       }))
                     }
                   />
-                </div>
-                <div className="cluster">
-                  <Button
-                    loading={reportDetailsSaving}
-                    onClick={async () => {
-                      setReportDetailsSaving(true);
-                      setReportDetailsError(null);
-                      setReportDetailsNotice(null);
-                      const result = await saveReportDetails({
-                        learnerId: reportLearnerId,
-                        termId,
-                        conduct: reportDetails.conduct || null,
-                        attitude: reportDetails.attitude || null,
-                        interest: reportDetails.interest || null,
-                        teacherRemarks: reportDetails.teacherRemarks || null,
-                        promotionDecision:
-                          reportDetails.promotionDecision || null,
-                        nextTermBegins: reportDetails.nextTermBegins || null,
-                        attendancePresentOverride:
-                          reportDetails.attendancePresent === ""
-                            ? null
-                            : Number(reportDetails.attendancePresent),
-                        attendanceTotalOverride:
-                          reportDetails.attendanceTotal === ""
-                            ? null
-                            : Number(reportDetails.attendanceTotal),
-                        feeArrears:
-                          reportDetails.feeArrears === ""
-                            ? null
-                            : Number(reportDetails.feeArrears),
-                        nextTermFee:
-                          reportDetails.nextTermFee === ""
-                            ? null
-                            : Number(reportDetails.nextTermFee),
-                        totalBalance:
-                          reportDetails.totalBalance === ""
-                            ? null
-                            : Number(reportDetails.totalBalance),
-                      });
-                      setReportDetailsSaving(false);
-                      if (result.ok) {
-                        setReportDetailsNotice("Report details saved.");
-                      } else {
-                        setReportDetailsError(result.error);
-                      }
-                    }}
-                  >
-                    Save report details
-                  </Button>
-                </div>
+                </fieldset>
+                {!reportLocked ? (
+                  <div className="cluster">
+                    <Button
+                      loading={reportDetailsSaving}
+                      disabled={reportSubmitting}
+                      onClick={() => void saveReport()}
+                    >
+                      Save report details
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      loading={reportSubmitting}
+                      disabled={reportDetailsSaving}
+                      onClick={() => void submitSelectedReport()}
+                    >
+                      Submit to administrator
+                    </Button>
+                  </div>
+                ) : null}
               </CardBody>
             </Card>
 
@@ -1398,11 +1809,36 @@ export function GesResults({
                   studentName={reportLearner.fullName}
                   className={sheet.className}
                   positionInClass={reportLearner.position}
-                  nextTermBegins={sheet.nextTermBegins}
+                  nextTermBegins={
+                    reportDetails.nextTermBegins || sheet.nextTermBegins
+                  }
                   term={sheet.termName}
                   academicYear={sheet.academicYearName}
                   createdAt={new Date().toISOString()}
                   subjects={reportSubjects}
+                  attendance={
+                    reportDetails.attendancePresent === ""
+                      ? null
+                      : Number(reportDetails.attendancePresent)
+                  }
+                  totalDays={
+                    reportDetails.attendanceTotal === ""
+                      ? null
+                      : Number(reportDetails.attendanceTotal)
+                  }
+                  conduct={reportDetails.conduct || null}
+                  attitude={reportDetails.attitude || null}
+                  interest={reportDetails.interest || null}
+                  teacherRemarks={reportDetails.teacherRemarks || null}
+                  promotedTo={
+                    reportDetails.promotionDecision === "promote"
+                      ? "Promoted"
+                      : reportDetails.promotionDecision === "repeat"
+                        ? "Repeat"
+                        : reportDetails.promotionDecision === "graduate"
+                          ? "Graduated"
+                          : null
+                  }
                   bills={{
                     arrears:
                       reportDetails.feeArrears === ""
@@ -1436,162 +1872,166 @@ export function GesResults({
         ) : null}
       </Modal>
 
-      {canReadReport ? (
-        <Card>
-          <CardHeader
-            title="Report cards"
-            description="Administrator view of school report cards."
-          />
-          <CardBody className="stack stack--sm">
-            <div className="cluster">
-              <SelectField
-                label="Class"
-                value={rcClassId}
-                onChange={(e) => setRcClassId(e.target.value)}
-                options={[
-                  { value: "", label: "All classes" },
-                  ...classes.map((c) => ({ value: c.id, label: c.name })),
-                ]}
-              />
-              <SelectField
-                label="Term"
-                value={rcTermId}
-                onChange={(e) => setRcTermId(e.target.value)}
-                options={[
-                  { value: "", label: "All terms" },
-                  ...terms.map((t) => ({ value: t.id, label: t.name })),
-                ]}
-              />
-              <SelectField
-                label="Status"
-                value={rcStatus}
-                onChange={(e) => setRcStatus(e.target.value)}
-                options={[
-                  { value: "", label: "All" },
-                  { value: "draft", label: "Draft" },
-                  { value: "confirmed", label: "Confirmed" },
-                ]}
-              />
-              <TextField
-                label="Search learner"
-                value={rcSearch}
-                onChange={(e) => setRcSearch(e.target.value)}
-              />
-              <Button
-                size="sm"
-                onClick={() => void loadReportCards()}
-                loading={rcLoading}
-              >
-                Refresh
-              </Button>
-              {canApplyPromotions ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={!rcTermId}
-                  onClick={() => setPromotionOpen(true)}
-                >
-                  Apply promotions
-                </Button>
-              ) : null}
-            </div>
-            {rcLoading ? <p className="muted">Loading…</p> : null}
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Learner</th>
-                    <th>Class</th>
-                    <th>Term</th>
-                    <th>Status</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {reportCards.map((card) => (
-                    <tr key={String(card.id)}>
-                      <td>{String(card.learnerName)}</td>
-                      <td>{String(card.className)}</td>
-                      <td>{String(card.termName)}</td>
-                      <td>{String(card.status)}</td>
-                      <td>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => {
-                            setRcViewLearnerId(String(card.learnerId));
-                            setRcViewTermId(String(card.termId));
-                          }}
-                        >
-                          View
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {rcViewLearnerId && rcReport ? (
-              <div
-                className="modal-backdrop"
-                onClick={() => {
-                  setRcViewLearnerId("");
-                  setRcViewTermId("");
-                }}
-              >
-                <div
-                  className="modal ges-report-sheet"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <TerminalReportCard
-                    schoolName={schoolName ?? "School"}
-                    studentName={rcReport.learnerName}
-                    className={rcReport.className}
-                    positionInClass={rcReport.positionInClass}
-                    nextTermBegins={rcReport.nextTermBegins}
-                    term={rcReport.term}
-                    academicYear={rcReport.academicYear}
-                    createdAt={new Date().toISOString()}
-                    subjects={rcReport.subjects}
-                    attendance={rcReport.attendance}
-                    totalDays={rcReport.totalDays}
-                    conduct={rcReport.conduct}
-                    attitude={rcReport.attitude}
-                    interest={rcReport.interest}
-                    teacherRemarks={rcReport.teacherRemarks}
-                    headTeacherRemarks={rcReport.headTeacherRemarks}
-                    reportStatus={rcReport.reportStatus}
-                    bills={rcReport.bills}
-                    earlyYears={rcReport.earlyYears}
-                  />
+      {isReviewer ? (
+        <Modal
+          open={Boolean(reviewLearnerId)}
+          onClose={closeReview}
+          title={
+            reviewReport
+              ? `Review report card — ${reviewReport.learnerName}`
+              : "Review report card"
+          }
+          description="Check the completed portrait report card, then approve it with the headmaster signature or decline it with a reason."
+          size="lg"
+        >
+          {reviewLoadingReport ? (
+            <p className="muted">Loading report card…</p>
+          ) : (
+            <div className="stack stack--sm">
+              {(() => {
+                const entry = reviewEntries.find(
+                  (item) => item.learnerId === reviewLearnerId,
+                );
+                return entry ? (
                   <div className="cluster">
-                    <Button size="sm" onClick={() => window.print()}>
-                      Print
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setRcViewLearnerId("");
-                        setRcViewTermId("");
-                      }}
+                    <span
+                      className={reportStatusBadgeClass(entry.status)}
                     >
-                      Close
-                    </Button>
+                      {entry.statusLabel}
+                    </span>
+                    {entry.submissionLabel ? (
+                      <span className="muted">{entry.submissionLabel}</span>
+                    ) : null}
                   </div>
+                ) : null;
+              })()}
+              {reviewError ? (
+                <Alert variant="error">{reviewError}</Alert>
+              ) : null}
+              {reviewNotice ? (
+                <Alert variant="success">{reviewNotice}</Alert>
+              ) : null}
+              {reviewReport ? (
+                <div className="ges-report-sheet">
+                  <TerminalReportCard
+                    schoolName={reviewReport.schoolName}
+                    studentName={reviewReport.learnerName}
+                    className={reviewReport.className}
+                    positionInClass={reviewReport.positionInClass}
+                    nextTermBegins={reviewReport.nextTermBegins}
+                    term={reviewReport.term}
+                    academicYear={reviewReport.academicYear}
+                    createdAt={new Date().toISOString()}
+                    subjects={reviewReport.subjects}
+                    attendance={reviewReport.attendance}
+                    totalDays={reviewReport.totalDays}
+                    conduct={reviewReport.conduct}
+                    attitude={reviewReport.attitude}
+                    interest={reviewReport.interest}
+                    teacherRemarks={reviewReport.teacherRemarks}
+                    headTeacherRemarks={reviewReport.headTeacherRemarks}
+                    reportStatus={
+                      reviewSignOff?.status ?? reviewReport.reportStatus
+                    }
+                    headmasterSignatureUrl={
+                      reviewSignOff?.signatureAssetUrl ??
+                      reviewSignOff?.headmasterSignatureUrl ??
+                      null
+                    }
+                    signOffMode={reviewSignOff?.signOffMode ?? null}
+                    signatoryName={reviewSignOff?.signatoryName ?? null}
+                    signatoryTitle={reviewSignOff?.signatoryTitle ?? null}
+                    confirmedAt={reviewSignOff?.confirmedAt ?? null}
+                    promotedTo={reviewReport.promotedTo}
+                    bills={reviewReport.bills}
+                    earlyYears={reviewReport.earlyYears}
+                  />
                 </div>
+              ) : null}
+              {declining ? (
+                <TextField
+                  label="Reason for declining"
+                  value={declineReason}
+                  onChange={(e) => setDeclineReason(e.target.value)}
+                  placeholder="Tell the class teacher what to correct."
+                />
+              ) : null}
+              <div className="cluster" style={{ justifyContent: "space-between" }}>
+                <div className="cluster">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => window.print()}
+                    disabled={!reviewReport}
+                  >
+                    Print report card
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={closeReview}>
+                    Close
+                  </Button>
+                </div>
+                {(() => {
+                  const entry = reviewEntries.find(
+                    (item) => item.learnerId === reviewLearnerId,
+                  );
+                  if (entry?.status !== "pending") return null;
+                  return (
+                    <div className="cluster">
+                      {declining ? (
+                        <>
+                          <Button
+                            loading={reviewing}
+                            onClick={() => void decideReview("decline")}
+                          >
+                            Confirm decline
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            disabled={reviewing}
+                            onClick={() => {
+                              setDeclining(false);
+                              setDeclineReason("");
+                              setReviewError(null);
+                            }}
+                          >
+                            Cancel
+                          </Button>
+                        </>
+                      ) : (
+                        <>
+                          <Button
+                            loading={reviewing}
+                            onClick={() => void decideReview("approve")}
+                          >
+                            Approve
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            disabled={reviewing}
+                            onClick={() => {
+                              setDeclining(true);
+                              setReviewError(null);
+                            }}
+                          >
+                            Decline
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
-            ) : null}
-          </CardBody>
-        </Card>
+            </div>
+          )}
+        </Modal>
       ) : null}
 
-      {promotionOpen && rcTermId ? (
+      {promotionOpen && termId ? (
         <PromotionPreviewModal
           open={promotionOpen}
-          termId={rcTermId}
+          termId={termId}
           onClose={() => setPromotionOpen(false)}
-          onApplied={() => void loadReportCards()}
+          onApplied={() => void loadReviewQueue()}
         />
       ) : null}
     </div>

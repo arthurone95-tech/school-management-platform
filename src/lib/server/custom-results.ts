@@ -6,6 +6,11 @@ import type {
   GesSheet,
   GesSubjectScore,
 } from "@/lib/academics/ges-types";
+import {
+  EMPTY_REPORT_WORKFLOW,
+  reportWorkflowFromRow,
+  type ReportWorkflowInfo,
+} from "@/lib/reports/workflow";
 import { gradeForBands, rankScores } from "@/lib/school/custom-calculator";
 import type {
   CustomBandConfig,
@@ -17,6 +22,10 @@ import type { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { WriteFailure } from "./academics";
 import { failureMessage } from "./academics";
 import { listGesClasses, listGesTerms, type GesOptions } from "./ges-results";
+import {
+  reportCardLocksScoreEdits,
+  SCORE_LOCK_MESSAGE,
+} from "./report-workflow-guard";
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -147,6 +156,20 @@ export async function getCustomSheet(input: {
     });
   }
 
+  const { data: cardData } = await supabase
+    .from("report_cards")
+    .select(
+      "learner_id, status, submission_count, declined_reason, submitted_at, declined_at, confirmed_at",
+    )
+    .eq("school_id", schoolId)
+    .eq("term_id", term.id);
+  const workflowByLearner = new Map<string, ReportWorkflowInfo>();
+  for (const row of (cardData ?? []) as Array<
+    Record<string, unknown> & { learner_id: string }
+  >) {
+    workflowByLearner.set(row.learner_id, reportWorkflowFromRow(row));
+  }
+
   const learners: GesLearnerResult[] = roster.map((learner) => {
     const scores = components.map((component): GesSubjectScore => {
       const raw = assessmentByComponent.get(component.id)?.results.get(learner.learner_id) ?? null;
@@ -178,6 +201,8 @@ export async function getCustomSheet(input: {
       markedSubjects: marked.length,
       isComplete: components.length > 0 && marked.length === components.length,
       position: null,
+      reportStatus:
+        workflowByLearner.get(learner.learner_id) ?? EMPTY_REPORT_WORKFLOW,
     };
   });
 
@@ -252,6 +277,16 @@ export async function submitCustomScores(input: {
       reason: "invalid",
       message: "That learner is not currently in this class.",
     };
+  }
+  if (
+    await reportCardLocksScoreEdits({
+      supabase,
+      schoolId,
+      learnerId: submit.learnerId,
+      termId: submit.termId,
+    })
+  ) {
+    return { ok: false, reason: "invalid", message: SCORE_LOCK_MESSAGE };
   }
 
   const firstSubject = framework.config.classSubjects.find(

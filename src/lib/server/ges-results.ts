@@ -18,9 +18,17 @@ import {
   resolveIsEarlyYears,
 } from "@/lib/school/subjects";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  reportWorkflowFromRow,
+  type ReportWorkflowInfo,
+} from "@/lib/reports/workflow";
 
 import type { WriteFailure } from "./academics";
 import { classify, failureMessage, isPolicyRefusal } from "./academics";
+import {
+  reportCardLocksScoreEdits,
+  SCORE_LOCK_MESSAGE,
+} from "./report-workflow-guard";
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -230,6 +238,29 @@ export async function getGesSheet(input: {
   }
   const roster = rosterData as RosterRow[];
 
+  const { data: cardData } = await supabase
+    .from("report_cards")
+    .select(
+      "learner_id, status, submission_count, declined_reason, submitted_at, declined_at, confirmed_at",
+    )
+    .eq("school_id", schoolId)
+    .eq("term_id", term.id);
+  const workflowByLearner = new Map<string, ReportWorkflowInfo>();
+  for (const row of (cardData ?? []) as Array<
+    Record<string, unknown> & { learner_id: string }
+  >) {
+    workflowByLearner.set(row.learner_id, reportWorkflowFromRow(row));
+  }
+  const workflowFor = (learnerId: string): ReportWorkflowInfo =>
+    workflowByLearner.get(learnerId) ?? {
+      status: "in_progress",
+      submissionCount: 0,
+      declinedReason: null,
+      submittedAt: null,
+      declinedAt: null,
+      confirmedAt: null,
+    };
+
   const identity = { gesLevel: klass.gesLevel, name: klass.name };
   const subjectNames = resolveAssessableSubjects(identity);
   const earlyYears = resolveIsEarlyYears(identity);
@@ -321,6 +352,7 @@ export async function getGesSheet(input: {
           markedSubjects: 0,
           isComplete: false,
           position: null,
+          reportStatus: workflowFor(learner.learner_id),
         })),
         isEditable: input.mayRecord,
       },
@@ -423,6 +455,7 @@ export async function getGesSheet(input: {
       isComplete:
         subjectNames.length > 0 && marked.length === subjectNames.length,
       position: null,
+      reportStatus: workflowFor(learner.learner_id),
     };
   });
 
@@ -561,6 +594,16 @@ export async function submitGesScores(input: {
     };
   }
 
+  if (
+    await reportCardLocksScoreEdits({
+      supabase,
+      schoolId,
+      learnerId: submit.learnerId,
+      termId: term.id,
+    })
+  ) {
+    return { ok: false, reason: "invalid", message: SCORE_LOCK_MESSAGE };
+  }
 
   if (earlyYears) {
     const official = resolveAssessableSubjects(identity);

@@ -49,7 +49,6 @@ export function ResultsShell({
         schoolName={schoolName}
         canReadAssessments={canReadAssessments}
         canReadReport={canReadReport}
-        canExportReport={canExportReport}
         canApplyPromotions={canApplyPromotions}
         initialClassId={initialClassId}
         initialTermId={initialTermId}

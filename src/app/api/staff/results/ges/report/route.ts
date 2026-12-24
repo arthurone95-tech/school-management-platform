@@ -1,5 +1,6 @@
 import type { NextResponse } from "next/server";
 
+import { reportWorkflowFromRow } from "@/lib/reports/workflow";
 import { json } from "@/lib/server/http";
 import { resolveSchoolAccess } from "@/lib/server/school-access";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -44,7 +45,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   const { data, error } = await supabase
     .from("report_cards")
     .select(
-      "conduct, attitude, interest, teacher_remarks, promotion_decision, next_term_begins, attendance_present_override, attendance_total_override, fee_arrears, next_term_fee, total_balance",
+      "status, submission_count, declined_reason, submitted_at, declined_at, confirmed_at, conduct, attitude, interest, teacher_remarks, promotion_decision, next_term_begins, attendance_present_override, attendance_total_override, fee_arrears, next_term_fee, total_balance",
     )
     .eq("school_id", access.schoolId)
     .eq("learner_id", learnerId.trim())
@@ -55,7 +56,11 @@ export async function GET(request: Request): Promise<NextResponse> {
     return json({ ok: false, error: "The report details could not be loaded." }, 500);
   }
 
-  return json({ ok: true, details: data ?? null });
+  return json({
+    ok: true,
+    details: data ?? null,
+    workflow: reportWorkflowFromRow(data ?? null),
+  });
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -144,10 +149,14 @@ export async function POST(request: Request): Promise<NextResponse> {
   });
 
   if (error) {
-    return json(
-      { ok: false, error: "The report details could not be saved." },
-      400,
-    );
+    const message = error.message.includes("awaiting review")
+      ? "This report card is waiting for administrator review and cannot be edited."
+      : error.message.includes("confirmed report")
+        ? "This report card is approved and cannot be edited."
+        : error.message.includes("not permitted")
+          ? "Only the assigned class teacher can edit report details."
+          : "The report details could not be saved.";
+    return json({ ok: false, error: message }, 400);
   }
 
   return json({ ok: true });

@@ -43,13 +43,6 @@ function isUuid(value: unknown): value is string {
   return typeof value === "string" && UUID_PATTERN.test(value.trim());
 }
 
-function readNumber(value: unknown): number | null | undefined {
-  if (value === undefined) return undefined;
-  if (value === null) return null;
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  return undefined;
-}
-
 export async function POST(request: Request): Promise<NextResponse> {
   const supabase = await createSupabaseServerClient();
 
@@ -65,7 +58,6 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const record = body as Record<string, unknown>;
-
   const learnerId = record["learnerId"];
   const termId = record["termId"];
   if (!isUuid(learnerId)) {
@@ -101,20 +93,29 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   if (loadOnly) {
-    const { data, error } = await supabase
+    let query = supabase
       .from("report_cards")
       .select(
-        "id, status, headmaster_remark, headmaster_signature_url, sign_off_mode, signatory_name, signatory_title, signature_asset_url, confirmed_at, framework, framework_snapshot",
+        "id, status, submission_count, headmaster_remark, headmaster_signature_url, sign_off_mode, signatory_name, signatory_title, signature_asset_url, confirmed_at, framework, framework_snapshot",
       )
       .eq("school_id", access.schoolId)
       .eq("learner_id", learnerId.trim())
-      .eq("status", "confirmed")
+      .eq("status", "confirmed");
+
+    if (typeof termId === "string" && isUuid(termId)) {
+      query = query.eq("term_id", termId.trim());
+    }
+
+    const { data, error } = await query
       .order("confirmed_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
     if (error) {
-      return json({ ok: false, error: "The report card could not be loaded." }, 500);
+      return json(
+        { ok: false, error: "The report card could not be loaded." },
+        500,
+      );
     }
 
     return json({
@@ -131,94 +132,37 @@ export async function POST(request: Request): Promise<NextResponse> {
     return json({ ok: false, error: "Invalid report status." }, 400);
   }
 
-  const headmasterRemark =
-    typeof record["headmasterRemark"] === "string"
-      ? record["headmasterRemark"].trim() || null
-      : record["headmasterRemark"] === null
-        ? null
-        : undefined;
-  const headmasterSignatureUrl =
-    typeof record["headmasterSignatureUrl"] === "string"
-      ? record["headmasterSignatureUrl"].trim() || null
-      : record["headmasterSignatureUrl"] === null
-        ? null
-        : undefined;
-
-  const confirmed = status === "confirmed";
-
-  const { data: school } = await supabase
-    .from("schools")
-    .select(
-      "sign_off_mode, headmaster_name, headmaster_title, headmaster_signature_url",
-    )
-    .eq("id", access.schoolId)
-    .maybeSingle<{
-      sign_off_mode: string | null;
-      headmaster_name: string | null;
-      headmaster_title: string | null;
-      headmaster_signature_url: string | null;
-      assessment_mode: string | null;
-    }>();
-
-  const storedSignatureUrl = school?.headmaster_signature_url ?? null;
-  const mode: "stamp" | "draw" =
-    school?.sign_off_mode === "draw" ||
-    (school?.sign_off_mode === "image" && storedSignatureUrl)
-      ? "draw"
-      : "stamp";
-  const storeSignatureUrl = mode === "stamp" ? null : storedSignatureUrl;
-
-  if (confirmed && mode !== "stamp" && !storeSignatureUrl) {
-    return json(
-      {
-        ok: false,
-        error: "Configure a headmaster signature before confirming report cards.",
-      },
-      400,
-    );
+  // All report card writes now go through teacher submission and administrator
+  // review. This legacy endpoint must not allow a pending or draft card to be
+  // approved directly without the teacher's submission.
+  if (status === "confirmed") {
+    const { error: reviewError } = await supabase.rpc("review_report_card", {
+      target_school_id: access.schoolId,
+      target_learner_id: learnerId.trim(),
+      target_term_id: termId.trim(),
+      p_decision: "approve",
+      p_reason: null,
+    });
+    if (reviewError) {
+      return json(
+        {
+          ok: false,
+          error: reviewError.message.includes("Configure a headmaster signature")
+            ? reviewError.message
+            : "Only pending report cards can be approved.",
+        },
+        400,
+      );
+    }
+    return json({ ok: true });
   }
 
-  const payload: Record<string, unknown> = {
-    school_id: access.schoolId,
-    learner_id: learnerId.trim(),
-    term_id: termId.trim(),
-    status: status ?? "draft",
-  };
-
-  if (headmasterRemark !== undefined) payload.headmaster_remark = headmasterRemark;
-  if (!confirmed && headmasterSignatureUrl !== undefined) {
-    payload.headmaster_signature_url = headmasterSignatureUrl;
-  }
-  if (confirmed) {
-    payload.confirmed_by = access.userId;
-    payload.confirmed_at = new Date().toISOString();
-    payload.sign_off_mode = mode;
-    payload.signatory_name = school?.headmaster_name ?? null;
-    payload.signatory_title = school?.headmaster_title ?? null;
-    payload.signature_asset_url = storeSignatureUrl;
-    payload.headmaster_signature_url = storeSignatureUrl;
-  }
-  const feeArrears = readNumber(record["feeArrears"]);
-  const nextTermFee = readNumber(record["nextTermFee"]);
-  const totalBalance = readNumber(record["totalBalance"]);
-  if (feeArrears !== undefined) payload.fee_arrears = feeArrears;
-  if (nextTermFee !== undefined) payload.next_term_fee = nextTermFee;
-  if (totalBalance !== undefined) payload.total_balance = totalBalance;
-
-  const { data, error } = await supabase
-    .from("report_cards")
-    .upsert(payload, { onConflict: "school_id,learner_id,term_id" })
-    .select(
-      "id, status, headmaster_remark, headmaster_signature_url, sign_off_mode, signatory_name, signatory_title, signature_asset_url, confirmed_at",
-    )
-    .maybeSingle();
-
-  if (error || !data) {
-    return json(
-      { ok: false, error: "The report card could not be confirmed." },
-      500,
-    );
-  }
-
-  return json({ ok: true, reportCard: await withSignedSignature(supabase, data) });
+  return json(
+    {
+      ok: false,
+      error:
+        "Report cards are changed through the teacher submission and administrator review workflow.",
+    },
+    400,
+  );
 }

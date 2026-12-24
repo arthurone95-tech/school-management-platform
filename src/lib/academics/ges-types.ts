@@ -7,6 +7,7 @@
  */
 
 import type { GesGrade, GesRubric, Proficiency } from "@/lib/school/ges-calculator";
+import type { ReportWorkflowInfo } from "@/lib/reports/workflow";
 export type { GesRubric };
 
 export interface GesClassOption {
@@ -54,6 +55,8 @@ export interface GesLearnerResult {
   readonly isComplete: boolean;
   /** Competition rank by totalScore across the class. */
   readonly position: number | null;
+  /** Report card submission and approval state for this learner and term. */
+  readonly reportStatus: ReportWorkflowInfo;
 }
 
 export interface GesSheet {
