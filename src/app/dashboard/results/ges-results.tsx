@@ -409,9 +409,7 @@ export function GesResults({
 
       {sheet?.earlyYears ? (
         <Alert variant="info">
-          {sheet.className} is an early-years class. Crèche, Nursery and
-          Kindergarten use developmental rubrics (VG/G/NH) instead of the Basic 1
-          to 9 50 + 50 numeric sheet.
+          {sheet.className} is an early-years class. Creche and Nursery use developmental rubrics (VG/G/NH). Kindergarten 1-2 use Gold, Silver and Bronze. Basic 1-9 use the 50% class score and 50% exam score.
         </Alert>
       ) : null}
 

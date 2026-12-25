@@ -17,7 +17,9 @@
   --rc-row: 6.2mm;
   display: flow-root;
   box-sizing: border-box;
-  padding: 0 0.5mm 0.5mm; /* keeps the outer table borders visible */
+  padding: 0.5mm; /* keeps all four outer borders inside .rc-print-root */
+  --rc-extra-row: 0mm;
+  --rc-extra-gap: 0mm;
   color: #000;
   background: #fff;
   font-family: "Times New Roman", Tinos, Times, serif;
@@ -47,7 +49,7 @@
 .rc-title { margin: 1mm 0 0; font-weight: 700; font-size: 11pt; }
 
 /* "LABEL: ______" lines */
-.rc-row { display: flex; gap: 3mm; margin-top: 1.4mm; }
+.rc-row { display: flex; gap: 3mm; margin-top: calc(1.4mm + var(--rc-extra-gap)); }
 .rc-field { display: flex; flex: 1 1 0; align-items: flex-end; gap: 1.5mm; min-width: 0; }
 .rc-field__label { font-weight: 700; white-space: nowrap; }
 .rc-field__value {
@@ -76,8 +78,10 @@
 }
 .rc-sheet .rc-table th { font-weight: 700; background: #fff; }
 
-.rc-sheet .rc-subjects { margin: 3mm 0 3.5mm; } /* space under NEXT TERM BEGINS */
-.rc-sheet .rc-subjects td { height: var(--rc-row); }
+.rc-sheet .rc-subjects {
+  margin: calc(3mm + var(--rc-extra-gap)) 0 calc(3.5mm + var(--rc-extra-gap));
+} /* space under NEXT TERM BEGINS */
+.rc-sheet .rc-subjects td { height: calc(var(--rc-row) + var(--rc-extra-row)); }
 .rc-sheet .rc-subjects th:first-child { width: 29%; }
 .rc-sheet .rc-subjects th:nth-child(2),
 .rc-sheet .rc-subjects th:nth-child(3),
@@ -85,38 +89,81 @@
 .rc-sheet .rc-subjects th:nth-child(5) { width: 13%; }
 .rc-sheet .rc-subjects th:nth-child(6) { width: 28%; }
 .rc-sheet .rc-subjects td:first-child { text-align: left; text-transform: uppercase; }
-.rc-sheet .rc-subjects--early th:first-child { width: 40%; }
+.rc-sheet .rc-subjects--early th:first-child { width: 33%; }
 .rc-sheet .rc-subjects--early th:nth-child(2),
 .rc-sheet .rc-subjects--early th:nth-child(3),
-.rc-sheet .rc-subjects--early th:nth-child(4) { width: 9%; }
-.rc-sheet .rc-subjects--early th:nth-child(5) { width: 33%; }
+.rc-sheet .rc-subjects--early th:nth-child(4) { width: 13%; }
+.rc-sheet .rc-subjects--early th:nth-child(5) { width: 28%; }
 .rc-total td { font-weight: 700; }
 .rc-empty { margin: 3mm 0; }
 
 /* Signatures */
 .rc-signatures-title {
-  margin: 3mm 0 0;
+  margin: calc(3mm + var(--rc-extra-gap)) 0 0;
   font-weight: 700;
   text-align: center;
   text-decoration: underline;
 }
-.rc-signatures { gap: 14mm; margin-bottom: 3.5mm; } /* space above the two boxes */
+.rc-signatures {
+  gap: 14mm;
+  margin-bottom: calc(3.5mm + var(--rc-extra-gap));
+} /* space above the two boxes */
 .rc-signatures .rc-field__value { display: flex; height: 11mm; align-items: flex-end; justify-content: center; }
 .rc-signature { max-width: 100%; max-height: 10.5mm; object-fit: contain; }
 .rc-signature--head { filter: grayscale(1) contrast(2); }
 .rc-stamp { font-size: 8.5pt; font-weight: 700; text-align: center; }
 
-/* Remarks key and bills, side by side */
-.rc-boxes { display: grid; grid-template-columns: 49% 51%; align-items: stretch; }
-.rc-boxes .rc-table { height: 100%; }
-.rc-boxes .rc-bills { width: calc(100% + 1px); margin-left: -1px; } /* one shared line */
-.rc-sheet .rc-key th { height: 5mm; }
-.rc-sheet .rc-key td { text-align: left; }
-.rc-key dl { margin: 0; padding: 0 2mm; font-size: 11.5pt; }
-.rc-key dl div { display: flex; gap: 2mm; line-height: 1.6; }
-.rc-key dt { width: 27mm; flex: none; }
-.rc-key dd { margin: 0; }
-.rc-sheet .rc-bills td { text-align: left; }
+/* Creche has 38 developmental rows: keep row padding compact so the printed
+   scale (and therefore the printed text) stays as large as the A4 page allows. */
+.rc-sheet--creche { --rc-row: 4.2mm; }
+.rc-sheet--creche .rc-subjects th,
+.rc-sheet--creche .rc-subjects td { padding: 0.25mm 1mm; line-height: 1.08; }
+
+/* Print-layout spacing is applied to the off-screen print copy at all times,
+   so screen and print are measured with the same geometry and get the same fit. */
+.rc-sheet--print.rc-sheet--nursery-kg .rc-row { margin-top: calc(2.8mm + var(--rc-extra-gap)); }
+.rc-sheet--print.rc-sheet--nursery-kg .rc-subjects {
+  margin: calc(5mm + var(--rc-extra-gap)) 0 calc(6mm + var(--rc-extra-gap));
+}
+.rc-sheet--print.rc-sheet--nursery-kg .rc-subjects td {
+  height: calc(8.5mm + var(--rc-extra-row));
+}
+.rc-sheet--print.rc-sheet--nursery-kg .rc-signatures-title {
+  margin-top: calc(5mm + var(--rc-extra-gap));
+}
+.rc-sheet--print.rc-sheet--nursery-kg .rc-signatures {
+  margin-bottom: calc(6mm + var(--rc-extra-gap));
+  gap: 16mm;
+}
+.rc-sheet--print.rc-sheet--nursery-kg .rc-boxes {
+  margin-top: calc(3mm + var(--rc-extra-gap));
+}
+
+/* Proficiency scale and bills, side by side. fr columns share the space left
+   after the gap, so the right border of BILLS can never overflow the sheet. */
+.rc-boxes {
+  display: grid;
+  grid-template-columns: minmax(0, 52fr) minmax(0, 48fr);
+  align-items: stretch;
+  gap: 2mm;
+  width: 100%;
+  box-sizing: border-box;
+}
+.rc-boxes .rc-table { width: 100%; height: 100%; box-sizing: border-box; }
+.rc-sheet .rc-key th,
+.rc-sheet .rc-key td { padding: 0.5mm 1mm; font-size: 10.5pt; }
+.rc-sheet .rc-key--basic .rc-key-col-level { width: 68%; }
+.rc-sheet .rc-key--basic .rc-key-col-detail { width: 32%; }
+.rc-sheet .rc-key--early .rc-key-col-level { width: 22%; }
+.rc-sheet .rc-key--early .rc-key-col-detail { width: 78%; }
+.rc-sheet .rc-key td { text-align: left; vertical-align: middle; }
+.rc-sheet .rc-key--basic .rc-key-level { white-space: nowrap; }
+.rc-sheet .rc-key--basic .rc-key-detail { text-align: center; }
+.rc-sheet .rc-key--early .rc-key-level,
+.rc-sheet .rc-key--early .rc-key-detail { text-align: center; }
+.rc-sheet .rc-key--kg .rc-key-detail { text-align: left; }
+.rc-sheet .rc-key td.rc-key-detail { white-space: normal; word-break: break-word; }
+.rc-sheet .rc-bills td { text-align: left; padding: 0.5mm 1.5mm; }
 .rc-sheet .rc-bills td:last-child { text-align: right; }
 
 /* The printed copy waits off-screen so that it can be measured. */
@@ -148,7 +195,7 @@
   }
   .rc-print-root {
     position: static;
-    height: 275mm;
+    height: 279mm;
     margin: 0 auto;
     overflow: hidden;
     break-inside: avoid;

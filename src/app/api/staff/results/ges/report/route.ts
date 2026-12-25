@@ -97,7 +97,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     promotionDecisionRaw === null
       ? null
       : typeof promotionDecisionRaw === "string" &&
-          ["promote", "repeat", "graduate"].includes(promotionDecisionRaw)
+          ["promote", "repeat"].includes(promotionDecisionRaw)
         ? promotionDecisionRaw
         : undefined;
   if (promotionDecision === undefined && promotionDecisionRaw !== undefined) {

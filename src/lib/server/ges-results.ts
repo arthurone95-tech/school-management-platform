@@ -11,10 +11,13 @@ import type {
 import {
   calculateGesResult,
   isJuniorHigh,
+  normalizeKgRubric,
+  normalizeNurseryRubric,
   rankScores,
   validateGesScores,
 } from "@/lib/school/ges-calculator";
 import {
+  isKindergartenClass,
   resolveAssessableSubjects,
   resolveIsEarlyYears,
 } from "@/lib/school/subjects";
@@ -30,6 +33,35 @@ import {
   reportCardLocksScoreEdits,
   SCORE_LOCK_MESSAGE,
 } from "./report-workflow-guard";
+
+type RubricValue = "VG" | "G" | "NH" | "GOLD" | "SILVER" | "BRONZE";
+
+interface ClassIdentity {
+  readonly gesLevel?: string | null;
+  readonly name: string;
+}
+
+function isKgIdentity(identity: ClassIdentity): boolean {
+  return (
+    (identity.gesLevel?.startsWith("kg") ?? false) ||
+    isKindergartenClass(identity.name)
+  );
+}
+
+/**
+ * KG 1-2 display Gold/Silver/Bronze while Creche and Nursery 1-2 keep
+ * VG/G/NH. Legacy values are mapped on read and write so existing records
+ * remain usable without a data migration.
+ */
+function mapRubric(
+  identity: ClassIdentity,
+  rubric: RubricValue | null,
+): RubricValue | null {
+  if (rubric === null) return null;
+  return isKgIdentity(identity)
+    ? normalizeKgRubric(rubric)
+    : normalizeNurseryRubric(rubric);
+}
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -301,7 +333,7 @@ export async function getGesSheet(input: {
       string,
       {
         readonly id: string;
-        readonly results: Map<string, "VG" | "G" | "NH" | null>;
+        readonly results: Map<string, RubricValue | null>;
       }
     >();
 
@@ -312,15 +344,15 @@ export async function getGesSheet(input: {
         | { learner_id: string; remark: string | null }[]
         | null;
     }>) {
-      const results = new Map<string, "VG" | "G" | "NH" | null>();
+      const results = new Map<string, RubricValue | null>();
       for (const result of assessment.assessment_results ?? []) {
-        const rubric =
-          result.remark === "VG" ||
-          result.remark === "G" ||
-          result.remark === "NH"
-            ? result.remark
+        const remark = result.remark;
+        const raw: RubricValue | null =
+          remark === "VG" || remark === "G" || remark === "NH" ||
+          remark === "GOLD" || remark === "SILVER" || remark === "BRONZE"
+            ? (remark as RubricValue)
             : null;
-        results.set(result.learner_id, rubric);
+        results.set(result.learner_id, mapRubric(identity, raw));
       }
       assessmentBySubject.set(subjectKey(assessment.name), {
         id: assessment.id,
@@ -641,12 +673,10 @@ export async function submitGesScores(input: {
     }
 
     for (const score of submit.scores) {
-      if (
-        score.rubric !== null &&
-        score.rubric !== "VG" &&
-        score.rubric !== "G" &&
-        score.rubric !== "NH"
-      ) {
+      const allowed: readonly string[] = isKgIdentity(identity)
+        ? ["GOLD", "SILVER", "BRONZE", "VG", "G", "NH"]
+        : ["VG", "G", "NH", "GOLD", "SILVER", "BRONZE"];
+      if (score.rubric !== null && !allowed.includes(score.rubric)) {
         return {
           ok: false,
           reason: "invalid",
@@ -774,10 +804,11 @@ export async function submitGesScores(input: {
         continue;
       }
 
+      const rubric = mapRubric(identity, score.rubric);
       const patch = {
         class_score: null,
         exam_score: null,
-        remark: score.rubric,
+        remark: rubric,
         graded_by: userId,
         graded_at: new Date().toISOString(),
       };

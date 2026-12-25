@@ -8,11 +8,10 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
-export type PromotionDecision = "promote" | "repeat" | "graduate";
+export type PromotionDecision = "promote" | "repeat";
 export type PromotionOutcome =
   | "promote"
   | "repeat"
-  | "graduate"
   | "needs_choice"
   | "skip";
 
@@ -38,7 +37,6 @@ export interface PromotionGroup {
   readonly sourceClassName: string;
   readonly promote: number;
   readonly repeat: number;
-  readonly graduate: number;
   readonly needsChoice: number;
   readonly skipped: number;
   readonly targets: ReadonlyArray<{
@@ -61,7 +59,6 @@ export interface PromotionPreview {
   readonly totals: {
     readonly promote: number;
     readonly repeat: number;
-    readonly graduate: number;
     readonly needsChoice: number;
     readonly skipped: number;
     readonly alreadyApplied: number;
@@ -246,8 +243,7 @@ export async function buildPromotionPreview(input: {
     }
     if (
       report.promotion_decision !== "promote" &&
-      report.promotion_decision !== "repeat" &&
-      report.promotion_decision !== "graduate"
+      report.promotion_decision !== "repeat"
     ) {
       rows.push({
         ...base,
@@ -292,18 +288,6 @@ export async function buildPromotionPreview(input: {
       continue;
     }
 
-    if (decision === "graduate") {
-      const isTop = gesLevelIndex(source?.ges_level) === 13;
-      rows.push({
-        ...base,
-        outcome: isTop ? "graduate" : "skip",
-        targetClassId: null,
-        targetClassName: null,
-        reason: isTop ? null : "Graduation is only allowed from Basic 9",
-      });
-      continue;
-    }
-
     // promote
     const sourceIndex = gesLevelIndex(source?.ges_level);
     if (sourceIndex < 0) {
@@ -323,7 +307,7 @@ export async function buildPromotionPreview(input: {
         outcome: "skip",
         targetClassId: null,
         targetClassName: null,
-        reason: "Basic 9: only graduation is allowed",
+        reason: "No next class is configured for Basic 9",
       });
       continue;
     }
@@ -404,7 +388,6 @@ export async function buildPromotionPreview(input: {
       sourceClassName: groupRows[0]?.sourceClassName ?? "Unknown class",
       promote: groupRows.filter((row) => row.outcome === "promote").length,
       repeat: groupRows.filter((row) => row.outcome === "repeat").length,
-      graduate: groupRows.filter((row) => row.outcome === "graduate").length,
       needsChoice: groupRows.filter((row) => row.outcome === "needs_choice").length,
       skipped: groupRows.filter((row) => row.outcome === "skip").length,
       targets: [...targets].map(([targetClassId, entry]) => ({
@@ -418,7 +401,6 @@ export async function buildPromotionPreview(input: {
   const totals = {
     promote: rows.filter((row) => row.outcome === "promote").length,
     repeat: rows.filter((row) => row.outcome === "repeat").length,
-    graduate: rows.filter((row) => row.outcome === "graduate").length,
     needsChoice: rows.filter((row) => row.outcome === "needs_choice").length,
     skipped: rows.filter((row) => row.outcome === "skip" && !row.applied).length,
     alreadyApplied: rows.filter((row) => row.applied).length,
@@ -445,7 +427,6 @@ export async function buildPromotionPreview(input: {
 export interface PromotionApplyResult {
   readonly promoted: number;
   readonly repeated: number;
-  readonly graduated: number;
   readonly failed: number;
   readonly failures: ReadonlyArray<{ readonly learnerId: string; readonly reason: string }>;
 }
@@ -488,11 +469,10 @@ export async function applyPromotions(input: {
   const admin = createSupabaseAdminClient();
   let promoted = 0;
   let repeated = 0;
-  let graduated = 0;
   const failures: { learnerId: string; reason: string }[] = [];
 
   for (const row of preview.preview.rows) {
-    if (row.outcome !== "promote" && row.outcome !== "repeat" && row.outcome !== "graduate") {
+    if (row.outcome !== "promote" && row.outcome !== "repeat") {
       continue;
     }
     try {
@@ -515,25 +495,13 @@ export async function applyPromotions(input: {
         promoted += 1;
       } else if (row.outcome === "repeat") {
         repeated += 1;
-      } else {
-        const { error } = await supabase
-          .from("learners")
-          .update({ status: "inactive" })
-          .eq("id", row.learnerId)
-          .eq("school_id", schoolId);
-        if (error) {
-          failures.push({ learnerId: row.learnerId, reason: "Could not mark the learner inactive" });
-          continue;
-        }
-        graduated += 1;
       }
 
       const { error: markError } = await admin
         .from("report_cards")
         .update({
           promotion_applied_at: new Date().toISOString(),
-          promotion_applied_class_id:
-            row.outcome === "graduate" ? null : row.targetClassId,
+          promotion_applied_class_id: row.targetClassId,
         })
         .eq("id", row.reportCardId)
         .eq("school_id", schoolId)
@@ -559,7 +527,6 @@ export async function applyPromotions(input: {
       termId,
       promoted,
       repeated,
-      graduated,
       failed: failures.length,
       failedLearnerIds: failures.map((failure) => failure.learnerId),
     },
@@ -567,6 +534,6 @@ export async function applyPromotions(input: {
 
   return {
     ok: true,
-    result: { promoted, repeated, graduated, failed: failures.length, failures },
+    result: { promoted, repeated, failed: failures.length, failures },
   };
 }

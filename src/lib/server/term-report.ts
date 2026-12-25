@@ -6,7 +6,7 @@ import {
   signedAssetUrl,
 } from "@/lib/security/private-storage";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
-
+import { nextClassName } from "@/lib/school/subjects";
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
 export interface TermReportSubject {
@@ -235,12 +235,10 @@ export async function getTermReport(input: {
 
   const promotedText =
     reportCard?.promotion_decision === "promote"
-      ? (learner.subjects.length ? "Promoted" : null)
+      ? nextClassName(sheet.className)
       : reportCard?.promotion_decision === "repeat"
-        ? "Repeat"
-        : reportCard?.promotion_decision === "graduate"
-          ? "Graduated"
-          : (reportCard?.promoted_to ?? null);
+        ? sheet.className
+        : null;
 
   const signedTeacherSignature = await signedAssetUrl(
     input.supabase,

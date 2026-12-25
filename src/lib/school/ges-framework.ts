@@ -104,7 +104,7 @@ export const GES_REFERENCE_SECTIONS: readonly GesReferenceSection[] = [
     summary:
       "Crèche uses developmental rubrics rather than numeric scores or letter grades.",
     points: [
-      "Each developmental item is rated VG (Very Good), G (Good) or NH (Needs Help) against the child's observed behaviour.",
+      "Creche uses developmental rubrics rated VG (Very Good), G (Good) or NH (Needs Help). Kindergarten 1-2 use Gold (G), Silver (S) and Bronze (B).",
       "Items are grouped under Practical, Health, Emotion and Social Development, Cognitive and Language Development, Music, Art and Creativity, and Environmental Studies (Oral).",
       "No class score, exam score or A1–F9 grade is produced for Crèche.",
       "The report card shows the rubric ratings under each heading.",
@@ -114,7 +114,7 @@ export const GES_REFERENCE_SECTIONS: readonly GesReferenceSection[] = [
     id: "nursery-kg",
     title: "3. Nursery (optional) and Kindergarten learning areas",
     summary:
-      "Nursery and KG are assessed through learning areas using the same VG / G / NH rubric.",
+      "Nursery 1-2 are assessed through learning areas using the VG / G / NH rubrics; Kindergarten 1-2 use Gold (G), Silver (S) and Bronze (B).",
     points: [
       "Nursery 1–2 and KG 1–2 are early-years classes, so they use rubric ratings rather than numeric totals.",
       "Learning areas cover language, numeracy, creative arts, physical development, environmental studies and social skills.",

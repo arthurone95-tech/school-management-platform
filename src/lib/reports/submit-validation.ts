@@ -11,7 +11,7 @@ export interface SubmitCheckSubject {
   readonly subjectName: string;
   readonly classScore: number | null;
   readonly examScore: number | null;
-  readonly rubric?: "VG" | "G" | "NH" | null;
+  readonly rubric?: "VG" | "G" | "NH" | "GOLD" | "SILVER" | "BRONZE" | null;
 }
 
 export interface SubmitCheckDetails {

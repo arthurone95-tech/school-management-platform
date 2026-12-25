@@ -1,7 +1,14 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 
 import type { SignOffMode } from "@/lib/administration/types";
@@ -17,7 +24,7 @@ export interface TerminalSubject {
   readonly position?: number | string | null;
   readonly remarks?: string | null;
   readonly grade?: string | null;
-  readonly rubric?: "VG" | "G" | "NH" | null;
+  readonly rubric?: "VG" | "G" | "NH" | "GOLD" | "SILVER" | "BRONZE" | null;
 }
 
 export interface TerminalBills {
@@ -84,6 +91,11 @@ function money(value: number | null | undefined): string {
   return typeof value === "number" ? value.toFixed(2) : "";
 }
 
+/** Arrears are treated as a positive amount on the report card. */
+function moneyAbs(value: number | null | undefined): string {
+  return typeof value === "number" ? Math.abs(value).toFixed(2) : "";
+}
+
 /** Scores are whole numbers in normal use; drop the trailing ".0" if present. */
 function score(value: number | null | undefined): string {
   if (value === null || value === undefined) return "–";
@@ -111,21 +123,86 @@ function sheetTitle(
   return "TERMINAL REPORT SHEET";
 }
 
-/* A4 is 210 x 297mm. With 8mm margins the sheet may use 194 x 275mm. */
+/* A4 is 210 x 297mm. With 8mm print margins the printable area is 194 x 281mm;
+   leave 2mm of slack so browser rounding never clips the outer borders. */
 const PX_PER_MM = 96 / 25.4;
 const SHEET_WIDTH = 194 * PX_PER_MM;
-const SHEET_MAX_HEIGHT = 275 * PX_PER_MM;
+const SHEET_MAX_HEIGHT = 279 * PX_PER_MM;
 const PAGE_WIDTH = 210 * PX_PER_MM;
 
-/** Shrinks a sheet that is too tall so that it always fits one A4 page. */
-function fitToPage(sheet: HTMLElement) {
-  sheet.style.zoom = "1";
-  sheet.style.width = `${SHEET_WIDTH}px`;
-  const height = sheet.offsetHeight;
-  if (height <= SHEET_MAX_HEIGHT) return;
-  const scale = SHEET_MAX_HEIGHT / height;
-  sheet.style.width = `${SHEET_WIDTH / scale}px`;
-  sheet.style.zoom = String(scale);
+const MAX_EXTRA_ROW_MM = 3.5;
+const MAX_EXTRA_GAP_MM = 2.5;
+const MIN_SCALE = 0.35;
+
+interface SheetFit {
+  readonly scale: number;
+  readonly rowExtraMm: number;
+  readonly gapExtraMm: number;
+}
+
+function applyFit(sheet: HTMLElement, fit: SheetFit) {
+  sheet.style.setProperty("--rc-extra-row", `${fit.rowExtraMm.toFixed(3)}mm`);
+  sheet.style.setProperty("--rc-extra-gap", `${fit.gapExtraMm.toFixed(3)}mm`);
+  sheet.style.zoom = String(fit.scale);
+  sheet.style.width = `${SHEET_WIDTH / fit.scale}px`;
+}
+
+function measuredHeight(sheet: HTMLElement, fit: SheetFit): number {
+  applyFit(sheet, fit);
+  return sheet.getBoundingClientRect().height;
+}
+
+/**
+ * Fills the single A4 page: first expands row height and spacing evenly when
+ * there is room left over, then finds the largest scale that still fits. Every
+ * candidate re-measures after its width and spacing change, because changing
+ * the width changes text wrapping.
+ */
+function computeFit(sheet: HTMLElement): SheetFit {
+  let fit: SheetFit = { scale: 1, rowExtraMm: 0, gapExtraMm: 0 };
+  let height = measuredHeight(sheet, fit);
+
+  if (height < SHEET_MAX_HEIGHT - 1) {
+    let lo = 0;
+    let hi = 1;
+    let best = fit;
+    for (let i = 0; i < 9; i += 1) {
+      const mid = (lo + hi) / 2;
+      const candidate: SheetFit = {
+        scale: 1,
+        rowExtraMm: mid * MAX_EXTRA_ROW_MM,
+        gapExtraMm: mid * MAX_EXTRA_GAP_MM,
+      };
+      if (measuredHeight(sheet, candidate) <= SHEET_MAX_HEIGHT) {
+        best = candidate;
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    fit = best;
+    height = measuredHeight(sheet, fit);
+  }
+
+  if (height > SHEET_MAX_HEIGHT) {
+    let lo = MIN_SCALE;
+    let hi = fit.scale;
+    let best: SheetFit = { ...fit, scale: lo };
+    for (let i = 0; i < 12; i += 1) {
+      const mid = (lo + hi) / 2;
+      const candidate: SheetFit = { ...fit, scale: mid };
+      if (measuredHeight(sheet, candidate) <= SHEET_MAX_HEIGHT) {
+        best = candidate;
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    fit = best;
+  }
+
+  applyFit(sheet, fit);
+  return fit;
 }
 
 const noopSubscribe = () => () => {};
@@ -190,6 +267,18 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
   } = props;
 
   const juniorHigh = isJuniorHigh(props.gesLevel, className);
+  const nurseryOrKg =
+    props.gesLevel === "nursery1" ||
+    props.gesLevel === "nursery2" ||
+    props.gesLevel === "kg1" ||
+    props.gesLevel === "kg2" ||
+    /(?:nursery\s*[12]|kindergarten\s*[12]|\bkg\s*[12])\b/i.test(className);
+  const kindergarten =
+    props.gesLevel === "kg1" ||
+    props.gesLevel === "kg2" ||
+    /(?:kindergarten\s*[12]|\bkg\s*[12])\b/i.test(className);
+  const creche =
+    props.gesLevel === "creche" || /cr[eè]che/i.test(className);
   const [fetchedLogo, setFetchedLogo] = useState<string | null>(null);
   const logoUrl = props.logoUrl ?? fetchedLogo;
   const frameRef = useRef<HTMLDivElement>(null);
@@ -217,10 +306,25 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
     };
   }, [props.logoUrl]);
 
-  // Fit both copies after every render: the one on screen and the one printed.
+  // Measure the print-width copy and apply the same result to screen and print.
+  const fitSheets = useCallback(() => {
+    if (!printRef.current) return;
+    const fit = computeFit(printRef.current);
+    if (screenRef.current) applyFit(screenRef.current, fit);
+  }, []);
+
   useLayoutEffect(() => {
-    if (screenRef.current) fitToPage(screenRef.current);
-    if (printRef.current) fitToPage(printRef.current);
+    fitSheets();
+    const onRefit = () => fitSheets();
+    window.addEventListener("resize", onRefit);
+    window.addEventListener("beforeprint", onRefit);
+    const printMedia = window.matchMedia("print");
+    printMedia.addEventListener("change", onRefit);
+    return () => {
+      window.removeEventListener("resize", onRefit);
+      window.removeEventListener("beforeprint", onRefit);
+      printMedia.removeEventListener("change", onRefit);
+    };
   });
 
   // Narrow screens see the whole page scaled down, with the same layout.
@@ -301,17 +405,25 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
   const createdAtDisplay = dateLabel(createdAt);
   const confirmedAtDisplay = dateLabel(confirmedAt) || createdAtDisplay;
 
-  const billParts = [
+  const billValues = [
     bills?.schoolFees,
     bills?.arrears,
     bills?.nextTermFee,
     bills?.motivationalFees,
     bills?.maintenanceFees,
     bills?.firstAid,
-  ].filter((value): value is number => typeof value === "number");
-  const billTotal =
-    bills?.total ??
-    (billParts.length > 0 ? billParts.reduce((sum, value) => sum + value, 0) : null);
+  ];
+  const hasAnyBill = billValues.some((value) => typeof value === "number");
+  // Arrears are added as a positive amount (never subtracted) on the report card.
+  const billTotal = hasAnyBill
+    ? billValues.reduce<number>((sum, value, index) => {
+        if (typeof value !== "number") return sum;
+        const amount = index === 1 ? Math.abs(value) : value;
+        return sum + amount;
+      }, 0)
+    : typeof bills?.total === "number"
+      ? bills.total
+      : null;
 
   const confirmed = reportStatus === "confirmed";
 
@@ -327,7 +439,7 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
       </header>
 
       <div className="rc-row">
-        <Field label="NAME" value={studentName} grow={4} />
+        <Field label="NAME" value={studentName.toUpperCase()} grow={4} />
         <Field label="TERM" value={term} />
       </div>
       <div className="rc-row">
@@ -350,21 +462,34 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
           <thead>
             <tr>
               <th>SUBJECTS</th>
-              <th>VG</th>
-              <th>G</th>
-              <th>NH</th>
+              {kindergarten ? (
+                <>
+                  <th>GOLD<br />(G)</th>
+                  <th>SILVER<br />(S)</th>
+                  <th>BRONZE<br />(B)</th>
+                </>
+              ) : (
+                <>
+                  <th>VG</th>
+                  <th>G</th>
+                  <th>NH</th>
+                </>
+              )}
               <th>REMARKS</th>
             </tr>
           </thead>
           <tbody>
             {subjects.map((subject) => {
               const rating = subject.rubric ?? subject.grade;
+              const isGold = rating === "GOLD" || rating === "VG";
+              const isSilver = rating === "SILVER" || rating === "G";
+              const isBronze = rating === "BRONZE" || rating === "NH";
               return (
                 <tr key={subject.name}>
                   <td>{subject.name}</td>
-                  <td>{rating === "VG" ? "✓" : ""}</td>
-                  <td>{rating === "G" ? "✓" : ""}</td>
-                  <td>{rating === "NH" ? "✓" : ""}</td>
+                  <td>{(kindergarten ? isGold : rating === "VG") ? "✓" : ""}</td>
+                  <td>{(kindergarten ? isSilver : rating === "G") ? "✓" : ""}</td>
+                  <td>{(kindergarten ? isBronze : rating === "NH") ? "✓" : ""}</td>
                   <td>{subject.remarks ?? "-"}</td>
                 </tr>
               );
@@ -437,33 +562,78 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
       </div>
 
       <div className="rc-boxes">
-        <table className="rc-table rc-key">
+        <table
+          className={
+            "rc-table rc-key " +
+            (earlyYears ? "rc-key--early" : "rc-key--basic") +
+            (kindergarten ? " rc-key--kg" : "")
+          }
+        >
+          <colgroup>
+            <col className="rc-key-col-level" />
+            <col className="rc-key-col-detail" />
+          </colgroup>
           <thead>
-            <tr><th>REMARKS</th></tr>
+            <tr>
+              <th colSpan={2}>LEVEL OF PROFICIENCY SCALE</th>
+            </tr>
+            <tr>
+              <th>PROFICIENCY</th>
+              <th>{earlyYears ? "DESCRIPTOR" : "SCORE"}</th>
+            </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>
-                {earlyYears ? (
-                  <dl>
-                    <div><dt>VG</dt><dd>- Very Good</dd></div>
-                    <div><dt>G</dt><dd>- Good</dd></div>
-                    <div><dt>NH</dt><dd>- Needs Help</dd></div>
-                  </dl>
-                ) : (
-                  <dl>
-                    {(juniorHigh ? JHS_BANDS : PRIMARY_BANDS).map((band) => (
-                      <div key={band.code}>
-                        <dt>{band.range}</dt>
-                        <dd>- {band.descriptor} ({band.code})</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-              </td>
-            </tr>
+            {earlyYears ? (
+              kindergarten ? (
+                <>
+                  <tr>
+                    <td className="rc-key-level">Gold</td>
+                    <td className="rc-key-detail">
+                      Demonstrates excellent mastery and flexible application of knowledge, skills, attitudes and values.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="rc-key-level">Silver</td>
+                    <td className="rc-key-detail">
+                      Demonstrates adequate mastery and independent application of fundamental knowledge, skills, attitudes and values.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="rc-key-level">Bronze</td>
+                    <td className="rc-key-detail">
+                      Demonstrates developing proficiency in knowledge, skills, attitudes and values, requiring some or continuous guidance to apply learning independently.
+                    </td>
+                  </tr>
+                </>
+              ) : (
+                <>
+                  <tr>
+                    <td className="rc-key-level">VG</td>
+                    <td className="rc-key-detail">Very Good</td>
+                  </tr>
+                  <tr>
+                    <td className="rc-key-level">G</td>
+                    <td className="rc-key-detail">Good</td>
+                  </tr>
+                  <tr>
+                    <td className="rc-key-level">NH</td>
+                    <td className="rc-key-detail">Needs Help</td>
+                  </tr>
+                </>
+              )
+            ) : (
+              (juniorHigh ? JHS_BANDS : PRIMARY_BANDS).map((band, index) => (
+                <tr key={band.code}>
+                  <td className="rc-key-level">
+                    {`${index + 1}: ${band.descriptor} (${band.code})`}
+                  </td>
+                  <td className="rc-key-detail">{band.range}</td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
+
         <table className="rc-table rc-bills">
           <thead>
             <tr><th colSpan={2}>BILLS</th></tr>
@@ -471,7 +641,7 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
           </thead>
           <tbody>
             <tr><td>School Fees</td><td>{money(bills?.schoolFees)}</td></tr>
-            <tr><td>Arrears</td><td>{money(bills?.arrears)}</td></tr>
+            <tr><td>Arrears</td><td>{moneyAbs(bills?.arrears)}</td></tr>
             <tr><td>Next Term Fees</td><td>{money(bills?.nextTermFee)}</td></tr>
             <tr><td>Motivational Fees</td><td>{money(bills?.motivationalFees)}</td></tr>
             <tr><td>Maintenance Fees</td><td>{money(bills?.maintenanceFees)}</td></tr>
@@ -486,13 +656,31 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
   return (
     <div className="terminal-report-card" ref={frameRef}>
       <div className="rc-page" ref={pageRef}>
-        <div className="rc-sheet" ref={screenRef}>{sheet}</div>
+        <div
+          className={
+            "rc-sheet" +
+            (creche ? " rc-sheet--creche" : "") +
+            (nurseryOrKg ? " rc-sheet--nursery-kg" : "")
+          }
+          ref={screenRef}
+        >
+          {sheet}
+        </div>
       </div>
       {mounted
         ? createPortal(
             <div className="rc-print-root" aria-hidden="true">
               <style>{"@page { size: A4 portrait; margin: 8mm; }"}</style>
-              <div className="rc-sheet" ref={printRef}>{sheet}</div>
+              <div
+                className={
+                  "rc-sheet rc-sheet--print" +
+                  (creche ? " rc-sheet--creche" : "") +
+                  (nurseryOrKg ? " rc-sheet--nursery-kg" : "")
+                }
+                ref={printRef}
+              >
+                {sheet}
+              </div>
             </div>,
             document.body,
           )

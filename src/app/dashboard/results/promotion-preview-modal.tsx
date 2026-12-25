@@ -14,7 +14,6 @@ const NETWORK_MESSAGE =
 interface ApplyResult {
   readonly promoted: number;
   readonly repeated: number;
-  readonly graduated: number;
   readonly failed: number;
 }
 
@@ -113,10 +112,7 @@ export function PromotionPreviewModal({
     (option) => !choices[option.sourceClassId],
   );
   const hasActionable =
-    (preview?.totals.promote ?? 0) +
-      (preview?.totals.repeat ?? 0) +
-      (preview?.totals.graduate ?? 0) >
-    0;
+    (preview?.totals.promote ?? 0) + (preview?.totals.repeat ?? 0) > 0;
 
   return (
     <Modal
@@ -150,8 +146,7 @@ export function PromotionPreviewModal({
       {error ? <Alert variant="error">{error}</Alert> : null}
       {result ? (
         <Alert variant="success">
-          Promoted {result.promoted}, repeated {result.repeated}, graduated{" "}
-          {result.graduated}
+          Promoted {result.promoted}, repeated {result.repeated}
           {result.failed > 0 ? `, ${result.failed} failed` : ""}. Promoted
           learners were moved to their new classes.
         </Alert>
@@ -173,8 +168,7 @@ export function PromotionPreviewModal({
 
           <p className="muted" style={{ margin: 0 }}>
             {preview.termName} · {preview.totals.promote} to promote ·{" "}
-            {preview.totals.repeat} to repeat · {preview.totals.graduate} to
-            graduate · {preview.totals.needsChoice} needing a choice ·{" "}
+            {preview.totals.repeat} to repeat · {preview.totals.needsChoice} needing a choice ·
             {preview.totals.skipped} skipped · {preview.totals.alreadyApplied}{" "}
             already applied
           </p>
@@ -186,7 +180,6 @@ export function PromotionPreviewModal({
                   <th>Source class</th>
                   <th>Promote</th>
                   <th>Repeat</th>
-                  <th>Graduate</th>
                   <th>Needs choice</th>
                   <th>Skipped</th>
                 </tr>
@@ -208,7 +201,6 @@ export function PromotionPreviewModal({
                       ) : null}
                     </td>
                     <td>{group.repeat}</td>
-                    <td>{group.graduate}</td>
                     <td>{group.needsChoice}</td>
                     <td>{group.skipped}</td>
                   </tr>

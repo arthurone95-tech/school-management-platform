@@ -29,7 +29,13 @@ import {
   GES_EXAM_SCORE_MAX,
   formatGesPosition,
 } from "@/lib/school/ges-calculator";
-import { isHeading, resolveSubjectsForClass } from "@/lib/school/subjects";
+import {
+  isHeading,
+  isKindergartenClass,
+  isKindergartenLevel,
+  nextClassName,
+  resolveSubjectsForClass,
+} from "@/lib/school/subjects";
 import {
   clampComponent,
   defaultTermId,
@@ -41,6 +47,65 @@ import {
   submitReportCard,
   type ScoreDraft,
 } from "../results-api";
+
+/**
+ * Kindergarten 1-2 rubrics are GOLD/SILVER/BRONZE; Creche and Nursery keep
+ * the developmental VG/G/NH rubrics.
+ */
+const RUBRIC_OPTION_LABELS: Readonly<Record<string, string>> = {
+  GOLD: "Gold (G)",
+  SILVER: "Silver (S)",
+  BRONZE: "Bronze (B)",
+  VG: "VG (Very Good)",
+  G: "G (Good)",
+  NH: "NH (Needs Help)",
+};
+
+function isKindergartenSheet(
+  sheet: {
+    readonly gesLevel?: string | null;
+    readonly className: string;
+  } | null | undefined,
+): boolean {
+  if (!sheet) return false;
+  return (
+    isKindergartenLevel(sheet.gesLevel ?? "") ||
+    isKindergartenClass(sheet.className)
+  );
+}
+
+type RubricOption = "GOLD" | "SILVER" | "BRONZE" | "VG" | "G" | "NH";
+
+function rubricOptionsForSheet(
+  sheet: {
+    readonly gesLevel?: string | null;
+    readonly className: string;
+  } | null | undefined,
+): readonly RubricOption[] {
+  return isKindergartenSheet(sheet)
+    ? (["GOLD", "SILVER", "BRONZE"] as const)
+    : (["VG", "G", "NH"] as const);
+}
+
+function rubricOptionLabel(option: string): string {
+  return RUBRIC_OPTION_LABELS[option] ?? option;
+}
+
+/**
+ * Live per-subject total from the draft class/exam values (class 50% + exam
+ * 50%). Falls back to the stored total when the draft is incomplete.
+ */
+function liveSubjectTotal(
+  entry: { readonly classScore: string; readonly examScore: string },
+  fallback: number | null,
+): number | null {
+  const classResult = readComponent(entry.classScore, GES_CLASS_SCORE_MAX);
+  const examResult = readComponent(entry.examScore, GES_EXAM_SCORE_MAX);
+  if (classResult.value === null || examResult.value === null) {
+    return fallback;
+  }
+  return classResult.value + examResult.value;
+}
 
 type TabId = "scores" | "details" | "report";
 
@@ -389,6 +454,28 @@ export function LearnerWorkspace({
     return { ok: true };
   }
 
+  // Live overall total from the draft class/exam values (class 50% + exam
+  // 50%). Falls back to the stored total while any component is incomplete.
+  const liveLearnerTotal = useMemo(() => {
+    if (!learner) return null;
+    const totals = learner.subjects.map((subject) => {
+      const entry = draft[subject.subjectName] ?? {
+        classScore: "",
+        examScore: "",
+      };
+      return liveSubjectTotal(entry, subject.totalScore);
+    });
+    if (totals.length === 0 || totals.some((total) => total === null)) {
+      return learner.totalScore;
+    }
+    const values: number[] = [];
+    for (const total of totals) {
+      if (total !== null) values.push(total);
+    }
+    const sum = values.reduce((acc, total) => acc + total, 0);
+    return Math.round((sum / values.length) * 100) / 100;
+  }, [draft, learner]);
+
   const currentMissingFields = useCallback((): MissingSubmitField[] => {
     if (!sheet || !learner) return [];
     const subjects = learner.subjects.map((subject) => {
@@ -460,7 +547,7 @@ export function LearnerWorkspace({
   }
 
   /** Tab 1 Next: ask before continuing when any subject score is still empty. */
-  function goToDetails() {
+  async function goToDetails() {
     const missingScores = currentMissingFields().filter(
       (item) => item.tab === "scores",
     );
@@ -468,6 +555,8 @@ export function LearnerWorkspace({
       setScoreSkipPrompt(missingScores);
       return;
     }
+    // Auto-save the completed score stage before moving on.
+    await persistScores(false);
     confirmDetails();
   }
 
@@ -558,6 +647,11 @@ export function LearnerWorkspace({
       return;
     }
     clearFeedback();
+    const saved = await saveReportDetails(reportDetailsPayload());
+    if (!saved.ok) {
+      showFeedback(saved.error);
+      return;
+    }
     setActiveTab("report");
     setFocusTarget(null);
   }
@@ -695,8 +789,19 @@ export function LearnerWorkspace({
             title="You have not finished the Scores tab"
             description="These subjects have no score entered. You can continue and fill them later."
             size="sm"
+            footer={
+              <div className="cluster">
+                <Button
+                  variant="ghost"
+                  onClick={() => setScoreSkipPrompt(null)}
+                >
+                  Cancel
+                </Button>
+                <Button onClick={confirmDetails}>Continue</Button>
+              </div>
+            }
           >
-            <div className="stack stack--sm">
+            <div className="score-skip-list">
               <ul className="learner-feedback__list" style={{ display: "block" }}>
                 {scoreSkipPrompt.map((item) => (
                   <li key={item.id}>
@@ -713,15 +818,6 @@ export function LearnerWorkspace({
                   </li>
                 ))}
               </ul>
-              <div className="cluster" style={{ justifyContent: "space-between" }}>
-                <Button
-                  variant="ghost"
-                  onClick={() => setScoreSkipPrompt(null)}
-                >
-                  Cancel
-                </Button>
-                <Button onClick={confirmDetails}>Continue</Button>
-              </div>
             </div>
           </Modal>
         )}
@@ -802,9 +898,7 @@ export function LearnerWorkspace({
 
           {sheet.earlyYears ? (
             <Alert variant="info">
-              {sheet.className} is an early-years class. Crèche, Nursery and
-              Kindergarten use developmental rubrics (VG/G/NH) instead of the Basic
-              1 to 9 50 + 50 numeric sheet.
+              {sheet.className} is an early-years class. Creche and Nursery use developmental rubrics (VG/G/NH). Kindergarten 1-2 use Gold, Silver and Bronze. Basic 1-9 use the 50% class score and 50% exam score.
             </Alert>
           ) : null}
 
@@ -821,7 +915,11 @@ export function LearnerWorkspace({
                   title="Scores"
                   description={
                     sheet.earlyYears
-                      ? `${learner.registrationNumber}. Use VG (Very Good), G (Good), or NH (Needs Help) for each learning area.`
+                      ? `${learner.registrationNumber}. ${
+                          isKindergartenSheet(sheet)
+                            ? "Use Gold (G), Silver (S), or Bronze (B) for each learning area."
+                            : "Use VG (Very Good), G (Good), or NH (Needs Help) for each learning area."
+                        }`
                       : isCustom
                         ? `${learner.registrationNumber}. Enter the class score for each component.`
                         : `${learner.registrationNumber}. Enter the class score out of 50 and the exam score out of 50.`
@@ -861,7 +959,7 @@ export function LearnerWorkspace({
                               {entry.name}
                             </span>
                             <div className="ges-rubric-options">
-                              {(["VG", "G", "NH"] as const).map((option) => (
+                              {(rubricOptionsForSheet(sheet)).map((option) => (
                                 <label
                                   key={option}
                                   className="ges-rubric-option"
@@ -883,7 +981,7 @@ export function LearnerWorkspace({
                                     }
                                     disabled={scoreLocked || saving}
                                   />
-                                  <span>{option}</span>
+                                  <span>{rubricOptionLabel(option)}</span>
                                 </label>
                               ))}
                               <button
@@ -923,6 +1021,10 @@ export function LearnerWorkspace({
                               classScore: "",
                               examScore: "",
                             };
+                            const liveTotal = liveSubjectTotal(
+                              entry,
+                              subject.totalScore,
+                            );
                             const classMissing = displayedMissing.some(
                               (item) =>
                                 item.id ===
@@ -992,9 +1094,9 @@ export function LearnerWorkspace({
                                   </td>
                                 ) : null}
                                 <td>
-                                  {subject.totalScore === null
+                                  {liveTotal === null
                                     ? "–"
-                                    : subject.totalScore.toFixed(1)}
+                                    : liveTotal.toFixed(1)}
                                 </td>
                               </tr>
                             );
@@ -1013,15 +1115,15 @@ export function LearnerWorkspace({
                         ? "Save qualitative ratings"
                         : "Save learner scores"}
                     </Button>
-                    <Button variant="secondary" onClick={goToDetails}>
+                    <Button variant="secondary" onClick={() => void goToDetails()}>
                       Next
                     </Button>
                   </div>
                   <p className="muted">
                     Total:{" "}
-                    {learner.totalScore === null
+                    {liveLearnerTotal === null
                       ? "–"
-                      : learner.totalScore.toFixed(1)}{" "}
+                      : liveLearnerTotal.toFixed(1)}{" "}
                     · Position: {formatGesPosition(learner.position)}
                   </p>
                 </CardBody>
@@ -1152,7 +1254,6 @@ export function LearnerWorkspace({
                         <option value="">No decision</option>
                         <option value="promote">Promote</option>
                         <option value="repeat">Repeat</option>
-                        <option value="graduate">Graduate</option>
                       </select>
                     </div>
                     <TextField
@@ -1319,12 +1420,10 @@ export function LearnerWorkspace({
                       teacherRemarks={reportDetails.teacherRemarks || null}
                       promotedTo={
                         reportDetails.promotionDecision === "promote"
-                          ? "Promoted"
+                          ? nextClassName(sheet.className)
                           : reportDetails.promotionDecision === "repeat"
-                            ? "Repeat"
-                            : reportDetails.promotionDecision === "graduate"
-                              ? "Graduated"
-                              : null
+                            ? sheet.className
+                            : null
                       }
                       bills={{
                         arrears:

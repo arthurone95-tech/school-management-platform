@@ -27,11 +27,13 @@ export interface GesSheetQuery {
   readonly termId: string | null;
 }
 
+export type GesRubricInput = "VG" | "G" | "NH" | "GOLD" | "SILVER" | "BRONZE";
+
 export interface GesSubjectScoreInput {
   readonly subjectName: string;
   readonly classScore: number | null;
   readonly examScore: number | null;
-  readonly rubric: "VG" | "G" | "NH" | null;
+  readonly rubric: GesRubricInput | null;
 }
 
 export interface GesScoreSubmitInput {
@@ -167,14 +169,18 @@ export function parseGesScoreSubmitInput(
       return { ok: false, message: validated.message };
     }
 
-    let rubric: "VG" | "G" | "NH" | null = null;
+    let rubric: GesRubricInput | null = null;
     if (has(raw, "rubrics") || has(raw, "rubric")) {
       const rawRubric = has(raw, "rubrics") ? raw["rubrics"] : raw["rubric"];
       const value = Array.isArray(rawRubric) ? rawRubric[0] : rawRubric;
-      if (value !== null && value !== "VG" && value !== "G" && value !== "NH") {
+      if (
+        value !== null &&
+        value !== "VG" && value !== "G" && value !== "NH" &&
+        value !== "GOLD" && value !== "SILVER" && value !== "BRONZE"
+      ) {
         return { ok: false, message: "Invalid qualitative rating." };
       }
-      rubric = (value as "VG" | "G" | "NH" | null) ?? null;
+      rubric = (value as GesRubricInput | null) ?? null;
     }
 
     scores.push({

@@ -172,6 +172,52 @@ export function isEarlyYearsLevel(level: string): boolean {
   );
 }
 
+/** Nursery 1-2 and KG 1-2 only (Creche excluded). */
+export function isNurseryOrKgLevel(level: string): boolean {
+  return level.startsWith("nursery") || level.startsWith("kg");
+}
+
+export function isKindergartenLevel(level: string): boolean {
+  return level.startsWith("kg");
+}
+
+export function isNurseryOrKgClass(className: string): boolean {
+  const key = normalise(className);
+  return key.includes("nursery") || key.startsWith("kg") || key.includes("kindergarten");
+}
+
+export function isKindergartenClass(className: string): boolean {
+  const key = normalise(className);
+  return key.startsWith("kg") || key.includes("kindergarten");
+}
+
+/** Next class on promotion (Creche -> Nursery 1 ... Basic 8 -> Basic 9).
+ *  Basic 9 has no next class and returns its own name. */
+export function nextClassName(className: string): string {
+  const key = className.trim().toLowerCase().replace(/\s+/g, " ");
+  const map: Record<string, string> = {
+    creche: "Nursery 1",
+    "crèche": "Nursery 1",
+    "nursery 1": "Nursery 2",
+    "nursery 2": "Kindergarten 1",
+    "kindergarten 1": "Kindergarten 2",
+    "kg 1": "Kindergarten 2",
+    "kg1": "Kindergarten 2",
+    "kindergarten 2": "Basic 1",
+    "kg 2": "Basic 1",
+    "kg2": "Basic 1",
+    "basic 1": "Basic 2",
+    "basic 2": "Basic 3",
+    "basic 3": "Basic 4",
+    "basic 4": "Basic 5",
+    "basic 5": "Basic 6",
+    "basic 6": "Basic 7",
+    "basic 7": "Basic 8",
+    "basic 8": "Basic 9",
+  };
+  return map[key] ?? className;
+}
+
 /** Human labels for the stored GES level keys. JHS keys stay for compatibility. */
 export const GES_LEVEL_LABELS: Readonly<Record<string, string>> = {
   creche: "Creche",

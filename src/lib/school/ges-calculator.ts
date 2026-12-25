@@ -56,8 +56,9 @@ export function isJuniorHigh(
   return /jhs|junior high|(basic|\bb\.?)\s*[789](?!\d)/i.test(className);
 }
 
-/** Qualitative rating used by Crèche, Nursery and Kindergarten. */
-export type GesRubric = "VG" | "G" | "NH";
+/** Qualitative rating used by Creche, Nursery and Kindergarten.
+ *  Creche/Nursery keep VG/G/NH. Kindergarten 1-2 use Gold/Silver/Bronze. */
+export type GesRubric = "VG" | "G" | "NH" | "GOLD" | "SILVER" | "BRONZE";
 
 export function gesRubricLabel(rubric: GesRubric): string {
   switch (rubric) {
@@ -67,8 +68,44 @@ export function gesRubricLabel(rubric: GesRubric): string {
       return "Good";
     case "NH":
       return "Needs Help";
+    case "GOLD":
+      return "Gold";
+    case "SILVER":
+      return "Silver";
+    case "BRONZE":
+      return "Bronze";
   }
 }
+
+export type KgRubric = "GOLD" | "SILVER" | "BRONZE";
+export type NurseryRubric = "VG" | "G" | "NH";
+
+export function isKgRubric(value: unknown): value is KgRubric {
+  return value === "GOLD" || value === "SILVER" || value === "BRONZE";
+}
+
+export function isNurseryRubric(value: unknown): value is NurseryRubric {
+  return value === "VG" || value === "G" || value === "NH";
+}
+
+/** Map legacy VG/G/NH to KG descriptors for backward compatibility. */
+export function normalizeKgRubric(value: unknown): KgRubric | null {
+  if (isKgRubric(value)) return value;
+  if (value === "VG") return "GOLD";
+  if (value === "G") return "SILVER";
+  if (value === "NH") return "BRONZE";
+  return null;
+}
+
+/** Map any legacy/new value to Nursery descriptors for backward compatibility. */
+export function normalizeNurseryRubric(value: unknown): NurseryRubric | null {
+  if (isNurseryRubric(value)) return value;
+  if (value === "GOLD") return "VG";
+  if (value === "SILVER") return "G";
+  if (value === "BRONZE") return "NH";
+  return null;
+}
+
 
 /** GES nine-point grading scale (A1..F9). */
 export type GesGrade =

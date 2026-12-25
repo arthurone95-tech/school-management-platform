@@ -4149,3 +4149,9 @@ body.sidebar-collapsed .sidebar__account-caret {
     margin: 12mm;
   }
 }
+
+/* Scrollable list area in the score-skip (incomplete fields) modal. */
+.score-skip-list {
+  max-height: min(48vh, 320px);
+  overflow-y: auto;
+}
