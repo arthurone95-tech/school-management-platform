@@ -123,86 +123,34 @@ function sheetTitle(
   return "TERMINAL REPORT SHEET";
 }
 
-/* A4 is 210 x 297mm. With 8mm print margins the printable area is 194 x 281mm;
-   leave 2mm of slack so browser rounding never clips the outer borders. */
+/* A4 is 210 x 297mm; with 8mm margins 194 x 281mm can be printed. A sheet is
+   never taller than 268mm, which leaves spare room for differences between
+   browsers and printers. */
 const PX_PER_MM = 96 / 25.4;
 const SHEET_WIDTH = 194 * PX_PER_MM;
-const SHEET_MAX_HEIGHT = 279 * PX_PER_MM;
+const SHEET_MAX_HEIGHT = 268 * PX_PER_MM;
 const PAGE_WIDTH = 210 * PX_PER_MM;
 
-const MAX_EXTRA_ROW_MM = 3.5;
-const MAX_EXTRA_GAP_MM = 2.5;
-const MIN_SCALE = 0.35;
-
-interface SheetFit {
-  readonly scale: number;
-  readonly rowExtraMm: number;
-  readonly gapExtraMm: number;
-}
-
-function applyFit(sheet: HTMLElement, fit: SheetFit) {
-  sheet.style.setProperty("--rc-extra-row", `${fit.rowExtraMm.toFixed(3)}mm`);
-  sheet.style.setProperty("--rc-extra-gap", `${fit.gapExtraMm.toFixed(3)}mm`);
-  sheet.style.zoom = String(fit.scale);
-  sheet.style.width = `${SHEET_WIDTH / fit.scale}px`;
-}
-
-function measuredHeight(sheet: HTMLElement, fit: SheetFit): number {
-  applyFit(sheet, fit);
-  return sheet.getBoundingClientRect().height;
-}
-
 /**
- * Fills the single A4 page: first expands row height and spacing evenly when
- * there is room left over, then finds the largest scale that still fits. Every
- * candidate re-measures after its width and spacing change, because changing
- * the width changes text wrapping.
+ * Shrinks a long report to the largest scale that fits one page. It only ever
+ * shrinks: rows are never stretched. Each try is re-measured because a new
+ * width changes how the text wraps.
  */
-function computeFit(sheet: HTMLElement): SheetFit {
-  let fit: SheetFit = { scale: 1, rowExtraMm: 0, gapExtraMm: 0 };
-  let height = measuredHeight(sheet, fit);
-
-  if (height < SHEET_MAX_HEIGHT - 1) {
-    let lo = 0;
-    let hi = 1;
-    let best = fit;
-    for (let i = 0; i < 9; i += 1) {
-      const mid = (lo + hi) / 2;
-      const candidate: SheetFit = {
-        scale: 1,
-        rowExtraMm: mid * MAX_EXTRA_ROW_MM,
-        gapExtraMm: mid * MAX_EXTRA_GAP_MM,
-      };
-      if (measuredHeight(sheet, candidate) <= SHEET_MAX_HEIGHT) {
-        best = candidate;
-        lo = mid;
-      } else {
-        hi = mid;
-      }
-    }
-    fit = best;
-    height = measuredHeight(sheet, fit);
+function fitToPage(sheet: HTMLElement) {
+  const fits = (scale: number) => {
+    sheet.style.zoom = String(scale);
+    sheet.style.width = `${SHEET_WIDTH / scale}px`;
+    return sheet.getBoundingClientRect().height <= SHEET_MAX_HEIGHT;
+  };
+  if (fits(1)) return;
+  let low = 0.35;
+  let high = 1;
+  for (let i = 0; i < 12; i += 1) {
+    const middle = (low + high) / 2;
+    if (fits(middle)) low = middle;
+    else high = middle;
   }
-
-  if (height > SHEET_MAX_HEIGHT) {
-    let lo = MIN_SCALE;
-    let hi = fit.scale;
-    let best: SheetFit = { ...fit, scale: lo };
-    for (let i = 0; i < 12; i += 1) {
-      const mid = (lo + hi) / 2;
-      const candidate: SheetFit = { ...fit, scale: mid };
-      if (measuredHeight(sheet, candidate) <= SHEET_MAX_HEIGHT) {
-        best = candidate;
-        lo = mid;
-      } else {
-        hi = mid;
-      }
-    }
-    fit = best;
-  }
-
-  applyFit(sheet, fit);
-  return fit;
+  fits(low);
 }
 
 const noopSubscribe = () => () => {};
@@ -306,25 +254,16 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
     };
   }, [props.logoUrl]);
 
-  // Measure the print-width copy and apply the same result to screen and print.
-  const fitSheets = useCallback(() => {
-    if (!printRef.current) return;
-    const fit = computeFit(printRef.current);
-    if (screenRef.current) applyFit(screenRef.current, fit);
-  }, []);
-
+  // Fit the off-screen print copy, then give the screen copy the same size.
   useLayoutEffect(() => {
-    fitSheets();
-    const onRefit = () => fitSheets();
-    window.addEventListener("resize", onRefit);
-    window.addEventListener("beforeprint", onRefit);
-    const printMedia = window.matchMedia("print");
-    printMedia.addEventListener("change", onRefit);
-    return () => {
-      window.removeEventListener("resize", onRefit);
-      window.removeEventListener("beforeprint", onRefit);
-      printMedia.removeEventListener("change", onRefit);
-    };
+    const print = printRef.current;
+    const screen = screenRef.current;
+    if (!print) return;
+    fitToPage(print);
+    if (screen) {
+      screen.style.zoom = print.style.zoom;
+      screen.style.width = print.style.width;
+    }
   });
 
   // Narrow screens see the whole page scaled down, with the same layout.

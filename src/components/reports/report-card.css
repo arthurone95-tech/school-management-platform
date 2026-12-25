@@ -14,12 +14,10 @@
 }
 .rc-sheet {
   --rc-line: 1px solid #000;
-  --rc-row: 6.2mm;
+  --rc-row: 6.6mm;
   display: flow-root;
   box-sizing: border-box;
   padding: 0.5mm; /* keeps all four outer borders inside .rc-print-root */
-  --rc-extra-row: 0mm;
-  --rc-extra-gap: 0mm;
   color: #000;
   background: #fff;
   font-family: "Times New Roman", Tinos, Times, serif;
@@ -49,7 +47,7 @@
 .rc-title { margin: 1mm 0 0; font-weight: 700; font-size: 11pt; }
 
 /* "LABEL: ______" lines */
-.rc-row { display: flex; gap: 3mm; margin-top: calc(1.4mm + var(--rc-extra-gap)); }
+.rc-row { display: flex; gap: 3mm; margin-top: 1.4mm; }
 .rc-field { display: flex; flex: 1 1 0; align-items: flex-end; gap: 1.5mm; min-width: 0; }
 .rc-field__label { font-weight: 700; white-space: nowrap; }
 .rc-field__value {
@@ -79,9 +77,9 @@
 .rc-sheet .rc-table th { font-weight: 700; background: #fff; }
 
 .rc-sheet .rc-subjects {
-  margin: calc(3mm + var(--rc-extra-gap)) 0 calc(3.5mm + var(--rc-extra-gap));
+  margin: 3mm 0 3.5mm;
 } /* space under NEXT TERM BEGINS */
-.rc-sheet .rc-subjects td { height: calc(var(--rc-row) + var(--rc-extra-row)); }
+.rc-sheet .rc-subjects td { height: var(--rc-row); }
 .rc-sheet .rc-subjects th:first-child { width: 29%; }
 .rc-sheet .rc-subjects th:nth-child(2),
 .rc-sheet .rc-subjects th:nth-child(3),
@@ -99,14 +97,14 @@
 
 /* Signatures */
 .rc-signatures-title {
-  margin: calc(3mm + var(--rc-extra-gap)) 0 0;
+  margin: 3mm 0 0;
   font-weight: 700;
   text-align: center;
   text-decoration: underline;
 }
 .rc-signatures {
   gap: 14mm;
-  margin-bottom: calc(3.5mm + var(--rc-extra-gap));
+  margin-bottom: 3.5mm;
 } /* space above the two boxes */
 .rc-signatures .rc-field__value { display: flex; height: 11mm; align-items: flex-end; justify-content: center; }
 .rc-signature { max-width: 100%; max-height: 10.5mm; object-fit: contain; }
@@ -119,24 +117,23 @@
 .rc-sheet--creche .rc-subjects th,
 .rc-sheet--creche .rc-subjects td { padding: 0.25mm 1mm; line-height: 1.08; }
 
-/* Print-layout spacing is applied to the off-screen print copy at all times,
-   so screen and print are measured with the same geometry and get the same fit. */
-.rc-sheet--print.rc-sheet--nursery-kg .rc-row { margin-top: calc(2.8mm + var(--rc-extra-gap)); }
-.rc-sheet--print.rc-sheet--nursery-kg .rc-subjects {
-  margin: calc(5mm + var(--rc-extra-gap)) 0 calc(6mm + var(--rc-extra-gap));
+/* Nursery and KG have few subjects, so they get roomier rows. */
+.rc-sheet.rc-sheet--nursery-kg .rc-row { margin-top: 2.8mm; }
+.rc-sheet.rc-sheet--nursery-kg .rc-subjects {
+  margin: 5mm 0 6mm;
 }
-.rc-sheet--print.rc-sheet--nursery-kg .rc-subjects td {
-  height: calc(8.5mm + var(--rc-extra-row));
+.rc-sheet.rc-sheet--nursery-kg .rc-subjects td {
+  height: 8.5mm;
 }
-.rc-sheet--print.rc-sheet--nursery-kg .rc-signatures-title {
-  margin-top: calc(5mm + var(--rc-extra-gap));
+.rc-sheet.rc-sheet--nursery-kg .rc-signatures-title {
+  margin-top: 5mm;
 }
-.rc-sheet--print.rc-sheet--nursery-kg .rc-signatures {
-  margin-bottom: calc(6mm + var(--rc-extra-gap));
+.rc-sheet.rc-sheet--nursery-kg .rc-signatures {
+  margin-bottom: 6mm;
   gap: 16mm;
 }
-.rc-sheet--print.rc-sheet--nursery-kg .rc-boxes {
-  margin-top: calc(3mm + var(--rc-extra-gap));
+.rc-sheet.rc-sheet--nursery-kg .rc-boxes {
+  margin-top: 3mm;
 }
 
 /* Proficiency scale and bills, side by side. fr columns share the space left
@@ -154,8 +151,8 @@
 .rc-sheet .rc-key td { padding: 0.5mm 1mm; font-size: 10.5pt; }
 .rc-sheet .rc-key--basic .rc-key-col-level { width: 68%; }
 .rc-sheet .rc-key--basic .rc-key-col-detail { width: 32%; }
-.rc-sheet .rc-key--early .rc-key-col-level { width: 22%; }
-.rc-sheet .rc-key--early .rc-key-col-detail { width: 78%; }
+.rc-sheet .rc-key--early .rc-key-col-level { width: 30%; }
+.rc-sheet .rc-key--early .rc-key-col-detail { width: 70%; }
 .rc-sheet .rc-key td { text-align: left; vertical-align: middle; }
 .rc-sheet .rc-key--basic .rc-key-level { white-space: nowrap; }
 .rc-sheet .rc-key--basic .rc-key-detail { text-align: center; }
@@ -195,9 +192,15 @@
   }
   .rc-print-root {
     position: static;
-    height: 279mm;
-    margin: 0 auto;
-    overflow: hidden;
+    margin: 0 auto; /* no fixed height: nothing can be cut off */
     break-inside: avoid;
   }
 }
+
+/* Creche skills are long sentences: a wider first column means fewer wrapped
+   lines, so the whole sheet prints with larger text. */
+.rc-sheet.rc-sheet--creche .rc-subjects--early th:first-child { width: 46%; }
+.rc-sheet.rc-sheet--creche .rc-subjects--early th:nth-child(2),
+.rc-sheet.rc-sheet--creche .rc-subjects--early th:nth-child(3),
+.rc-sheet.rc-sheet--creche .rc-subjects--early th:nth-child(4) { width: 10%; }
+.rc-sheet.rc-sheet--creche .rc-subjects--early th:nth-child(5) { width: 24%; }

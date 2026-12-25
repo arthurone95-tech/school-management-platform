@@ -165,9 +165,9 @@ describe("report redesign contracts", () => {
     const css = source("src/components/reports/report-card.css");
     expect(css).toContain("font-size: 10.5pt;");
     expect(css).toContain("@media print");
-    expect(css).toContain(".rc-sheet--print.rc-sheet--nursery-kg .rc-row");
-    expect(css).toContain(".rc-sheet--print.rc-sheet--nursery-kg .rc-subjects td");
-    expect(css).toContain("height: calc(8.5mm + var(--rc-extra-row))");
+    expect(css).toContain(".rc-sheet.rc-sheet--nursery-kg .rc-row");
+    expect(css).toContain(".rc-sheet.rc-sheet--nursery-kg .rc-subjects td");
+    expect(css).toContain("height: 8.5mm;");
   });
 
   it("uses colgroups for class-specific proficiency widths and safe box borders", () => {
@@ -183,8 +183,8 @@ describe("report redesign contracts", () => {
     expect(css).toContain("width: 100%;");
     expect(css).toContain(".rc-sheet .rc-key--basic .rc-key-col-level { width: 68%; }");
     expect(css).toContain(".rc-sheet .rc-key--basic .rc-key-col-detail { width: 32%; }");
-    expect(css).toContain(".rc-sheet .rc-key--early .rc-key-col-level { width: 22%; }");
-    expect(css).toContain(".rc-sheet .rc-key--early .rc-key-col-detail { width: 78%; }");
+    expect(css).toContain(".rc-sheet .rc-key--early .rc-key-col-level { width: 30%; }");
+    expect(css).toContain(".rc-sheet .rc-key--early .rc-key-col-detail { width: 70%; }");
     expect(css).toContain(".rc-sheet .rc-key--basic .rc-key-level { white-space: nowrap; }");
     expect(css).toContain(".rc-sheet .rc-key--early .rc-key-level,");
     expect(css).toContain(".rc-sheet .rc-key--kg .rc-key-detail { text-align: left; }");
@@ -193,16 +193,13 @@ describe("report redesign contracts", () => {
     expect(css).not.toMatch(/margin-left: -|margin-right: -/);
   });
 
-  it("fits the sheet to one A4 page with measured re-scaling and even spacing", () => {
+  it("shrinks long reports to one A4 page without stretching or clipping", () => {
     const card = source("src/components/reports/TerminalReportCard.tsx");
-    expect(card).toContain("function computeFit(");
-    expect(card).toContain("function measuredHeight(");
-    expect(card).toContain("getBoundingClientRect().height");
-    expect(card).toContain("SHEET_MAX_HEIGHT = 279 * PX_PER_MM");
-    expect(card).toContain("MAX_EXTRA_ROW_MM");
-    expect(card).toContain("MAX_EXTRA_GAP_MM");
-    expect(card).toContain("applyFit(screenRef.current, fit)");
-    expect(card).toContain('window.addEventListener("beforeprint", onRefit)');
+    const css = source("src/components/reports/report-card.css");
+    expect(card).toContain("SHEET_MAX_HEIGHT = 268 * PX_PER_MM");
+    expect(card).toContain("function fitToPage(");
+    expect(card).not.toContain("MAX_EXTRA_ROW_MM");
+    expect(css.slice(css.indexOf("@media print"))).not.toContain("overflow: hidden");
   });
 
   it("calculates live totals, auto-saves on Next, and keeps warning actions visible", () => {
