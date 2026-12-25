@@ -42,6 +42,23 @@ function readSignOffMode(
   return signatureUrl ? "draw" : "stamp";
 }
 
+function readBillOptionalItems(value: unknown): string[] {
+  const defaults = [
+    "School Fees",
+    "Motivational Fees",
+    "Maintenance Fees",
+    "First Aid",
+  ];
+  if (!Array.isArray(value)) return defaults;
+  const items = value
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.trim())
+    .filter((v) => v.length > 0 && v.length <= 60)
+    .slice(0, 4);
+  if (items.length > 0) return items;
+  return value.length === 0 ? [] : defaults;
+}
+
 export async function getSchoolProfile(
   supabase: ServerClient,
   schoolId: string,
@@ -49,7 +66,7 @@ export async function getSchoolProfile(
   const { data, error } = await supabase
     .from("schools")
     .select(
-      "id, name, code, status, physical_address, primary_phone, secondary_phone, official_email, website, logo_url, headmaster_signature_url, sign_off_mode, headmaster_name, headmaster_title",
+      "id, name, code, status, physical_address, primary_phone, secondary_phone, official_email, website, logo_url, headmaster_signature_url, sign_off_mode, headmaster_name, headmaster_title, bill_optional_items",
     )
     .eq("id", schoolId)
     .maybeSingle();
@@ -76,6 +93,7 @@ export async function getSchoolProfile(
     ),
     headmasterName: (data.headmaster_name as string | null) ?? null,
     headmasterTitle: (data.headmaster_title as string | null) ?? null,
+    billOptionalItems: readBillOptionalItems((data as Record<string, unknown>).bill_optional_items),
   };
 }
 
@@ -101,6 +119,7 @@ export async function updateSchoolProfile(options: {
   readonly signOffMode?: SignOffMode;
   readonly headmasterName?: string | null;
   readonly headmasterTitle?: string | null;
+  readonly billOptionalItems?: readonly string[];
 }): Promise<UpdateSchoolProfileResult> {
   const {
     supabase,
@@ -116,6 +135,7 @@ export async function updateSchoolProfile(options: {
     signOffMode,
     headmasterName,
     headmasterTitle,
+    billOptionalItems,
   } = options;
 
   const patch: Record<string, unknown> = {
@@ -139,13 +159,16 @@ export async function updateSchoolProfile(options: {
   if (headmasterTitle !== undefined) {
     patch.headmaster_title = headmasterTitle;
   }
+  if (billOptionalItems !== undefined) {
+    patch.bill_optional_items = billOptionalItems;
+  }
 
   const { data, error } = await supabase
     .from("schools")
     .update(patch)
     .eq("id", schoolId)
     .select(
-      "id, name, code, status, physical_address, primary_phone, secondary_phone, official_email, website, logo_url, headmaster_signature_url, sign_off_mode, headmaster_name, headmaster_title",
+      "id, name, code, status, physical_address, primary_phone, secondary_phone, official_email, website, logo_url, headmaster_signature_url, sign_off_mode, headmaster_name, headmaster_title, bill_optional_items",
     )
     .maybeSingle();
 
@@ -185,6 +208,7 @@ export async function updateSchoolProfile(options: {
       ),
       headmasterName: (data.headmaster_name as string | null) ?? null,
       headmasterTitle: (data.headmaster_title as string | null) ?? null,
+      billOptionalItems: readBillOptionalItems((data as Record<string, unknown>).bill_optional_items),
     },
   };
 }

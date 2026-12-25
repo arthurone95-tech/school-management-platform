@@ -111,22 +111,36 @@ describe("report redesign contracts", () => {
     expect(promotions).not.toMatch(/["']graduate["']/i);
     expect(modal).not.toMatch(/graduate/i);
     expect(route).not.toContain('"graduate"');
-    expect(promotions).toContain('"promote" | "repeat"');
-    expect(route).toContain('["promote", "repeat"]');
+    expect(promotions).toContain('"promote" | "repeat" | "pending"');
+    expect(route).toContain('["promote", "repeat", "pending"]');
+  });
+
+  it("adds the Pending decision and shows a dash in Promoted to", () => {
+    const workspace = source(
+      "src/app/dashboard/results/learner/learner-workspace.tsx",
+    );
+    const termReport = source("src/lib/server/term-report.ts");
+
+    expect(workspace).toContain('<option value="pending">Pending</option>');
+    expect(workspace).toContain(
+      'reportDetails.promotionDecision === "pending"',
+    );
+    expect(workspace).toContain('? "-"');
+    expect(termReport).toContain(
+      'reportCard?.promotion_decision === "pending"',
+    );
+    expect(termReport).toContain('? "-"');
   });
 
   it("uppercases student names and computes bill totals with positive arrears", () => {
     const card = source("src/components/reports/TerminalReportCard.tsx");
     expect(card).toContain("studentName.toUpperCase()");
-    expect(card).toContain("Math.abs(value)");
-    expect(card).toContain("billValues.reduce<number>");
+    expect(card).toContain("Math.abs(bills?.arrears ?? 0)");
+    expect(card).toContain("optionalItems");
     for (const field of [
-      "bills?.schoolFees",
       "bills?.arrears",
       "bills?.nextTermFee",
-      "bills?.motivationalFees",
-      "bills?.maintenanceFees",
-      "bills?.firstAid",
+      "optionalItems",
     ]) {
       expect(card).toContain(field);
     }

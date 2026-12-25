@@ -58,6 +58,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     signOffMode: parsed.value.signOffMode,
     headmasterName: parsed.value.headmasterName,
     headmasterTitle: parsed.value.headmasterTitle,
+    billOptionalItems: parsed.value.billOptionalItems,
   });
 
   if (!result.ok) {

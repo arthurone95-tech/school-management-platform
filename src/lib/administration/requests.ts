@@ -211,6 +211,7 @@ export function parseSchoolProfileUpdateInput(body: unknown): ParseResult<{
   signOffMode?: SignOffMode;
   headmasterName?: string | null;
   headmasterTitle?: string | null;
+  billOptionalItems?: string[];
 }> {
   if (!isRecord(body)) {
     return { ok: false, message: "Enter the school name." };
@@ -286,6 +287,26 @@ export function parseSchoolProfileUpdateInput(body: unknown): ParseResult<{
     };
   }
 
+  let billOptionalItems: string[] | undefined;
+  if (has(body as Record<string, unknown>, "billOptionalItems")) {
+    const rawItems = (body as Record<string, unknown>)["billOptionalItems"];
+    if (!Array.isArray(rawItems) || rawItems.length > 4) {
+      return { ok: false, message: "Enter up to 4 bill items." };
+    }
+    const cleaned: string[] = [];
+    for (const item of rawItems) {
+      if (typeof item !== "string") {
+        return { ok: false, message: "Enter a valid bill item name." };
+      }
+      const trimmed = item.trim();
+      if (trimmed.length < 1 || trimmed.length > 60) {
+        return { ok: false, message: "Each bill item name must be 1 to 60 characters." };
+      }
+      cleaned.push(trimmed);
+    }
+    billOptionalItems = cleaned;
+  }
+
   return {
     ok: true,
     value: {
@@ -302,6 +323,7 @@ export function parseSchoolProfileUpdateInput(body: unknown): ParseResult<{
       ...(signOffMode !== undefined ? { signOffMode } : {}),
       ...(headmasterName !== undefined ? { headmasterName } : {}),
       ...(headmasterTitle !== undefined ? { headmasterTitle } : {}),
+      ...(billOptionalItems !== undefined ? { billOptionalItems } : {}),
     },
   };
 

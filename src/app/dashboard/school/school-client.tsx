@@ -520,6 +520,16 @@ export function SchoolClient({
         </Card>
       ) : null}
 
+      {canManageSchool && profile !== null ? (
+        <BillItemsSettings
+          profile={profile}
+          onSaved={(school) => {
+            setProfile(school);
+            router.refresh();
+          }}
+        />
+      ) : null}
+
       {canReadClasses ? (
         <Card>
           <CardHeader
@@ -580,5 +590,113 @@ export function SchoolClient({
         />
       </div>
     </div>
+  );
+}
+
+function BillItemsSettings({
+  profile,
+  onSaved,
+}: {
+  readonly profile: SchoolProfile;
+  readonly onSaved: (school: SchoolProfile) => void;
+}) {
+  const [items, setItems] = useState<string[]>(() => [...profile.billOptionalItems]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  function updateItem(index: number, value: string) {
+    setItems((current) => current.map((item, i) => (i === index ? value : item)));
+  }
+
+  function addItem() {
+    setItems((current) => (current.length >= 4 ? current : [...current, ""]));
+  }
+
+  function removeItem(index: number) {
+    setItems((current) => current.filter((_, i) => i !== index));
+  }
+
+  async function save() {
+    const cleaned = items.map((item) => item.trim());
+    if (cleaned.some((item) => item.length === 0)) {
+      setError("Enter a name for each bill item, or remove the empty row.");
+      return;
+    }
+    if (cleaned.some((item) => item.length > 60)) {
+      setError("Each bill item name must be 60 characters or less.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    const result = await postJson("/api/staff/school/update", {
+      name: profile.name,
+      physicalAddress: profile.physicalAddress,
+      primaryPhone: profile.primaryPhone,
+      secondaryPhone: profile.secondaryPhone,
+      officialEmail: profile.officialEmail,
+      website: profile.website,
+      logoUrl: profile.logoUrl,
+      billOptionalItems: cleaned,
+    });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    setNotice("Bill items saved.");
+    onSaved({ ...profile, billOptionalItems: cleaned });
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Report card bill items"
+        description="Fee arrears and Next term fee always appear on report cards. Add up to 4 more bill items for your school. Teachers will enter the amount for each item per student."
+      />
+      <CardBody className="stack stack--sm">
+        {error ? <Alert variant="error">{error}</Alert> : null}
+        {notice ? <Alert variant="success">{notice}</Alert> : null}
+        <div className="stack stack--sm">
+          <div className="record">
+            <div className="record__main">
+              <p className="record__title">Fee arrears</p>
+              <p className="record__meta">Fixed item (always shown)</p>
+            </div>
+          </div>
+          <div className="record">
+            <div className="record__main">
+              <p className="record__title">Next term fee</p>
+              <p className="record__meta">Fixed item (always shown)</p>
+            </div>
+          </div>
+          {items.map((item, index) => (
+            <div className="cluster cluster--wide" key={index} style={{ alignItems: "flex-end" }}>
+              <div style={{ flex: 1 }}>
+                <TextField
+                  label={`Bill item ${index + 1}`}
+                  name={`billItem${index + 1}`}
+                  value={item}
+                  onChange={(e) => updateItem(index, e.target.value)}
+                  maxLength={60}
+                />
+              </div>
+              <Button type="button" variant="ghost" size="sm" onClick={() => removeItem(index)}>
+                Remove
+              </Button>
+            </div>
+          ))}
+        </div>
+        <div className="cluster">
+          <Button type="button" variant="secondary" size="sm" onClick={addItem} disabled={items.length >= 4}>
+            Add bill item
+          </Button>
+          <Button type="button" size="sm" loading={saving} onClick={() => void save()}>
+            {saving ? "Saving..." : "Save bill items"}
+          </Button>
+        </div>
+      </CardBody>
+    </Card>
   );
 }

@@ -27,14 +27,16 @@ export interface TerminalSubject {
   readonly rubric?: "VG" | "G" | "NH" | "GOLD" | "SILVER" | "BRONZE" | null;
 }
 
+export interface TerminalBillItem {
+  readonly label: string;
+  readonly amount: number | null;
+}
+
 export interface TerminalBills {
-  readonly schoolFees?: number | null;
   readonly arrears?: number | null;
   readonly nextTermFee?: number | null;
-  readonly motivationalFees?: number | null;
-  readonly maintenanceFees?: number | null;
-  readonly firstAid?: number | null;
   readonly total?: number | null;
+  readonly optionalItems?: readonly TerminalBillItem[];
 }
 
 export interface TerminalReportCardProps {
@@ -344,22 +346,23 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
   const createdAtDisplay = dateLabel(createdAt);
   const confirmedAtDisplay = dateLabel(confirmedAt) || createdAtDisplay;
 
+  const optionalItems = [0, 1, 2, 3].map((i) => {
+    const item = bills?.optionalItems?.[i] ?? { label: "", amount: null };
+    const label = item.label?.trim() ?? "";
+    // Amounts for removed (unlabelled) slots are ignored.
+    return { label, amount: label ? item.amount : null };
+  });
   const billValues = [
-    bills?.schoolFees,
     bills?.arrears,
     bills?.nextTermFee,
-    bills?.motivationalFees,
-    bills?.maintenanceFees,
-    bills?.firstAid,
+    ...optionalItems.map((item) => item.amount),
   ];
   const hasAnyBill = billValues.some((value) => typeof value === "number");
   // Arrears are added as a positive amount (never subtracted) on the report card.
   const billTotal = hasAnyBill
-    ? billValues.reduce<number>((sum, value, index) => {
-        if (typeof value !== "number") return sum;
-        const amount = index === 1 ? Math.abs(value) : value;
-        return sum + amount;
-      }, 0)
+    ? (Math.abs(bills?.arrears ?? 0) +
+        (bills?.nextTermFee ?? 0) +
+        optionalItems.reduce((sum, item) => sum + (typeof item.amount === "number" ? item.amount : 0), 0))
     : typeof bills?.total === "number"
       ? bills.total
       : null;
@@ -579,12 +582,14 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
             <tr><th>ITEM</th><th>GH¢</th></tr>
           </thead>
           <tbody>
-            <tr><td>School Fees</td><td>{money(bills?.schoolFees)}</td></tr>
-            <tr><td>Arrears</td><td>{moneyAbs(bills?.arrears)}</td></tr>
-            <tr><td>Next Term Fees</td><td>{money(bills?.nextTermFee)}</td></tr>
-            <tr><td>Motivational Fees</td><td>{money(bills?.motivationalFees)}</td></tr>
-            <tr><td>Maintenance Fees</td><td>{money(bills?.maintenanceFees)}</td></tr>
-            <tr><td>First Aid</td><td>{money(bills?.firstAid)}</td></tr>
+            <tr><td>Fee arrears</td><td>{moneyAbs(bills?.arrears)}</td></tr>
+            <tr><td>Next term fee</td><td>{money(bills?.nextTermFee)}</td></tr>
+            {optionalItems.map((item, index) => (
+              <tr key={index}>
+                <td>{item.label || "\u00A0"}</td>
+                <td>{money(item.amount)}</td>
+              </tr>
+            ))}
             <tr className="rc-total"><td>TOTAL</td><td>{money(billTotal)}</td></tr>
           </tbody>
         </table>

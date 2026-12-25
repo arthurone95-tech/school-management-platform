@@ -44,6 +44,7 @@ export interface TermReport {
     readonly arrears: number | null;
     readonly nextTermFee: number | null;
     readonly total: number | null;
+    readonly optionalItems: ReadonlyArray<{ readonly label: string; readonly amount: number | null }>;
   };
   readonly earlyYears: boolean;
 }
@@ -71,9 +72,9 @@ export async function getTermReport(input: {
 
   const { data: school } = await input.supabase
     .from("schools")
-    .select("name")
+    .select("name, logo_url, headmaster_signature_url, bill_optional_items")
     .eq("id", input.schoolId)
-    .maybeSingle<{ name: string }>();
+    .maybeSingle<{ name: string; logo_url: string | null; headmaster_signature_url: string | null; bill_optional_items: unknown }>();
 
   // The class lives in learner_class_placements (open row), not on learners.
   const [{ data: learnerRow }, { data: placementRow }] = await Promise.all([
@@ -200,7 +201,7 @@ export async function getTermReport(input: {
   const { data: reportCard } = await input.supabase
     .from("report_cards")
     .select(
-      "status, conduct, attitude, interest, teacher_remarks, headmaster_remark, promoted_to, promotion_decision, next_term_begins, attendance_present_override, attendance_total_override, fee_arrears, next_term_fee, total_balance, teacher_signature_url",
+      "status, conduct, attitude, interest, teacher_remarks, headmaster_remark, promoted_to, promotion_decision, next_term_begins, attendance_present_override, attendance_total_override, fee_arrears, next_term_fee, total_balance, bill_item_1_amount, bill_item_2_amount, bill_item_3_amount, bill_item_4_amount, teacher_signature_url",
     )
     .eq("school_id", input.schoolId)
     .eq("learner_id", input.learnerId)
@@ -220,6 +221,10 @@ export async function getTermReport(input: {
       fee_arrears: number | null;
       next_term_fee: number | null;
       total_balance: number | null;
+      bill_item_1_amount: number | null;
+      bill_item_2_amount: number | null;
+      bill_item_3_amount: number | null;
+      bill_item_4_amount: number | null;
       teacher_signature_url: string | null;
     }>();
 
@@ -238,7 +243,9 @@ export async function getTermReport(input: {
       ? nextClassName(sheet.className)
       : reportCard?.promotion_decision === "repeat"
         ? sheet.className
-        : null;
+        : reportCard?.promotion_decision === "pending"
+          ? "-"
+          : null;
 
   const signedTeacherSignature = await signedAssetUrl(
     input.supabase,
@@ -277,11 +284,31 @@ export async function getTermReport(input: {
       reportCard?.status === "confirmed" ? "confirmed" : "draft",
     teacherSignatureUrl: signedTeacherSignature,
     promotedTo: promotedText,
-    bills: {
-      arrears: reportCard?.fee_arrears ?? null,
-      nextTermFee: reportCard?.next_term_fee ?? null,
-      total: reportCard?.total_balance ?? null,
-    },
+    bills: (() => {
+      const defaults = ["School Fees", "Motivational Fees", "Maintenance Fees", "First Aid"];
+      const raw = school?.bill_optional_items;
+      const labels = Array.isArray(raw)
+        ? raw.filter((v): v is string => typeof v === "string").map((v) => v.trim()).filter((v) => v.length > 0).slice(0, 4)
+        : defaults;
+      const amounts = [
+        reportCard?.bill_item_1_amount ?? null,
+        reportCard?.bill_item_2_amount ?? null,
+        reportCard?.bill_item_3_amount ?? null,
+        reportCard?.bill_item_4_amount ?? null,
+      ];
+      // Only configured slots are active. Amounts for removed slots are ignored.
+      const optionalItems = [0, 1, 2, 3].map((i) => ({
+        label: labels[i] ?? "",
+        amount: labels[i] ? (amounts[i] ?? null) : null,
+      }));
+      const arrears = reportCard?.fee_arrears ?? null;
+      const nextTermFee = reportCard?.next_term_fee ?? null;
+      const hasAny = [arrears, nextTermFee, ...optionalItems.map((x) => x.amount)].some((v) => typeof v === "number");
+      const total = hasAny
+        ? Math.abs(arrears ?? 0) + (nextTermFee ?? 0) + optionalItems.reduce((sum, x) => sum + (typeof x.amount === "number" ? x.amount : 0), 0)
+        : null;
+      return { arrears, nextTermFee, total, optionalItems };
+    })(),
     earlyYears: sheet.earlyYears,
   };
 }

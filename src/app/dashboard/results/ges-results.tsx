@@ -376,14 +376,20 @@ export function GesResults({
               placeholder="Name or reg. no."
             />
             {isReviewer && canApplyPromotions ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!termId}
-                onClick={() => setPromotionOpen(true)}
-              >
-                Apply promotions
-              </Button>
+              <div className="btn-tooltip-wrap">
+                <Button
+                  variant="primary"
+                  disabled={!termId}
+                  onClick={() => setPromotionOpen(true)}
+                  aria-describedby="apply-promotions-tip"
+                >
+                  Apply promotions
+                </Button>
+                <span className="btn-tooltip" role="tooltip" id="apply-promotions-tip">
+                  Moves learners to their next class using this term&apos;s promotion
+                  decisions.
+                </span>
+              </div>
             ) : null}
           </div>
           {terms.length === 0 ? (

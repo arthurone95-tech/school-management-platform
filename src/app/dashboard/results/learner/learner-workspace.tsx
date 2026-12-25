@@ -93,7 +93,8 @@ function rubricOptionLabel(option: string): string {
 
 /**
  * Live per-subject total from the draft class/exam values (class 50% + exam
- * 50%). Falls back to the stored total when the draft is incomplete.
+ * 50%). Falls back to the stored total only when both components are missing.
+ * If one component is present, it is treated as 0 for the total.
  */
 function liveSubjectTotal(
   entry: { readonly classScore: string; readonly examScore: string },
@@ -101,10 +102,12 @@ function liveSubjectTotal(
 ): number | null {
   const classResult = readComponent(entry.classScore, GES_CLASS_SCORE_MAX);
   const examResult = readComponent(entry.examScore, GES_EXAM_SCORE_MAX);
-  if (classResult.value === null || examResult.value === null) {
+  if (classResult.value === null && examResult.value === null) {
     return fallback;
   }
-  return classResult.value + examResult.value;
+  const classVal = classResult.value != null ? classResult.value : 0;
+  const examVal = examResult.value != null ? examResult.value : 0;
+  return classVal + examVal;
 }
 
 type TabId = "scores" | "details" | "report";
@@ -132,6 +135,10 @@ interface ReportDetailsState {
   readonly feeArrears: string;
   readonly nextTermFee: string;
   readonly totalBalance: string;
+  readonly billItem1Amount: string;
+  readonly billItem2Amount: string;
+  readonly billItem3Amount: string;
+  readonly billItem4Amount: string;
 }
 
 const EMPTY_DETAILS: ReportDetailsState = {
@@ -146,6 +153,10 @@ const EMPTY_DETAILS: ReportDetailsState = {
   feeArrears: "",
   nextTermFee: "",
   totalBalance: "",
+  billItem1Amount: "",
+  billItem2Amount: "",
+  billItem3Amount: "",
+  billItem4Amount: "",
 };
 
 /**
@@ -194,6 +205,12 @@ export function LearnerWorkspace({
 
   const [reportDetails, setReportDetails] =
     useState<ReportDetailsState>(EMPTY_DETAILS);
+  const [billOptionalItems, setBillOptionalItems] = useState<string[]>([
+    "School Fees",
+    "Motivational Fees",
+    "Maintenance Fees",
+    "First Aid",
+  ]);
   const [reportWorkflow, setReportWorkflow] =
     useState<ReportWorkflowInfo>(EMPTY_REPORT_WORKFLOW);
   const [reportSignOff, setReportSignOff] =
@@ -338,11 +355,25 @@ export function LearnerWorkspace({
             fee_arrears?: number | null;
             next_term_fee?: number | null;
             total_balance?: number | null;
+            bill_item_1_amount?: number | null;
+            bill_item_2_amount?: number | null;
+            bill_item_3_amount?: number | null;
+            bill_item_4_amount?: number | null;
           } | null;
           workflow?: ReportWorkflowInfo;
+          billOptionalItems?: string[];
         };
         if (cancelled || !response.ok || payload.ok !== true) return;
         const d = payload.details;
+        if (Array.isArray(payload.billOptionalItems)) {
+          setBillOptionalItems(
+            payload.billOptionalItems
+              .filter((v): v is string => typeof v === "string")
+              .map((v) => v.trim())
+              .filter((v) => v.length > 0)
+              .slice(0, 4),
+          );
+        }
         setReportWorkflow(payload.workflow ?? EMPTY_REPORT_WORKFLOW);
         setReportDetails({
           conduct: d?.conduct ?? "",
@@ -373,6 +404,22 @@ export function LearnerWorkspace({
             d?.total_balance === null || d?.total_balance === undefined
               ? ""
               : String(d.total_balance),
+          billItem1Amount:
+            d?.bill_item_1_amount === null || d?.bill_item_1_amount === undefined
+              ? ""
+              : String(d.bill_item_1_amount),
+          billItem2Amount:
+            d?.bill_item_2_amount === null || d?.bill_item_2_amount === undefined
+              ? ""
+              : String(d.bill_item_2_amount),
+          billItem3Amount:
+            d?.bill_item_3_amount === null || d?.bill_item_3_amount === undefined
+              ? ""
+              : String(d.bill_item_3_amount),
+          billItem4Amount:
+            d?.bill_item_4_amount === null || d?.bill_item_4_amount === undefined
+              ? ""
+              : String(d.bill_item_4_amount),
         });
       } catch {
         // Leave defaults.
@@ -455,7 +502,8 @@ export function LearnerWorkspace({
   }
 
   // Live overall total from the draft class/exam values (class 50% + exam
-  // 50%). Falls back to the stored total while any component is incomplete.
+  // 50%). Falls back to the stored total only when every subject has no
+  // entered component; otherwise partial entries still update the total.
   const liveLearnerTotal = useMemo(() => {
     if (!learner) return null;
     const totals = learner.subjects.map((subject) => {
@@ -465,12 +513,12 @@ export function LearnerWorkspace({
       };
       return liveSubjectTotal(entry, subject.totalScore);
     });
-    if (totals.length === 0 || totals.some((total) => total === null)) {
-      return learner.totalScore;
-    }
     const values: number[] = [];
     for (const total of totals) {
       if (total !== null) values.push(total);
+    }
+    if (values.length === 0) {
+      return learner.totalScore;
     }
     const sum = values.reduce((acc, total) => acc + total, 0);
     return Math.round((sum / values.length) * 100) / 100;
@@ -676,7 +724,30 @@ export function LearnerWorkspace({
       attendanceTotalOverride: optionalNumber(reportDetails.attendanceTotal),
       feeArrears: optionalNumber(reportDetails.feeArrears),
       nextTermFee: optionalNumber(reportDetails.nextTermFee),
-      totalBalance: optionalNumber(reportDetails.totalBalance),
+      totalBalance: (() => {
+        const n = (v: string) => {
+          const t = v.trim();
+          if (!t) return 0;
+          const x = Number(t);
+          return Number.isFinite(x) ? x : 0;
+        };
+        const optionalKeys = ["billItem1Amount", "billItem2Amount", "billItem3Amount", "billItem4Amount"] as const;
+        const activeOptional = optionalKeys.slice(0, billOptionalItems.length);
+        const hasAny = [
+          reportDetails.feeArrears,
+          reportDetails.nextTermFee,
+          ...activeOptional.map((k) => (reportDetails as unknown as Record<string, string>)[k] ?? ""),
+        ].some((v) => v.trim() !== "");
+        return hasAny
+          ? Math.abs(n(reportDetails.feeArrears)) +
+              n(reportDetails.nextTermFee) +
+              activeOptional.reduce((sum, k) => sum + n((reportDetails as unknown as Record<string, string>)[k] ?? ""), 0)
+          : null;
+      })(),
+      billItem1Amount: billOptionalItems.length >= 1 ? optionalNumber(reportDetails.billItem1Amount) : null,
+      billItem2Amount: billOptionalItems.length >= 2 ? optionalNumber(reportDetails.billItem2Amount) : null,
+      billItem3Amount: billOptionalItems.length >= 3 ? optionalNumber(reportDetails.billItem3Amount) : null,
+      billItem4Amount: billOptionalItems.length >= 4 ? optionalNumber(reportDetails.billItem4Amount) : null,
     };
   }
 
@@ -1251,9 +1322,10 @@ export function LearnerWorkspace({
                           }))
                         }
                       >
-                        <option value="">No decision</option>
+                        <option value="">No Decision</option>
                         <option value="promote">Promote</option>
                         <option value="repeat">Repeat</option>
+                        <option value="pending">Pending</option>
                       </select>
                     </div>
                     <TextField
@@ -1327,19 +1399,39 @@ export function LearnerWorkspace({
                         }))
                       }
                     />
-                    <TextField
-                      label="Total balance"
-                      type="number"
-                      inputMode="numeric"
-                      className="field__input--number"
-                      value={reportDetails.totalBalance}
-                      onChange={(e) =>
-                        setReportDetails((p) => ({
-                          ...p,
-                          totalBalance: e.target.value,
-                        }))
-                      }
-                    />
+                    {billOptionalItems.map((label, index) => {
+                      const key = (["billItem1Amount","billItem2Amount","billItem3Amount","billItem4Amount"] as const)[index]!;
+                      const value = (reportDetails as unknown as Record<string, string>)[key] ?? "";
+                      return (
+                        <TextField
+                          key={label + index}
+                          label={label}
+                          type="number"
+                          inputMode="numeric"
+                          className="field__input--number"
+                          value={value}
+                          onChange={(e) =>
+                            setReportDetails((p) => ({
+                              ...p,
+                              [key]: e.target.value,
+                            } as ReportDetailsState))
+                          }
+                        />
+                      );
+                    })}
+                    <div className="field">
+                      <span className="field__label">Total</span>
+                      <div className="field__input" aria-readonly="true">
+                        {(() => {
+                          const n = (v: string) => { const t=v.trim(); if(!t) return 0; const x=Number(t); return Number.isFinite(x)?x:0; };
+                          const keys = (["billItem1Amount","billItem2Amount","billItem3Amount","billItem4Amount"] as const).slice(0, billOptionalItems.length);
+                          const vals = keys.map((k) => (reportDetails as unknown as Record<string, string>)[k] ?? "");
+                          const hasAny = [reportDetails.feeArrears, reportDetails.nextTermFee, ...vals].some(v=>v.trim()!=="");
+                          const total = Math.abs(n(reportDetails.feeArrears)) + n(reportDetails.nextTermFee) + vals.reduce((sum,v)=>sum+n(v),0);
+                          return hasAny ? total.toFixed(2) : "-";
+                        })()}
+                      </div>
+                    </div>
                   </fieldset>
                   <div
                     className="cluster"
@@ -1423,7 +1515,9 @@ export function LearnerWorkspace({
                           ? nextClassName(sheet.className)
                           : reportDetails.promotionDecision === "repeat"
                             ? sheet.className
-                            : null
+                            : reportDetails.promotionDecision === "pending"
+                              ? "-"
+                              : null
                       }
                       bills={{
                         arrears:
@@ -1434,10 +1528,19 @@ export function LearnerWorkspace({
                           reportDetails.nextTermFee === ""
                             ? null
                             : Number(reportDetails.nextTermFee),
-                        total:
-                          reportDetails.totalBalance === ""
-                            ? null
-                            : Number(reportDetails.totalBalance),
+                        total: (() => {
+                          const n = (v: string) => { const t=v.trim(); if(!t) return 0; const x=Number(t); return Number.isFinite(x)?x:0; };
+                          const keys = (["billItem1Amount","billItem2Amount","billItem3Amount","billItem4Amount"] as const).slice(0, billOptionalItems.length);
+                          const vals = keys.map((k) => (reportDetails as unknown as Record<string, string>)[k] ?? "");
+                          const hasAny = [reportDetails.feeArrears, reportDetails.nextTermFee, ...vals].some(v=>v.trim()!=="");
+                          return hasAny ? Math.abs(n(reportDetails.feeArrears)) + n(reportDetails.nextTermFee) + vals.reduce((sum,v)=>sum+n(v),0) : null;
+                        })(),
+                        optionalItems: [0,1,2,3].map((i) => {
+                          const label = billOptionalItems[i] ?? "";
+                          const key = (["billItem1Amount","billItem2Amount","billItem3Amount","billItem4Amount"] as const)[i]!;
+                          const raw = (reportDetails as unknown as Record<string, string>)[key] ?? "";
+                          return { label, amount: label && raw !== "" ? Number(raw) : null };
+                        }),
                       }}
                       earlyYears={sheet.earlyYears}
                       reportStatus={reportSignOff?.status}

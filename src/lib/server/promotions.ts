@@ -8,7 +8,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
-export type PromotionDecision = "promote" | "repeat";
+export type PromotionDecision = "promote" | "repeat" | "pending";
 export type PromotionOutcome =
   | "promote"
   | "repeat"
@@ -243,7 +243,8 @@ export async function buildPromotionPreview(input: {
     }
     if (
       report.promotion_decision !== "promote" &&
-      report.promotion_decision !== "repeat"
+      report.promotion_decision !== "repeat" &&
+      report.promotion_decision !== "pending"
     ) {
       rows.push({
         ...base,
@@ -277,7 +278,7 @@ export async function buildPromotionPreview(input: {
 
     const decision = report.promotion_decision as PromotionDecision;
 
-    if (decision === "repeat") {
+    if (decision === "repeat" || decision === "pending") {
       rows.push({
         ...base,
         outcome: "repeat",

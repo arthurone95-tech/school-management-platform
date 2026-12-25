@@ -45,7 +45,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   const { data, error } = await supabase
     .from("report_cards")
     .select(
-      "status, submission_count, declined_reason, submitted_at, declined_at, confirmed_at, conduct, attitude, interest, teacher_remarks, promotion_decision, next_term_begins, attendance_present_override, attendance_total_override, fee_arrears, next_term_fee, total_balance",
+      "status, submission_count, declined_reason, submitted_at, declined_at, confirmed_at, conduct, attitude, interest, teacher_remarks, promotion_decision, next_term_begins, attendance_present_override, attendance_total_override, fee_arrears, next_term_fee, total_balance, bill_item_1_amount, bill_item_2_amount, bill_item_3_amount, bill_item_4_amount",
     )
     .eq("school_id", access.schoolId)
     .eq("learner_id", learnerId.trim())
@@ -56,10 +56,26 @@ export async function GET(request: Request): Promise<NextResponse> {
     return json({ ok: false, error: "The report details could not be loaded." }, 500);
   }
 
+  const { data: school } = await supabase
+    .from("schools")
+    .select("bill_optional_items")
+    .eq("id", access.schoolId)
+    .maybeSingle<{ bill_optional_items: unknown }>();
+  const rawItems = school?.bill_optional_items;
+  const defaults = ["School Fees", "Motivational Fees", "Maintenance Fees", "First Aid"];
+  const billOptionalItems = Array.isArray(rawItems)
+    ? rawItems
+        .filter((v): v is string => typeof v === "string")
+        .map((v) => v.trim())
+        .filter((v) => v.length > 0)
+        .slice(0, 4)
+    : defaults;
+
   return json({
     ok: true,
     details: data ?? null,
     workflow: reportWorkflowFromRow(data ?? null),
+    billOptionalItems,
   });
 }
 
@@ -97,7 +113,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     promotionDecisionRaw === null
       ? null
       : typeof promotionDecisionRaw === "string" &&
-          ["promote", "repeat"].includes(promotionDecisionRaw)
+          ["promote", "repeat", "pending"].includes(promotionDecisionRaw)
         ? promotionDecisionRaw
         : undefined;
   if (promotionDecision === undefined && promotionDecisionRaw !== undefined) {
@@ -119,14 +135,26 @@ export async function POST(request: Request): Promise<NextResponse> {
   const feeArrears = readNumber(record["feeArrears"]);
   const nextTermFee = readNumber(record["nextTermFee"]);
   const totalBalance = readNumber(record["totalBalance"]);
+  const billItem1Amount = readNumber(record["billItem1Amount"]);
+  const billItem2Amount = readNumber(record["billItem2Amount"]);
+  const billItem3Amount = readNumber(record["billItem3Amount"]);
+  const billItem4Amount = readNumber(record["billItem4Amount"]);
 
   if (
     [conduct, attitude, interest, teacherRemarks].some(
       (value) => value === undefined,
     ) ||
-    [attendancePresent, attendanceTotal, feeArrears, nextTermFee, totalBalance].some(
-      (value) => value === undefined,
-    )
+    [
+      attendancePresent,
+      attendanceTotal,
+      feeArrears,
+      nextTermFee,
+      totalBalance,
+      billItem1Amount,
+      billItem2Amount,
+      billItem3Amount,
+      billItem4Amount,
+    ].some((value) => value === undefined)
   ) {
     return json({ ok: false, error: "Invalid request body." }, 400);
   }
@@ -145,7 +173,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     p_attendance_total_override: attendanceTotal ?? null,
     p_fee_arrears: feeArrears ?? null,
     p_next_term_fee: nextTermFee ?? null,
-    p_total_balance: totalBalance ?? null,
+    p_bill_item_1_amount: billItem1Amount ?? null,
+    p_bill_item_2_amount: billItem2Amount ?? null,
+    p_bill_item_3_amount: billItem3Amount ?? null,
+    p_bill_item_4_amount: billItem4Amount ?? null,
   });
 
   if (error) {

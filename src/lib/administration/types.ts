@@ -9,6 +9,13 @@
 export const SIGNOFF_MODES = ["stamp", "draw"] as const;
 export type SignOffMode = (typeof SIGNOFF_MODES)[number];
 
+export const DEFAULT_BILL_OPTIONAL_ITEMS = [
+  "School Fees",
+  "Motivational Fees",
+  "Maintenance Fees",
+  "First Aid",
+] as const;
+
 export interface SchoolProfile {
   readonly id: string;
   readonly name: string;
@@ -24,6 +31,7 @@ export interface SchoolProfile {
   readonly signOffMode: SignOffMode;
   readonly headmasterName: string | null;
   readonly headmasterTitle: string | null;
+  readonly billOptionalItems: readonly string[];
 }
 
 export interface ReportCardSignOffSnapshot {

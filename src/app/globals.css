@@ -933,6 +933,41 @@ body.sidebar-collapsed .sidebar,
   opacity: 0;
 }
 
+.btn-tooltip-wrap {
+  position: relative;
+  display: inline-flex;
+  justify-self: end;
+  width: fit-content;
+}
+
+.btn-tooltip {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  max-width: 260px;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-sm);
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  font-weight: 500;
+  white-space: normal;
+  box-shadow: var(--shadow-sm);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(2px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  z-index: 30;
+}
+
+.btn-tooltip-wrap:hover .btn-tooltip,
+.btn-tooltip-wrap:focus-within .btn-tooltip {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 .sidebar__footer {
   flex: 0 0 auto;
   padding: 0.5rem 0.75rem;
@@ -4152,6 +4187,6 @@ body.sidebar-collapsed .sidebar__account-caret {
 
 /* Scrollable list area in the score-skip (incomplete fields) modal. */
 .score-skip-list {
-  max-height: min(48vh, 320px);
+  max-height: min(60vh, 500px);
   overflow-y: auto;
 }
