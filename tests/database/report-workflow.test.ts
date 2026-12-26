@@ -79,7 +79,7 @@ async function fails(sql: string, pattern: RegExp) {
 }
 
 const saveDetails = (school = A, learner = LA1, term = TA) =>
-  `select public.save_report_details('${school}','${learner}','${term}','Good','Keen','Sports','Nice','promote','2027-01-11',null,null,null,null,null)`;
+  `select public.save_report_details('${school}','${learner}','${term}','Good','Keen','Sports','Nice','promote','2027-01-11',null,null,null,null,null,null,null,null)`;
 const submit = (school = A, learner = LA1, term = TA) =>
   `select public.submit_report_card('${school}','${learner}','${term}')`;
 const review = (

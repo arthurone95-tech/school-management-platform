@@ -96,7 +96,7 @@ async function fails(sql: string, pattern: RegExp) {
 }
 
 const save = (l: string, t: string, school = A) =>
-  `select public.save_report_details('${school}','${l}','${t}','Good','Keen','Sports','Nice',null,null,null,null,100,200,300)`;
+  `select public.save_report_details('${school}','${l}','${t}','Good','Keen','Sports','Nice',null,null,null,null,100,200,null,null,null,null)`;
 
 describe("term_attendance", () => {
   it("returns nothing to people outside the learner's school or class", async () => {
