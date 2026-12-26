@@ -4230,3 +4230,91 @@ body.sidebar-collapsed .sidebar__account-caret {
   .auth-shell .site-footer { display: none; }
   .data-table { font-size: 0.8125rem; }
 }
+
+/* ---------- One-line rows, no sideways drift ---------- */
+.row-menu, .row-short { display: none; }
+
+@media screen and (max-width: 768px) {
+  /* iPhone zooms the whole page when a field under 16px is focused. */
+  html, body { overflow-x: clip; }
+  input, select, textarea { font-size: 16px !important; }
+  .history-changed-columns { display: none; }
+  .data-table { font-size: 0.8125rem; }
+  .data-table th, .data-table td {
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .data-table th {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+
+  /* One-line rows on phones. */
+  .record.record--row, .record[data-slim] {
+    position: relative;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    padding: 0.4rem 0.75rem !important;
+    min-height: 3rem;
+    gap: 0.5rem;
+  }
+  .record--row .record__main,
+  .record[data-slim] .record__main {
+    display: flex;
+    flex: 1 1 0;
+    width: auto;
+    align-items: center;
+    gap: 0.5rem;
+    overflow: hidden;
+  }
+  .record--row .record__title,
+  .record[data-slim] .record__title {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .record--row .record__meta,
+  .record[data-slim] .record__meta {
+    margin: 0;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .record--row .row-email,
+  .record--row .row-extra {
+    display: none;
+  }
+  .record[data-slim] .record__actions {
+    display: none;
+  }
+  .record--row .record__title {
+    font-size: 0.9375rem;
+  }
+  .record--row .row-short {
+    display: inline;
+  }
+  .record--row .record__actions {
+    width: auto;
+    flex: 0 0 auto;
+  }
+  /* The profile link covers the whole row; the three dots stay above it. */
+  .record--row .row-link {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+  .record--row .record__actions > :not(a),
+  .row-menu {
+    display: block;
+    position: relative;
+    z-index: 1;
+  }
+  .record--row .record__actions > :not(a):has([role="menu"]),
+  .row-menu:has([role="menu"]) {
+    z-index: 5;
+  }
+}

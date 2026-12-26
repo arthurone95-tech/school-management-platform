@@ -79,6 +79,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   insert: "Created",
   update: "Edited",
   delete: "Deleted",
+  provision_ges_classes: "Set up", // short, so the Action column stays narrow
 };
 
 export function auditActionLabel(action: string): string {

@@ -134,7 +134,7 @@ export function HistoryClient() {
                       <th>Action</th>
                       <th>Actor</th>
                       <th>Table</th>
-                      <th>Changed columns</th>
+                      <th className="history-changed-columns">Changed columns</th>
                       <th>When</th>
                     </tr>
                   </thead>
@@ -144,7 +144,7 @@ export function HistoryClient() {
                         <td>{auditActionLabel(event.action)}</td>
                         <td>{event.actorEmail ?? "Unknown"}</td>
                         <td>{auditTableLabel(event.targetTable)}</td>
-                        <td>
+                        <td className="history-changed-columns">
                           {event.changedColumns.length === 0
                             ? "-"
                             : event.changedColumns.join(", ")}

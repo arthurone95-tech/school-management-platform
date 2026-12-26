@@ -440,18 +440,22 @@ export function StaffClient({
                             ];
 
                     return (
-                      <li className="record" key={member.membershipId} style={{ padding: "0.6rem 1.25rem" }}>
+                      <li className="record record--row" key={member.membershipId} style={{ padding: "0.6rem 1.25rem" }}>
                         <div className="record__main">
                           <p className="record__title">
                             {member.firstName || member.lastName
                               ? `${member.firstName ?? ""} ${member.lastName ?? ""}`.trim()
                               : "Unknown account"}
                           </p>
-                          <p className="record__meta" style={{ fontSize: "0.85rem", opacity: 0.8 }}>
+                          <p className="record__meta row-email" style={{ fontSize: "0.85rem", opacity: 0.8 }}>
                             {member.email ?? "Unknown account"}
                           </p>
                           <p className="record__meta">
-                            {roleLabel(member.role)} ·{" "}
+                            <span className="row-extra">{roleLabel(member.role)}</span>
+                            <span className="row-short">
+                              {roleLabel(member.role).replace("School administrator", "Admin")}
+                            </span>{" "}
+                            ·{" "}
                             <span
                               className={`badge badge--${statusBadgeVariant(
                                 member.status,
@@ -461,14 +465,14 @@ export function StaffClient({
                             </span>
                           </p>
                           {member.healthStatus ? (
-                            <p className="record__meta">
+                            <p className="record__meta row-extra">
                               Health status: {member.healthStatus}
                             </p>
                           ) : null}
                         </div>
                         <div className="record__actions">
                           <Link
-                            className="btn btn--secondary btn--sm"
+                            className="btn btn--secondary btn--sm row-link"
                             href={`/dashboard/staff/profile#${member.membershipId}`}
                           >
                             View Profile
