@@ -4140,6 +4140,10 @@ body.sidebar-collapsed .sidebar__account-caret {
   font-weight: 400;
   color: var(--muted-foreground);
 }
+
+.attendance-matrix__date--short {
+  display: none;
+}
 .attendance-matrix__closed {
   font-weight: 700;
   color: var(--warning);
@@ -4292,6 +4296,8 @@ body.sidebar-collapsed .sidebar__account-caret {
   html, body { overflow-x: clip; }
   input, select, textarea { font-size: 16px !important; }
   .history-changed-columns { display: none; }
+  .attendance-matrix__date--full { display: none; }
+  .attendance-matrix__date--short { display: block; }
   .data-table { font-size: 0.8125rem; }
   .data-table th, .data-table td {
     padding: 0.4rem 0.6rem;

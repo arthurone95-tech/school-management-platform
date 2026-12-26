@@ -97,6 +97,16 @@ function StatusMark({
   }
 }
 
+function formatShortDate(value: string): string {
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    timeZone: "UTC",
+  }).format(date);
+}
+
 /**
  * Read-only attendance view for school owners and administrators.
  *
@@ -296,8 +306,11 @@ export function AttendanceAdminView() {
                         {matrix.days.map((day) => (
                           <th scope="col" key={day.date}>
                             {day.weekdayLabel}
-                            <span className="attendance-matrix__date">
+                            <span className="attendance-matrix__date attendance-matrix__date--full">
                               {formatCalendarDate(day.date)}
+                            </span>
+                            <span className="attendance-matrix__date attendance-matrix__date--short">
+                              {formatShortDate(day.date)}
                             </span>
                             {day.isNonSchool ? (
                               <span className="attendance-matrix__closed">
@@ -311,12 +324,7 @@ export function AttendanceAdminView() {
                     <tbody>
                       {matrix.learners.map((learner) => (
                         <tr key={learner.learnerId}>
-                          <th scope="row">
-                            {learner.fullName}
-                            <span className="attendance-matrix__reg">
-                              {learner.registrationNumber}
-                            </span>
-                          </th>
+                          <th scope="row">{learner.fullName}</th>
                           {matrix.days.map((day) => (
                             <td key={day.date}>
                               <StatusMark
