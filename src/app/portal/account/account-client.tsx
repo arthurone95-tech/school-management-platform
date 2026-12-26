@@ -129,14 +129,7 @@ export function PortalAccountClient() {
       </Card>
 
       {/* Main 2-column workspace: balanced records left, side rail right */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "minmax(0, 2fr) minmax(300px, 1fr)",
-          gap: "1rem",
-          alignItems: "start",
-        }}
-      >
+      <div className="profile-layout">
         <div className="stack stack--md">
           <div
             style={{
@@ -187,10 +180,7 @@ export function PortalAccountClient() {
         </div>
 
         {/* Sticky right rail: Guardian + Portal access */}
-        <aside
-          className="stack stack--md"
-          style={{ position: "sticky", top: "1rem" }}
-        >
+        <aside className="stack stack--md profile-layout__aside">
           <Card>
             <CardHeader title="Guardian" />
             <CardBody>

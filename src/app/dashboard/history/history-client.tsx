@@ -128,7 +128,7 @@ export function HistoryClient() {
           ) : (
             <>
               <div className="table-wrap">
-                <table className="data-table">
+                <table className="data-table history-table">
                   <thead>
                     <tr>
                       <th>Action</th>
@@ -149,7 +149,25 @@ export function HistoryClient() {
                             ? "-"
                             : event.changedColumns.join(", ")}
                         </td>
-                        <td>{formatDateTime(event.createdAt)}</td>
+                        <td className="history-when">
+                          <span className="history-when__date">
+                            {new Intl.DateTimeFormat("en-GB", {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                              timeZone: "UTC",
+                            }).format(new Date(event.createdAt))}
+                          </span>
+                          <span className="history-when__time">
+                            {new Intl.DateTimeFormat("en-GB", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              hourCycle: "h23",
+                              timeZone: "UTC",
+                            }).format(new Date(event.createdAt))}{" "}
+                            UTC
+                          </span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

@@ -2847,6 +2847,33 @@ body.sidebar-collapsed .modal-backdrop--right {
   align-items: start;
 }
 
+/* Student profile / account: details left, guardian+portal rail right. */
+.profile-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.profile-layout__aside {
+  position: sticky;
+  top: 1rem;
+}
+
+@media (max-width: 768px) {
+  .profile-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-layout__aside {
+    position: static;
+  }
+
+  .profile-hero__main {
+    min-width: 0;
+  }
+}
+
 .profile-fields {
   display: flex;
   flex-direction: column;
@@ -4229,6 +4256,32 @@ body.sidebar-collapsed .sidebar__account-caret {
 
   .auth-shell .site-footer { display: none; }
   .data-table { font-size: 0.8125rem; }
+}
+
+/* ---------- History table: compact rows ---------- */
+.history-when {
+  white-space: nowrap;
+}
+
+.history-when__date,
+.history-when__time {
+  display: block;
+  line-height: 1.35;
+}
+
+.history-when__time {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+.history-table th,
+.history-table td {
+  padding: 0.45rem 0.625rem;
+  vertical-align: top;
+}
+
+.history-table tbody tr td {
+  border-bottom: 1px solid var(--border);
 }
 
 /* ---------- One-line rows, no sideways drift ---------- */
