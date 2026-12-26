@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionMenu } from "@/components/ui/action-menu";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -564,7 +565,8 @@ export function ClassesClient({
               ) : (
                 <ul className="record-list">
                   {classes.map((klass) => (
-                    <li className="record" key={klass.id}>
+                    <li
+                      data-slim={editingId !== klass.id && confirmingId !== klass.id ? "" : undefined} className="record" key={klass.id}>
                       <div className="record__main">
                         {editingId === klass.id ? (
                           <div className="stack stack--sm">
@@ -619,6 +621,36 @@ export function ClassesClient({
                           </>
                         )}
                       </div>
+                      {editingId !== klass.id && confirmingId !== klass.id ? (
+                        <div className="row-menu">
+                          <ActionMenu
+                            items={[
+                              ...(canViewStudents
+                                ? [{ label: "Print class list", onSelect: () => void printClassList(klass) }]
+                                : []),
+                              ...(canManage
+                                ? [
+                                    {
+                                      label: "Rename",
+                                      onSelect: () => {
+                                        setEditingId(klass.id);
+                                        setEditName(klass.name);
+                                        setActionError(null);
+                                      },
+                                    },
+                                    {
+                                      label: klass.isActive ? "Deactivate" : "Reactivate",
+                                      onSelect: () => {
+                                        if (klass.isActive) setConfirmingId(klass.id);
+                                        else void handleToggleActive(klass);
+                                      },
+                                    },
+                                  ]
+                                : []),
+                            ]}
+                          />
+                        </div>
+                      ) : null}
                       {canViewStudents && editingId !== klass.id ? (
                         <div className="record__actions">
                           <Button

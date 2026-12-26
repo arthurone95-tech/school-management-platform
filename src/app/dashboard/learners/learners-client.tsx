@@ -1365,7 +1365,7 @@ export function LearnersClient({
                     ];
 
                     return (
-                      <li className="record" key={learner.id}>
+                      <li className="record record--row" key={learner.id}>
                         <div className="record__main">
                           <p className="record__title">{fullName(learner)}</p>
                           <p className="record__meta">
@@ -1389,7 +1389,7 @@ export function LearnersClient({
                             {canRead ? (
                               <Link
                                 href={`/dashboard/learners/profile#${learner.id}`}
-                                className="btn btn--secondary btn--sm"
+                                className="btn btn--secondary btn--sm row-link"
                               >
                                 View Profile
                               </Link>
