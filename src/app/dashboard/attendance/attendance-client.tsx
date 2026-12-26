@@ -720,6 +720,101 @@ export function AttendanceClient({
     );
   }
 
+  function renderMobileLearnerCard(
+    learner: AttendanceRosterEntry,
+    rowNumber: number,
+  ) {
+    const isPresent =
+      (marks[learner.learnerId]?.status ?? learner.status ?? "absent") ===
+      "present";
+
+    return (
+      <div key={learner.learnerId} className="attendance-mobile-card">
+        <div className="attendance-mobile-card__name">
+          {rowNumber}. {formatSurnameFirst(learner.fullName)}
+        </div>
+        <div className="attendance-mobile-card__days">
+          {(week?.days ?? []).map((day) => {
+            const isActiveDay =
+              register !== null &&
+              activeDate === day.date &&
+              register.session.sessionDate === day.date;
+            const locked = day.isNonSchool || day.isFuture;
+            const isReadOnly =
+              isActiveDay &&
+              register !== null &&
+              !register.session.isCorrectable;
+            const checked = isActiveDay && isPresent;
+
+            let boxClass = "attendance-mobile-day__box";
+            if (day.isNonSchool || day.isFuture) {
+              boxClass += " attendance-mobile-day__box--disabled";
+            } else if (checked) {
+              boxClass += " attendance-mobile-day__box--present";
+            } else if (isActiveDay) {
+              boxClass += " attendance-mobile-day__box--active";
+            }
+
+            return (
+              <div key={day.date} className="attendance-mobile-day">
+                <span
+                  className={`attendance-mobile-day__label${isActiveDay ? " attendance-mobile-day__label--active" : ""}`}
+                >
+                  {day.weekdayLabel.slice(0, 3)}
+                </span>
+                <button
+                  type="button"
+                  className={boxClass}
+                  disabled={locked || isReadOnly}
+                  aria-pressed={isActiveDay ? checked : undefined}
+                  aria-label={
+                    day.isNonSchool
+                      ? `${day.weekdayLabel} ${day.date} closed`
+                      : day.isFuture
+                        ? `${day.weekdayLabel} ${day.date} future date`
+                        : isActiveDay
+                          ? `${checked ? "Present" : "Absent"} ${learner.fullName} on ${day.weekdayLabel} ${day.date}`
+                          : `Open ${day.weekdayLabel} ${day.date} for ${learner.fullName}`
+                  }
+                  title={
+                    day.isNonSchool
+                      ? `${day.nonSchoolLabel ?? "Closed"}${day.nonSchoolTitle ? `: ${day.nonSchoolTitle}` : ""}`
+                      : day.isFuture
+                        ? "Future date"
+                        : isActiveDay
+                          ? "Tap to toggle present/absent"
+                          : `Tap to open register for ${day.date}`
+                  }
+                  onClick={() => {
+                    if (locked || isReadOnly) return;
+                    if (!isActiveDay) {
+                      void openDay(day.date);
+                      return;
+                    }
+                    togglePresentCheckbox(learner.learnerId, !checked);
+                  }}
+                >
+                  {day.isNonSchool || day.isFuture ? (
+                    <span className="attendance-mobile-day__dash">–</span>
+                  ) : checked ? (
+                    <span className="attendance-mobile-day__check" aria-hidden="true">
+                      ✓
+                    </span>
+                  ) : (
+                    <span className="attendance-mobile-day__empty" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        <p className="attendance-mobile-card__hint">
+          Tap a day to change its attendance status.
+        </p>
+      </div>
+    );
+  }
+
   const days = week?.days ?? [];
   const hasOther = unspecifiedList.length > 0 || weeklySummary.other > 0;
   const currentTerm = terms.find((term) => term.isCurrent) ?? terms[0] ?? null;
@@ -841,8 +936,9 @@ export function AttendanceClient({
               <Alert variant="info">The register could not be loaded.</Alert>
             ) : (
               <form className="stack" onSubmit={saveRegister}>
+                {/* Desktop table view (unchanged) */}
                 <div
-                  className="table-wrap"
+                  className="table-wrap attendance-desktop-only"
                   style={{
                     width: "100%",
                     overflowX: "auto",
@@ -1145,6 +1241,66 @@ export function AttendanceClient({
                       ) : null}
                     </tfoot>
                   </table>
+                </div>
+
+                {/* Mobile card view */}
+                <div className="attendance-mobile-only">
+                  {activeRoster.length === 0 ? (
+                    <div className="attendance-mobile-empty">
+                      {activeDate === null
+                        ? "Select a day to open the register."
+                        : registerPending
+                          ? "Loading learners…"
+                          : "No learners are currently in this class."}
+                    </div>
+                  ) : (
+                    <>
+                      {boysList.length > 0 ? (
+                        <section className="attendance-mobile-group">
+                          <h3 className="attendance-mobile-group__title">
+                            Boys ({boysList.length})
+                          </h3>
+                          <div className="attendance-mobile-group__list">
+                            {boysList.map((learner, index) =>
+                              renderMobileLearnerCard(learner, index + 1),
+                            )}
+                          </div>
+                        </section>
+                      ) : null}
+
+                      {girlsList.length > 0 ? (
+                        <section className="attendance-mobile-group">
+                          <h3 className="attendance-mobile-group__title">
+                            Girls ({girlsList.length})
+                          </h3>
+                          <div className="attendance-mobile-group__list">
+                            {girlsList.map((learner, index) =>
+                              renderMobileLearnerCard(
+                                learner,
+                                boysList.length + index + 1,
+                              ),
+                            )}
+                          </div>
+                        </section>
+                      ) : null}
+
+                      {unspecifiedList.length > 0 ? (
+                        <section className="attendance-mobile-group">
+                          <h3 className="attendance-mobile-group__title">
+                            Unspecified gender ({unspecifiedList.length})
+                          </h3>
+                          <div className="attendance-mobile-group__list">
+                            {unspecifiedList.map((learner, index) =>
+                              renderMobileLearnerCard(
+                                learner,
+                                boysList.length + girlsList.length + index + 1,
+                              ),
+                            )}
+                          </div>
+                        </section>
+                      ) : null}
+                    </>
+                  )}
                 </div>
 
                 <div
