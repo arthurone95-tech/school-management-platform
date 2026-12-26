@@ -231,6 +231,7 @@ export function Sidebar(props: SidebarProps) {
           onClick={() => setMobileOpen(false)}
         />
       ) : null}
+      <header className="mobile-topbar">{props.schoolName ?? "Your school"}</header>
       <aside
         className={`sidebar${collapsed ? " sidebar--collapsed" : ""}${
           mobileOpen ? " sidebar--open" : ""
@@ -238,6 +239,7 @@ export function Sidebar(props: SidebarProps) {
         aria-label="Primary navigation"
       >
         <div className="sidebar__top">
+          <span className="mobile-title">{props.schoolName ?? "Your school"}</span>
           <button
             type="button"
             className="sidebar__toggle"

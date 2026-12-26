@@ -129,7 +129,10 @@ export function PortalShell({ children }: { readonly children: ReactNode }) {
           />
         </div>
       </aside>
-      <div className="app-main">{children}</div>
+      <div className="app-main">
+        <header className="mobile-topbar">Student portal</header>
+        {children}
+      </div>
     </div>
   );
 }

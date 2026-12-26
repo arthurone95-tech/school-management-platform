@@ -274,11 +274,17 @@ export function TerminalReportCard(props: TerminalReportCardProps) {
     const page = pageRef.current;
     if (!frame || !page) return;
     const resize = () => {
-      page.style.zoom = String(Math.min(1, frame.clientWidth / PAGE_WIDTH));
+      // A transform, not zoom: phone browsers enlarge some text under zoom.
+      const scale = Math.min(1, frame.clientWidth / PAGE_WIDTH);
+      page.style.transformOrigin = "top left";
+      page.style.transform = `scale(${scale})`;
+      page.style.margin = scale < 1 ? "0" : "0 auto";
+      frame.style.height = `${page.offsetHeight * scale}px`;
     };
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(frame);
+    observer.observe(page);
     return () => observer.disconnect();
   }, []);
 
