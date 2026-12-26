@@ -128,12 +128,13 @@ export function HistoryClient() {
           ) : (
             <>
               <div className="table-wrap">
-                <table className="data-table data-table--slim">
+                <table className="data-table">
                   <thead>
                     <tr>
                       <th>Action</th>
                       <th>Actor</th>
                       <th>Table</th>
+                      <th>Changed columns</th>
                       <th>When</th>
                     </tr>
                   </thead>
@@ -143,6 +144,11 @@ export function HistoryClient() {
                         <td>{auditActionLabel(event.action)}</td>
                         <td>{event.actorEmail ?? "Unknown"}</td>
                         <td>{auditTableLabel(event.targetTable)}</td>
+                        <td>
+                          {event.changedColumns.length === 0
+                            ? "-"
+                            : event.changedColumns.join(", ")}
+                        </td>
                         <td>{formatDateTime(event.createdAt)}</td>
                       </tr>
                     ))}

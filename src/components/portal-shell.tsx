@@ -95,10 +95,6 @@ export function PortalShell({ children }: { readonly children: ReactNode }) {
         />
       ) : null}
       <aside
-        onClick={(event) => {
-          // Close the phone menu after any link or menu choice.
-          if ((event.target as HTMLElement).closest("a, [role=menuitem]")) setMobileOpen(false);
-        }}
         className={`sidebar portal-sidebar${mobileOpen ? " sidebar--open" : ""}`}
         aria-label="Student navigation"
       >

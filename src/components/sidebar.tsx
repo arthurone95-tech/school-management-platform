@@ -233,10 +233,6 @@ export function Sidebar(props: SidebarProps) {
       ) : null}
       <header className="mobile-topbar">{props.schoolName ?? "Your school"}</header>
       <aside
-        onClick={(event) => {
-          // Close the phone menu after any link or menu choice.
-          if ((event.target as HTMLElement).closest("a, [role=menuitem]")) setMobileOpen(false);
-        }}
         className={`sidebar${collapsed ? " sidebar--collapsed" : ""}${
           mobileOpen ? " sidebar--open" : ""
         }`}
